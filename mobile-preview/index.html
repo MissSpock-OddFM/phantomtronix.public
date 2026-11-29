@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a111d">
+<title>The Conveyor Club · Mobile Preview</title>
+<style>
+:root{color-scheme:dark;--bg:#080e18;--panel:#151c2b;--ink:#f2edf7;--mute:#b0aec6;--accent:#ee69aa;--edge:#473d58}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,Arial,sans-serif}
+button{font:inherit;touch-action:manipulation;cursor:pointer;color:var(--ink);background:#283146;border:1px solid #68617c;border-radius:12px;padding:10px 14px}
+button:active{background:#784460}button:focus-visible,a:focus-visible{outline:3px solid #ffc46f;outline-offset:3px}
+#shell{min-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:9px max(12px,env(safe-area-inset-right)) 9px max(12px,env(safe-area-inset-left));background:linear-gradient(110deg,#23132c,#111827);border-bottom:1px solid var(--edge)}
+h1{font-size:16px;margin:0;color:#ffd4ea}header small{display:block;color:var(--mute);font-size:11px}
+#version{margin-left:auto;font-size:11px;white-space:nowrap;color:#f9c98a}
+#status{padding:6px 12px;background:#242039;color:#ffe0bd;font-size:12px;min-height:29px}
+#screen{flex:1;min-height:175px;position:relative;display:flex;align-items:center;justify-content:center;background:#070a10}
+iframe{width:100%;height:100%;border:0;display:none;background:#070a10}
+#placeholder{text-align:center;padding:25px;max-width:440px;color:#ccc7d8}
+#placeholder strong{font-size:18px;display:block;margin-bottom:8px;color:#ffcaeb}
+#controls{display:flex;gap:9px;align-items:center;justify-content:space-between;padding:8px max(13px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(13px,env(safe-area-inset-left));background:#111827;border-top:1px solid var(--edge)}
+.dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:4px}
+.dpad [data-key="ArrowUp"]{grid-column:2;grid-row:1}.dpad [data-key="ArrowLeft"]{grid-column:1;grid-row:2}.dpad [data-key="ArrowDown"]{grid-column:2;grid-row:2}.dpad [data-key="ArrowRight"]{grid-column:3;grid-row:2}
+.control{font-size:22px;font-weight:900;padding:0;min-height:42px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}
+.actions .control{font-size:13px;min-width:54px;padding:7px 10px}.actions .primary{background:#7e295a;border-color:#e173aa}
+#toolbar{display:flex;justify-content:space-between;padding:5px 10px;background:#111827;color:var(--mute);font-size:11px;gap:8px}
+#toolbar button{padding:4px 8px;border-radius:6px;font-size:11px}
+#update{background:#7e295a;display:none}
+@media(orientation:portrait){#screen{min-height:45dvh}#placeholder{padding:18px}#portrait-hint{display:block!important}}
+#portrait-hint{display:none;color:#ccb7d7}
+@media(max-height:480px){header{padding-top:4px;padding-bottom:4px}#controls{padding-top:4px;padding-bottom:4px}.dpad{grid-template-columns:repeat(3,45px);grid-template-rows:repeat(2,34px)}.control{min-height:34px}}
+</style>
+</head>
+<body>
+<div id="shell">
+<header><div><h1>THE CONVEYOR CLUB</h1><small>Phone preview · official production cartridge</small></div><span id="version">Checking…</span></header>
+<div id="status" role="status" aria-live="polite">Checking the live release channel…</div>
+<div id="screen">
+<div id="placeholder"><strong>Conveyor Club Mobile</strong><span id="message">Checking the current cartridge. The preview will not substitute an old copy or a fake game.</span><p id="portrait-hint">Rotate your phone sideways for a larger play area.</p></div>
+<iframe id="game" title="The Conveyor Club — current release" allow="fullscreen; autoplay"></iframe>
+</div>
+<div id="controls" aria-label="Touch game controls">
+<div class="dpad"><button class="control" data-key="ArrowUp" aria-label="Up">▲</button><button class="control" data-key="ArrowLeft" aria-label="Left">◀</button><button class="control" data-key="ArrowDown" aria-label="Down">▼</button><button class="control" data-key="ArrowRight" aria-label="Right">▶</button></div>
+<div class="actions">
+<button class="control primary" data-key="Space">ACTION</button>
+<button class="control" data-key="KeyE">E</button>
+<button class="control" data-key="Escape">MENU</button>
+<button id="full" aria-label="Full screen">⛶</button>
+</div>
+</div>
+<div id="toolbar"><span>Touch to move · tap game to enable sound</span><button id="update">Load update</button><button id="retry">Check latest</button></div>
+</div>
+<script>
+'use strict';
+const repo='MissSpock-OddFM/phantomtronix.public';
+const api='https://api.github.com/repos/'+repo+'/releases/latest';
+const byId=id=>document.getElementById(id);
+const game=byId('game'),status=byId('status'),message=byId('message'),placeholder=byId('placeholder'),badge=byId('version');
+let current=null,pending=null,checking=false;
+const statusText=s=>{status.textContent=s};
+const fail=(s)=>{if(!current){message.textContent=s;statusText('Not playable yet · '+s)}else statusText(s)};
+async function getJSON(url){const u=new URL(url,location.href);u.searchParams.set('_',String(Date.now()));const r=await fetch(u.href,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function check(){
+if(checking)return;checking=true;
+try{
+ const live=await getJSON(api),built=await getJSON('./release.json');
+ if(live.draft||live.prerelease||!live.tag_name)throw Error('Production release unavailable');
+ badge.textContent=live.tag_name;
+ if(built.tag!==live.tag_name||!built.entry){
+  if(!current){fail('Preparing the browser copy of '+live.tag_name+'. Recheck shortly.')}
+  else{statusText('New production version '+live.tag_name+' is being prepared.');game.style.display='none';placeholder.style.display='block';message.textContent='New version detected. Waiting for its browser build; older gameplay is paused.'}
+  return;
+ }
+ const next={tag:built.tag,entry:built.entry};
+ if(current&&current.tag===next.tag)return;
+ if(current){pending=next;byId('update').style.display='inline-block';statusText('New cartridge '+next.tag+' ready · tap Load update.');return}
+ load(next);
+}catch(e){fail('Cannot confirm the current cartridge: '+e.message)}
+finally{checking=false}
+}
+function load(v){current=v;pending=null;byId('update').style.display='none';game.src='./'+v.entry+'?release='+encodeURIComponent(v.tag);game.style.display='block';placeholder.style.display='none';badge.textContent=v.tag;statusText('Official production cartridge '+v.tag+' · mobile browser preview')}
+byId('retry').addEventListener('click',check);
+byId('update').addEventListener('click',()=>pending&&load(pending));
+byId('full').addEventListener('click',()=>{const el=byId('screen');if(!document.fullscreenElement)el.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.()});
+function emit(key,down){
+ const w=game.contentWindow;if(!w||!current)return;
+ const code=key,actual=key==='Space'?' ':key==='KeyE'?'e':key;
+ try{w.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:actual,code,bubbles:true,cancelable:true}));w.document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:actual,code,bubbles:true,cancelable:true}))}catch(e){}
+}
+for(const btn of document.querySelectorAll('[data-key]')){
+ const key=btn.dataset.key;
+ function release(e){e.preventDefault();emit(key,false);btn.style.background='';try{btn.releasePointerCapture(e.pointerId)}catch(_){}}
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);emit(key,true);btn.style.background='#964e7a'});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(type,release);
+}
+addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+setInterval(check,60000);check();
+</script>
+</body></html>
