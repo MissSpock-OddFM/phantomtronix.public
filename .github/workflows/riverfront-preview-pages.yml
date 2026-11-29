@@ -4,6 +4,7 @@ on:
     branches: [gh-pages]
     paths:
       - 'riverfront-preview/**'
+      - 'mobile-preview/**'
       - 'index.html'
       - '.nojekyll'
       - '.github/workflows/riverfront-preview-pages.yml'
@@ -40,6 +41,7 @@ jobs:
           mkdir -p dist
           cp index.html .nojekyll dist/
           cp -a riverfront-preview dist/
+          cp -a mobile-preview dist/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
