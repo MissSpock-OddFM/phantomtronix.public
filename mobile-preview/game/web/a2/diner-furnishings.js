@@ -1,0 +1,179 @@
+/* Miss Spock A2.005 — COMPLETE FIRST-PASS DINER FURNISHINGS.
+ * Independent visual model; NO staff, ordering, gameplay, native updater,
+ * level ownership, saving or direct edits to the original Riverfront world.
+ * Hotel ground floor, existing diner window shell at world (4,0,-10.8).
+ */
+(function(scope){
+'use strict';
+const ID='automaton-diner-furnishings',VERSION='0.1.0';
+const ORIGIN=Object.freeze({x:4,y:0,z:-10.8});
+const DIMENSIONS=Object.freeze({width:17.4,depth:14,height:4.45});
+const R=2.82,CX=8.70,CZ=5.60,ARC_SEGMENTS=16;
+const BOOTHS=Object.freeze([1.85,5.05,8.25,11.45]);
+const STANDING_SEATS=10;
+function fail(s){throw Error(ID+' SAFE_STOP '+s);}
+const finite=x=>typeof x==='number'&&Number.isFinite(x);
+function rect(x0,x1,z0,z1){
+ if(![x0,x1,z0,z1].every(finite)||x0>=x1||z0>=z1)fail('invalid physical collider');
+ return Object.freeze([x0,x1,z0,z1]);
+}
+const COLLISIONS=[];
+const SEAT_POSITIONS=[];
+function buildPlan(){
+ // Counter is a TRUE U/horseshoe: 16 tangent sections form its curved bow.
+ // The straight arms face the rear service hatch and leave a central work area.
+ function segment(role,cx,cz,w,d,yaw){
+  const a=Math.abs(Math.cos(yaw))*w/2+Math.abs(Math.sin(yaw))*d/2;
+  const b=Math.abs(Math.sin(yaw))*w/2+Math.abs(Math.cos(yaw))*d/2;
+  COLLISIONS.push(rect(cx-a,cx+a,cz-b,cz+b));
+ }
+ for(let i=0;i<ARC_SEGMENTS;i++){
+  const theta=(i+.5)*Math.PI/ARC_SEGMENTS,angle=-(theta+Math.PI/2);
+  segment('curved-bar',CX+R*Math.cos(theta),CZ+R*Math.sin(theta),
+    R*Math.PI/ARC_SEGMENTS+.05,.70,angle);
+ }
+ COLLISIONS.push(rect(5.49,6.19,2.7,5.65));
+ COLLISIONS.push(rect(11.21,11.91,2.7,5.65));
+ // Four window-side 4-person booths, TWO 2-person upholstered benches each.
+ for(const z of BOOTHS){
+  COLLISIONS.push(rect(.90,3.98,z-1.07,z-.63));
+  COLLISIONS.push(rect(.90,3.98,z+.63,z+1.07));
+  COLLISIONS.push(rect(1.28,3.63,z-.44,z+.44));
+ }
+ for(const angle of [.22,.64,1.06,1.48,1.90,2.32,2.74]){
+  SEAT_POSITIONS.push(Object.freeze({
+   type:'counter-stool',x:CX+3.98*Math.cos(angle),z:CZ+3.98*Math.sin(angle)
+  }));
+ }
+ for(const z of [3.05,4.18,5.28]){
+  SEAT_POSITIONS.push(Object.freeze({type:'counter-stool',x:12.77,z}));
+ }
+ if(SEAT_POSITIONS.length!==STANDING_SEATS)fail('counter seat plan drift');
+ // Stool bases are kept decorative, not blocking guest aisles.
+}
+buildPlan();
+const COLLIDERS=Object.freeze(COLLISIONS),SEATS=Object.freeze(SEAT_POSITIONS);
+function create(THREE){
+ if(!THREE?.Group||!THREE?.Mesh||!THREE?.BoxGeometry||!THREE?.MeshLambertMaterial)
+  fail('THREE mesh primitives missing');
+ const root=new THREE.Group();root.name='THE AUTOMATON DINER — HORSESHOE COUNTER, BOOTHS & HATCH';
+ const mats={
+  walnut:new THREE.MeshLambertMaterial({color:0x3b201b}),
+  walnut2:new THREE.MeshLambertMaterial({color:0x6b3927}),
+  burgundy:new THREE.MeshLambertMaterial({color:0x681e31}),
+  leather:new THREE.MeshLambertMaterial({color:0x922e43}),
+  marble:new THREE.MeshLambertMaterial({color:0xe4d5be}),
+  darkmarble:new THREE.MeshLambertMaterial({color:0x414246}),
+  brass:new THREE.MeshLambertMaterial({color:0xe6b752}),
+  bronze:new THREE.MeshLambertMaterial({color:0xa1763f}),
+  cream:new THREE.MeshLambertMaterial({color:0xf0e2bd}),
+  steel:new THREE.MeshLambertMaterial({color:0x424954})
+ };
+ const boxes=[];
+ function box(role,x,z,w,d,y0,h,mat,yaw=0){
+  if(![x,z,w,d,y0,h,yaw].every(finite)||w<=0||d<=0||h<=0)fail('invalid geometry '+role);
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats[mat]);
+  m.position.set(x,y0+h/2,z);m.rotation.y=yaw;m.name=role;
+  m.userData={modelId:ID,role};root.add(m);
+  boxes.push(Object.freeze({role,x,z,w,d,y0,y1:y0+h,material:mat,yaw}));
+  return m;
+ }
+ // Art Deco horseshoe bow: continuous visually joined curved counter with a
+ // marble top, dark walnut plinth, brass piping and deep burgundy facing.
+ for(let i=0;i<ARC_SEGMENTS;i++){
+  const a=(i+.5)*Math.PI/ARC_SEGMENTS,theta=-(a+Math.PI/2),w=R*Math.PI/ARC_SEGMENTS+.066;
+  const x=CX+R*Math.cos(a),z=CZ+R*Math.sin(a);
+  box('horseshoe-walnut-base',x,z,w,.60,.13,.81,'walnut',theta);
+  box('horseshoe-burgundy-panel',x,z,w,.66,.36,.54,'burgundy',theta);
+  box('horseshoe-brass-kickrail',x,z,w,.72,.11,.055,'brass',theta);
+  box('horseshoe-brass-top-edge',x,z,w+.025,.765,.975,.072,'brass',theta);
+  box('horseshoe-marble-top',x,z,w+.045,.79,1.04,.095,'marble',theta);
+ }
+ for(const x of [5.84,11.56]){
+  box('horseshoe-straight-walnut-arm',x,4.18,.61,3.0,.13,.83,'walnut');
+  box('horseshoe-straight-burgundy-arm',x,4.18,.66,3.0,.40,.5,'burgundy');
+  box('horseshoe-straight-brass-kickrail',x,4.18,.74,3.0,.1,.055,'brass');
+  box('horseshoe-straight-brass-edge',x,4.18,.77,3.08,.98,.075,'brass');
+  box('horseshoe-straight-marble-top',x,4.18,.80,3.10,1.045,.095,'marble');
+ }
+ // Art Deco workstation shelves, below sightline and safely inside U.
+ box('interior-service-rail',CX,2.05,3.38,.20,.89,.045,'brass');
+ box('service-shelf',CX,1.97,3.5,.42,.84,.07,'walnut2');
+ // Ten decorative stools; no extra player-collision ownership.
+ for(const [n,pos] of SEATS.entries()){
+  box('stool-brass-foot',pos.x,pos.z,.42,.42,.055,.075,'brass');
+  box('stool-wood-pedestal',pos.x,pos.z,.14,.14,.13,.59,'walnut2');
+  box('stool-brass-footring',pos.x,pos.z,.43,.43,.36,.045,'brass');
+  box('stool-burgundy-seat',pos.x,pos.z,.53,.53,.71,.17,'leather');
+  box('stool-low-back',pos.x,pos.z+.24,.55,.11,.77,.50,'burgundy');
+ }
+ // Four booths, four seats each. Window backs intentionally LOW so the
+ // authentic west Riverfront window apertures are never blocked above sill.
+ for(const [i,z] of BOOTHS.entries()){
+  box('booth-floor-base',2.42,z,3.45,2.72,.015,.06,'darkmarble');
+  for(const side of [-1,1]){
+   box('booth-banquette-walnut',2.42,z+side*.83,3.16,.60,.12,.34,'walnut');
+   box('booth-leather-cushion',2.42,z+side*.81,3.05,.60,.46,.16,'leather');
+   box('booth-low-back',2.42,z+side*1.045,3.05,.17,.14,.86,'burgundy');
+   box('booth-brass-back-rail',2.42,z+side*1.058,3.07,.055,.99,.045,'brass');
+  }
+  box('booth-table-leg',2.42,z,.19,.19,.10,.69,'walnut2');
+  box('booth-table-marble',2.42,z,2.37,.87,.79,.085,'marble');
+  box('booth-table-edge',2.42,z,2.46,.94,.755,.035,'brass');
+  // Familiar 1930s menu stands: no interactive ordering at this stage.
+  box('booth-menu-stand',2.42,z,.18,.11,.88,.28,'brass');
+ }
+ // Concealed service hatch on EXISTING rear wall. A shuttered architectural
+ // service hatch, no new kitchen scene/door/gameplay, stays closed for now.
+ box('concealed-hatch-walnut-surround',CX,.268,3.45,.16,1.08,1.85,'walnut');
+ box('concealed-hatch-recess',CX,.37,3.05,.06,1.28,1.43,'darkmarble');
+ for(let k=0;k<7;k++)
+  box('concealed-hatch-bronze-shutter',CX,.411,2.84,.027,1.39+k*.18,.14,'bronze');
+ box('concealed-hatch-marble-sill',CX,.46,3.25,.42,1.10,.12,'marble');
+ for(const side of [-1,1]){
+  box('concealed-hatch-brass-jamb',CX+side*1.65,.43,.075,.15,1.16,1.65,'brass');
+ }
+ box('concealed-hatch-header',CX,.43,3.38,.11,2.77,.10,'brass');
+ box('service-hatch-small-plaque',CX,.53,1.6,.055,2.92,.21,'cream');
+ // The existing diner + elevator models own the primary interior lighting.
+ if(THREE.PointLight){
+  const lamp=new THREE.PointLight(0xffd5a0,.40,8);
+  lamp.position.set(9.7,3.2,7.5);lamp.name='warm-counter-glow';root.add(lamp);
+ }
+ const report=Object.freeze({
+  id:ID,version:VERSION,shape:'horseshoe-U',
+  curvedCounterSegments:ARC_SEGMENTS,counterArms:2,booths:4,
+  fourSeatBooths:4,barStools:10,guestSeats:4*4+10,
+  serviceHatch:'decorative-shutter-closed',
+  hasRestaurantGameplay:false,hasStaff:false,hasKitchenLevel:false,
+  modelGeometryParts:boxes.length,hostWrites:0,
+  colliderCount:COLLIDERS.length,
+  originalWindowsUnmodified:true,
+  oldReceptionNotRecreated:true
+ });
+ return {group:root,boxes:Object.freeze(boxes),report};
+}
+const MODEL=Object.freeze({
+ id:ID,version:VERSION,format:'procedural-threejs',
+ origin:ORIGIN,dimensions:DIMENSIONS,boothCentres:BOOTHS,
+ counter:Object.freeze({centerX:CX,centerZ:CZ,radius:R,segments:ARC_SEGMENTS,guestStools:10}),
+ seats:SEATS,collisionLocal:COLLIDERS,create,
+ mount(THREE,scene,opts={}){
+  if(!scene||typeof scene.add!=='function'||typeof scene.remove!=='function')
+   fail('original Riverfront host scene required');
+  const p=opts.position||ORIGIN,yaw=opts.yaw??0;
+  if(![p?.x,p?.y,p?.z,yaw].every(finite))fail('bad model origin');
+  const made=create(THREE);
+  made.group.position.set(p.x,p.y,p.z);made.group.rotation.y=yaw;
+  scene.add(made.group);let mounted=true;
+  return Object.freeze({
+   id:ID,group:made.group,report:made.report,
+   boxes:made.boxes,collisionLocal:COLLIDERS,
+   inspect:()=>Object.freeze({...made.report,mounted:mounted&&made.group.parent===scene}),
+   unmount(){if(!mounted)return false;scene.remove(made.group);mounted=false;return true;}
+  });
+ }
+});
+if(typeof module==='object'&&module.exports)module.exports=MODEL;
+if(scope){scope.ConveyorModels=scope.ConveyorModels||{};scope.ConveyorModels.automatonDinerFurnishings=MODEL;}
+})(typeof globalThis==='object'?globalThis:this);

@@ -1,0 +1,91 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+canvas { display: block; }
+#glow { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none;
+  filter: blur(4px) brightness(1.8); mix-blend-mode: screen; opacity: .9; }
+#scan { position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 3px),
+              radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.6) 100%); }
+.cap { position: fixed; left: 16px; top: 14px; font: bold 15px/1.3 "Courier New", monospace;
+  color: #39ff7a; letter-spacing: 3px; text-shadow: 0 0 8px #39ff7a; z-index: 5; pointer-events: none; }
+.sub { font-size: 12px; color: #4fc3f7; letter-spacing: 1px; font-weight: 700; text-shadow: 0 0 6px #4fc3f7; }
+#map { position: fixed; right: 14px; top: 14px; border: 1px solid #39ff7a; background: rgba(0,0,0,.75);
+  box-shadow: 0 0 10px rgba(57,255,122,.5); z-index: 5; }
+#where { position: fixed; right: 14px; top: 144px; min-width: 190px; max-width: 60vw; white-space: nowrap; text-align: right; font: bold 11px "Courier New", monospace;
+  color: #ff7ac0; letter-spacing: 2px; text-shadow: 0 0 8px #ff4fa6; z-index: 5; }
+#prompt { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: bold 15px "Courier New", monospace;
+  color: #ffe03a; letter-spacing: 2px; text-shadow: 0 0 8px #ffe03a; border: 1px solid #ffe03a; background: rgba(0,0,0,.75);
+  padding: 8px 14px; display: none; z-index: 6; white-space: nowrap; }
+#prompt.on { display: block; }
+#toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 32px));
+  font: bold 14px/1.45 "Courier New", monospace; color: #b9f6ff; letter-spacing: 1px; text-align: center; text-shadow: 0 0 6px #4fc3f7;
+  background: rgba(0,0,0,.7); border: 1px solid #4fc3f7; padding: 8px 14px; opacity: 0; transition: opacity .4s; z-index: 6; pointer-events: none; }
+#toast.on { opacity: 1; }
+#inv { position: fixed; left: 16px; bottom: 14px; font: bold 13px "Courier New", monospace; color: #ffe03a; letter-spacing: 1px;
+  text-shadow: 0 0 6px #ffe03a; z-index: 6; pointer-events: none; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .6s; pointer-events: none; z-index: 8; }
+#fade.red { background: #8a0000; }
+#fade.on { opacity: 1; transition: none; }
+
+/* bus stop menu */
+.hidden { display: none !important; }
+#busmenu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); z-index: 12; }
+#busmenu .box { width: min(420px, calc(100vw - 32px)); background: #000; border: 1px solid #4fc3f7; box-shadow: 0 0 20px rgba(79,195,247,.4); padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+#busmenu .mt, #booth .mt { font: 900 16px "Courier New", monospace; letter-spacing: 4px; color: #ffe03a; text-shadow: 0 0 8px #ffe03a; }
+#busmenu button { font: 900 14px "Courier New", monospace; letter-spacing: 1px; color: #4fc3f7; background: #000; border: 1px solid #4fc3f7; padding: 11px; text-align: left; cursor: pointer; box-shadow: 0 0 8px rgba(79,195,247,.3); }
+#busmenu button:hover, #busmenu button:focus-visible { background: #0a2230; outline: 2px solid #ffe03a; outline-offset: 2px; }
+#bm-change { color: #ff7ac0 !important; border-color: #ff7ac0 !important; }
+body.booth .cap, body.booth #map, body.booth #where, body.booth #inv, body.booth #prompt, body.booth #toast { display: none; }
+/* changing booth (the Character Creator) */
+#booth { position: fixed; inset: 0; z-index: 11; pointer-events: none; font-family: "Courier New", Courier, monospace; color: #39ff7a; }
+#booth #bpanel, #booth #bmodal { pointer-events: auto; }
+#booth #bpanel { position: fixed; left: 0; top: 0; bottom: 0; width: 360px; box-sizing: border-box; padding: 14px 14px 18px;
+  background: rgba(0,0,0,.84); border-right: 1px solid #39ff7a; box-shadow: 0 0 18px rgba(57,255,122,.25); overflow-y: auto; }
+#booth .brand { font-weight: 900; font-size: 18px; letter-spacing: 3px; color: #39ff7a; text-shadow: 0 0 8px #39ff7a; margin-bottom: 12px; }
+#booth .brand .sub { font-size: 11px; color: #4fc3f7; letter-spacing: 2px; text-shadow: 0 0 6px #4fc3f7; margin-top: 2px; }
+#booth button { font: inherit; font-weight: 900; color: #39ff7a; background: #000; border: 1px solid #39ff7a; cursor: pointer; letter-spacing: 1px; text-transform: uppercase; }
+#booth button:hover { background: #0b2a15; }
+#booth button:focus-visible, #booth input:focus-visible, #booth textarea:focus-visible { outline: 2px solid #ffe03a; outline-offset: 2px; }
+#booth .seg { display: flex; gap: 6px; margin-bottom: 10px; }
+#booth .seg button { flex: 1; padding: 8px 4px; font-size: 13px; box-shadow: 0 0 8px rgba(57,255,122,.35); }
+#booth .seg button.on { background: #39ff7a; color: #000; }
+#booth .tabs button { font-size: 12px; color: #ff7ac0; border-color: #ff7ac0; box-shadow: 0 0 8px rgba(255,79,166,.35); }
+#booth .tabs button.on { background: #ff7ac0; color: #000; }
+#booth .name { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 12px; letter-spacing: 2px; margin-bottom: 12px; color: #4fc3f7; }
+#booth .name input { flex: 1; min-width: 0; font: inherit; font-size: 15px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: #ffe03a; background: #000; border: 1px solid #4fc3f7; padding: 7px 8px; }
+#booth #brows { border-top: 1px solid #1d5a33; padding-top: 8px; }
+#booth .row { display: grid; grid-template-columns: 82px 34px 1fr 34px; gap: 6px; align-items: center; margin: 7px 0; }
+#booth .lbl { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #4fc3f7; }
+#booth .val { text-align: center; font-size: 14px; font-weight: 900; color: #ffe03a; text-shadow: 0 0 6px rgba(255,224,58,.6); border-bottom: 1px dashed #3a3a10; padding: 5px 0; }
+#booth .arrow { height: 32px; font-size: 13px; }
+#booth .row.colors { grid-template-columns: 1fr; gap: 5px; margin-top: 10px; }
+#booth .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+#booth .sw { height: 22px; border: 2px solid #000; box-shadow: 0 0 6px currentColor; padding: 0; }
+#booth .sw.on { border-color: #fff; outline: 2px solid #fff; outline-offset: 1px; }
+#booth .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; border-top: 1px solid #1d5a33; padding-top: 12px; }
+#booth .actions button { padding: 9px 4px; font-size: 12px; box-shadow: 0 0 8px rgba(57,255,122,.35); }
+#booth .actions .wide { grid-column: 1 / -1; color: #4fc3f7; border-color: #4fc3f7; }
+#booth .actions .go { color: #000; background: #ffe03a; border-color: #ffe03a; font-size: 14px; padding: 11px 4px; box-shadow: 0 0 12px rgba(255,224,58,.55); }
+#booth .actions .go:hover { background: #fff07a; }
+#booth #bnametag { position: fixed; top: 16px; left: calc(50% + 180px); transform: translateX(-50%); text-align: center; }
+#booth #bntname { font-size: 26px; font-weight: 900; letter-spacing: 5px; color: #ff7ac0; text-shadow: 0 0 10px #ff4fa6, 0 0 22px #ff4fa6; }
+#booth #bnttype { font-size: 12px; letter-spacing: 4px; color: #4fc3f7; margin-top: 4px; text-shadow: 0 0 6px #4fc3f7; }
+#booth #bhint { position: fixed; right: 16px; bottom: 14px; font-size: 12px; color: #4fc3f7; letter-spacing: 1px; }
+#booth #bmodal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
+#booth #bmodal .box { width: min(560px, calc(100vw - 32px)); background: #000; border: 1px solid #ffe03a; box-shadow: 0 0 20px rgba(255,224,58,.35); padding: 16px; box-sizing: border-box; }
+#booth #bmodal p { color: #b9d8ff; font-size: 13px; line-height: 1.45; }
+#booth #bcodebox { width: 100%; box-sizing: border-box; height: 110px; background: #000; color: #39ff7a; border: 1px solid #39ff7a; font: 12px "Courier New", monospace; padding: 8px; resize: vertical; word-break: break-all; }
+#booth .mrow { display: flex; gap: 8px; margin-top: 10px; }
+#booth .mrow button { flex: 1; padding: 9px; }
+#booth #bmstatus { min-height: 18px; margin-top: 8px; font-size: 12px; color: #ffe03a; }
+@media (max-width: 759px) {
+  #booth #bpanel { top: auto; right: 0; width: auto; height: 50vh; border-right: 0; border-top: 1px solid #39ff7a; }
+  #booth #bnametag { left: 50%; top: 10px; }
+  #booth #bntname { font-size: 20px; }
+  #booth #bhint { display: none; }
+}
+#bm-list { display: flex; flex-direction: column; gap: 10px; }
+#tix { position: fixed; right: 16px; bottom: 14px; font: bold 13px "Courier New", monospace; color: #ff8a1f; letter-spacing: 1px; text-shadow: 0 0 6px #ff8a1f; z-index: 6; pointer-events: none; }
+body.booth #tix { display: none; }
+
+/* C.Link: preserve artifact host global hidden semantics. */
+[hidden], #start[hidden], #style-panel[hidden] { display: none !important; }

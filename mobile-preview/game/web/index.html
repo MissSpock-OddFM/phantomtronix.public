@@ -1,0 +1,188 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Conveyor Club</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="onecart.css">
+<link rel="stylesheet" href="panels-boot.css">
+<link rel="stylesheet" href="inline-1.css">
+<link rel="stylesheet" href="dj-rotation.css">
+<link rel="stylesheet" href="factory-compat.css">
+<link rel="stylesheet" href="factory-runtime.css">
+</head><body class="panels-booting">
+
+<section class="panels-boot" id="panelsBoot" role="status" aria-label="PANELS OS preparing The Conveyor Club"><div class="panels-boot-corner tl">PANELS OS 02.83</div><div class="panels-boot-corner tr">C.LINK CONTROL SURFACE</div><div class="panels-boot-corner bl">LOCAL OPERATOR ENVIRONMENT</div><div class="panels-boot-corner br">SYSTEM START</div><div class="panels-boot-pulse" aria-hidden="true"></div><div class="panels-boot-shell"><div class="panels-mark" aria-hidden="true"><div class="panels-stack"><i class="panels-tile a"></i><i class="panels-tile b"></i><i class="panels-tile c"></i></div><div class="panels-wordmark"><span>P</span><span>A</span><span>N</span><span>E</span><span>L</span><span>S</span></div><div class="panels-os-label">OPERATING SYSTEM</div></div><div><div class="panels-boot-status"><div class="panels-line"><span class="flag">[ .. ]</span><span>PANELS DISPLAY</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>LOCAL GAME FRAME</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>NATIVE UPDATE CHANNEL</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>SIGNED RELEASE CHECK</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>READY TO PLAY</span><span class="dots">•••</span></div></div><div class="panels-progress-wrap"><div class="panels-progress-label"><span>BOOT SEQUENCE</span><b data-panels-percent>0%</b></div><div class="panels-progress"><i></i></div></div><div class="panels-launch">OPENING <b>THE CONVEYOR CLUB</b></div></div></div><div data-panels-recovery hidden role="alert"></div></section>
+
+<div class="cap">THE CONVEYOR CLUB<div class="sub">W S walk · A D / Q E turn · drag to look · SHIFT run · F use · L light · V view · M sound · 1–4/SPACE/C bartending</div></div>
+<canvas id="map" width="190" height="124"></canvas>
+<div id="where">MAIN ROOM</div>
+<div id="clock" aria-live="off"></div>
+<div id="flash"></div>
+<div id="photo" hidden><canvas></canvas><div class="cap"></div></div>
+<div id="cash" aria-label="Player cash"></div>
+<div id="job" hidden><div class="j1"></div><div class="j2"></div><button id="job-end" type="button">END SHIFT</button></div>
+<div id="posthud" hidden aria-label="Postal shift progress"><div class="p1"></div><div class="p2"></div><div class="p3"></div><button id="post-route-btn" type="button">ROUTE SHEET [P]</button></div>
+<div id="postsheet" hidden aria-label="Postal delivery route"><div class="post-sheet-head">MAIL ROUTE <button id="post-sheet-close" type="button">CLOSE [P]</button></div><div id="post-sheet-list"></div></div>
+<div id="tapper-shift" hidden role="dialog" aria-modal="true" aria-label="Bartending shift arcade">
+  <div class="tapper-panel">
+    <div id="tapper-venue"></div>
+    <div class="tapper-status"><strong id="tapper-timer">5:00</strong><span id="tapper-score">0 SERVED · 0 CAUGHT · 0 MISSED</span></div>
+    <canvas id="tapper-board" width="900" height="480" aria-label="Four counter bartending arcade"></canvas>
+    <div class="tapper-lanes">
+      <button type="button" data-tapper-lane="0">1</button><button type="button" data-tapper-lane="1">2</button><button type="button" data-tapper-lane="2">3</button><button type="button" data-tapper-lane="3">4</button>
+      <button id="tapper-serve" type="button">SPACE · SERVE</button><button id="tapper-catch" type="button">C · CATCH</button>
+    </div>
+    <div id="tapper-results" aria-live="polite"></div>
+    <button type="button" id="tapper-close">LEAVE SHIFT · NO PAY</button>
+  </div>
+</div>
+<div id="prompt"></div>
+<div id="toast"></div>
+<div id="inv"></div>
+<div id="tix"></div>
+<div id="fade"></div>
+<div id="busmenu" class="hidden"><div class="box">
+  <div class="mt">BUS STOP</div>
+  <div id="bm-list"></div>
+  <button id="bm-change" type="button">2 · CHANGE IN THE SHELTER</button>
+  <button id="bm-close" type="button">ESC · NEVER MIND</button>
+</div></div>
+<div id="booth" class="hidden">
+  <div id="bpanel">
+    <div class="brand">THE CHANGING BOOTH<div class="sub">BUS STOP · ROUTE 9</div></div>
+    <div id="btypes" class="seg"></div>
+    <label class="name">NAME <input id="bname" maxlength="18" autocomplete="off" spellcheck="false"></label>
+    <div id="btabs" class="seg tabs"></div>
+    <div id="brows"></div>
+    <div class="actions">
+      <button id="brand" type="button">RANDOM</button>
+      <button id="breset" type="button">RESET</button>
+      <button id="bspin" type="button">SPIN: ON</button>
+      <button id="bcode" type="button">CODE</button>
+      <button id="bdone" type="button" class="wide go">STEP OUT</button>
+      <button id="bcancel" type="button" class="wide">CANCEL · ESC</button>
+    </div>
+  </div>
+  <div id="bnametag"><span id="bntname"></span><div id="bnttype"></div></div>
+  <div id="bhint">drag to turn · scroll to zoom</div>
+  <div id="bmodal" class="hidden"><div class="box">
+    <div class="mt">CHARACTER CODE</div>
+    <p>Copy this code to keep your character, or paste a code from the Character Creator and press LOAD.</p>
+    <textarea id="bcodebox" spellcheck="false"></textarea>
+    <div class="mrow"><button id="bcopy" type="button">COPY</button><button id="bload" type="button">LOAD</button><button id="bclose" type="button">CLOSE</button></div>
+    <div id="bmstatus"></div>
+  </div></div>
+</div>
+<div id="scan"></div>
+
+<section id="cc-dj-dock" hidden aria-label="Mixcloud — DJ rotation controlled by The Conveyor Club">
+  <iframe id="cc-dj-widget" title="Mixcloud — Conveyor Club DJ broadcast" width="560" height="60" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <span id="cc-dj-status" role="status" aria-live="polite">DJ PLAYER WAITING</span>
+  <button id="cc-dj-enable-audio" type="button" hidden>ENABLE CLUB AUDIO</button>
+</section>
+<div id="start" hidden aria-hidden="true">
+  <div class="box">
+    <h1>THE CONVEYOR CLUB</h1>
+    <div class="onecart-label">THE COMPLETE GAME · ONE CARTRIDGE</div>
+    <div id="onecart-status" class="onecart-update" role="status" aria-live="polite">UPDATES · CHECKING LOCAL CAPABILITY</div>
+
+    <p>A walkable world: the club's main room, the parking lot, the Edsel plant, the cemetery and the Big City. Pick the look any time with STYLE: neon lines, low poly, toon or 8-bit, for the world and the people separately.</p>
+    <dl>
+      <dt>W / S</dt><dd>forward / backward (SHIFT to run)</dd>
+      <dt>A / D</dt><dd>turn left / right (no sidestep; Q / E also turn)</dd>
+      <dt>Q E</dt><dd>turn, or drag with the mouse to look</dd>
+      <dt>F</dt><dd>use whatever the prompt offers</dd>
+      <dt>L</dt><dd>light on or off, once you find one</dd>
+      <dt>V</dt><dd>first or third person</dd>
+      <dt>M</dt><dd>sound</dd>
+    </dl>
+    <button class="go" id="enter" type="button">ENTER</button>
+    <p class="note" id="startnote">Keyboard and mouse, or touch: left stick walks, drag the screen to look. Tap ENTER to start.</p>
+  </div>
+</div>
+
+<button id="style-toggle" type="button" aria-expanded="false" aria-controls="style-panel">STYLE</button>
+<div id="style-panel" role="group" aria-label="Render style" hidden>
+  <div class="srow"><span>WORLD</span><div data-cat="world">
+    <button type="button" data-st="neon">NEON</button><button type="button" data-st="low">LOW POLY</button><button type="button" data-st="toon">TOON</button><button type="button" data-st="pixel">8-BIT</button></div></div>
+  <div class="srow"><span>PEOPLE</span><div data-cat="people">
+    <button type="button" data-st="neon">NEON</button><button type="button" data-st="low">LOW POLY</button><button type="button" data-st="toon">TOON</button></div></div>
+  <div class="srow"><span>SKY</span><div data-env="sky">
+    <button type="button" data-v="auto">AUTO</button><button type="button" data-v="day">DAY</button><button type="button" data-v="dusk">DUSK</button><button type="button" data-v="night">NIGHT</button></div></div>
+  <div class="srow"><span>WEATHER</span><div data-env="weather">
+    <button type="button" data-v="auto">AUTO</button><button type="button" data-v="clear">CLEAR</button><button type="button" data-v="rain">RAIN</button><button type="button" data-v="storm">STORM</button><button type="button" data-v="fog">FOG</button><button type="button" data-v="snow">SNOW</button></div></div>
+</div>
+<div id="touch" aria-label="Touch controls">
+  <div id="stick" aria-label="Walk"><div id="knob"></div></div>
+  <button id="t-use" class="tb big" type="button">USE</button>
+  <button id="t-run" class="tb" type="button" aria-pressed="false">RUN</button>
+  <button id="t-light" class="tb" type="button">LIGHT</button>
+  <button id="t-view" class="tb" type="button">VIEW</button>
+  <button id="t-snd" class="tb" type="button">SOUND</button>
+</div>
+<script src="three.min.js"></script>
+<script src="charkit.js"></script>
+<script src="booth.js" defer></script>
+<script src="sound.js" defer></script>
+<script src="module-core.js" defer></script>
+<script src="finance.js" defer></script>
+<script src="postal.js" defer></script>
+<script src="dynamic-models.js" defer></script>
+<script src="postal-host.js" defer></script>
+<script src="commercial-models.js" defer></script>
+<script src="pizza-host.js" defer></script>
+<script src="tapper.js" defer></script>
+<script src="bar-host.js" defer></script>
+<script src="world-content.js" defer></script>
+<script src="population-core.js" defer></script>
+<script src="business-core.js" defer></script>
+<script src="human-life-core.js" defer></script>
+<script src="resident-presence-core.js" defer></script>
+<script src="parking-core.js" defer></script>
+<script src="amusement-park-core.js" defer></script>
+<script src="space-explorer-story-silent-tide.js" defer></script>
+<script src="space-explorer-engine.js" defer></script>
+<script src="space-explorer-operations-core.js" defer></script>
+<script src="space-explorer-panel.js" defer></script>
+<script src="space-explorer-fx-host.js" defer></script>
+<script src="space-explorer-challenges-core.js" defer></script>
+<script src="space-explorer-crew-core.js" defer></script>
+<script src="space-explorer-silent-tide-director.js" defer></script>
+<script src="space-explorer-host.js" defer></script>
+<script src="fairground-models.js" defer></script>
+<script src="amusement-park-host.js" defer></script>
+<script src="shared-core.js" defer></script>
+<script src="vehicle-core.js" defer></script>
+<script src="render-core.js" defer></script>
+<script src="traffic-core.js" defer></script>
+<script src="impact-core.js" defer></script>
+<script src="recovery/models/hotel-exterior/model.js" defer></script>
+<script src="recovery/models/city-club-stairway/model.js" defer></script>
+<script src="recovery/models/city-club-stairway/navigation.js" defer></script>
+<script src="recovery/recovery-host.js" defer></script>
+<script src="a2/hotel-diner-window-shell.js" defer></script>
+<script src="a2/reversible-facade-adapter.js" defer></script>
+<script src="a2/art-deco-elevator-alcove.js" defer></script>
+<script src="a2/diner-furnishings.js" defer></script>
+<script src="a2/diner-furnishing-host.js" defer></script>
+<script src="a2/final-diner-tone.js" defer></script>
+<script src="a2/compact-club-coat.js" defer></script>
+<script src="a2/compact-club-coat-host.js" defer></script>
+<script src="model-inspector-pilot.js" defer></script>
+<script src="street-models.js" defer></script>
+<script src="street-instance-host.js" defer></script>
+<script src="roof-models.js" defer></script>
+<script src="building-models.js" defer></script>
+<script src="site-models.js" defer></script>
+<script src="interior-models.js" defer></script>
+<script src="life-models.js" defer></script>
+<script src="detail-models.js" defer></script>
+<script src="app.js" defer></script>
+<script src="inline-1.js"></script>
+
+<script src="inline-2.js"></script>
+
+<script src="panels-game-boot.js"></script>
+<script src="onecart-updates.js"></script>
+<script src="dj-rotation-config.js"></script>
+<script src="dj-rotation-core.js"></script>
+<script src="dj-rotation-ui.js"></script>
+</body></html>

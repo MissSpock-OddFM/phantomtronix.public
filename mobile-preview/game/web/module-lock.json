@@ -1,0 +1,40 @@
+{
+  "api": 1,
+  "schema": "CONVEYOR_MODULE_LOCK_V1",
+  "service_hashes": {
+    "finance": "dc05a3c2b8e5d46bc605223b8360fd5f44b37e652f6bfd8fc23f33dfaab12028",
+    "registry": "fccf9c2ae3bd2c3b2b290b887822d18e7e182b1b687ab994a09a0ebde606fe39",
+    "shared": "b30078141f0c5d1b522c815d56482560cf6fafaa3b4f142d47f99c4e9189da76",
+    "vehicle": "7edf1775e090cec3e382fbb17d29a510f1a9175204075440c1889d9b3cb2b88d",
+    "world": "60229bacfe90f985f89aa278a260bccbdbe549de8d60b11badb01aa63784625c"
+  },
+  "services": {
+    "finance": "1.0.0",
+    "registry": "1.0.0",
+    "shared": "1.0.0",
+    "vehicle": "1.0.0",
+    "world": "1.0.0"
+  },
+  "slots": {
+    "bartending": {
+      "files": {
+        "web/bar-host.js": "61ae382528e1578d955672eec5a5b09bda4e27b17835b0ad117a628105634c61",
+        "web/tapper.js": "bdd94ffa01dc386651ad6719a7162359d4852e73b71889bc1e9b67202837ff74"
+      },
+      "version": "1.0.0"
+    },
+    "pizza": {
+      "files": {
+        "web/pizza-host.js": "3bed042ec2c67a9cf35ec8f59147d6db29ca45841f9c92d04ad0d4d8d5a5c72d"
+      },
+      "version": "1.0.0"
+    },
+    "postal": {
+      "files": {
+        "web/postal-host.js": "e8850f037db512988d01a9d00e285e010cc155e529760b7ac3d185d155eec0af",
+        "web/postal.js": "4e458d074ed7f575cccba052482cf83196c24cf4d196caf319ac3b23463386dd"
+      },
+      "version": "1.0.0"
+    }
+  }
+}
