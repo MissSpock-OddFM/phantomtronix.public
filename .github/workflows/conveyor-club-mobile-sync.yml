@@ -1,0 +1,120 @@
+name: Conveyor Club — sync current cartridge to phone preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/conveyor-club-mobile-sync.yml']
+  release:
+    types: [published, edited]
+  schedule:
+    - cron: '11,31,51 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: conveyor-club-mobile-preview-sync
+  cancel-in-progress: false
+jobs:
+  sync-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: MissSpock-OddFM/phantomtronix.public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+          persist-credentials: true
+      - name: Fetch exact latest stable production release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p incoming
+          gh api "/repos/$REPO/releases/latest" > incoming/release.json
+          TAG="$(python3 -c 'import json;print(json.load(open("incoming/release.json"))["tag_name"])')"
+          gh release download "$TAG" --repo "$REPO" --pattern 'conveyor-club.zip' --pattern 'update-manifest.json' --dir incoming --clobber
+      - name: Check release asset and all cartridge file hashes before staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64,hashlib,json,os,stat,zipfile
+          from pathlib import Path,PurePosixPath
+          rel=json.loads(Path('incoming/release.json').read_text())
+          assert not rel['draft'] and not rel['prerelease']
+          assets={a['name']:a for a in rel['assets']}
+          for name in ('conveyor-club.zip','update-manifest.json'):
+              b=Path('incoming',name).read_bytes()
+              a=assets[name]
+              assert a['size']==len(b)
+              assert a['digest']=='sha256:'+hashlib.sha256(b).hexdigest()
+          signed=json.loads(Path('incoming/update-manifest.json').read_text())
+          assert signed['schema']=='clink.signed-update.v1'
+          info=signed['release']
+          assert info['cartridgeId']=='conveyor-club'
+          assert info['publisher']=='PhantomTronix'
+          assert info['repository']==os.environ['REPO']
+          assert rel['tag_name']=='v'+info['version']
+          assert info['sha256']==hashlib.sha256(Path('incoming/conveyor-club.zip').read_bytes()).hexdigest()
+          assert len(base64.b64decode(signed['signature'],validate=True))==64
+          with zipfile.ZipFile('incoming/conveyor-club.zip') as z:
+              assert z.testzip() is None
+              files=z.infolist()
+              assert len(files)<=1500 and sum(f.file_size for f in files)<=80000000
+              for f in files:
+                  p=PurePosixPath(f.filename)
+                  assert f.filename and not f.filename.startswith('/') and '\\' not in f.filename
+                  assert '..' not in p.parts and not p.is_absolute()
+                  assert not stat.S_ISLNK(f.external_attr >> 16)
+                  assert f.compress_size<=50000000
+              m=json.loads(z.read('manifest.json'))
+              assert m['id']=='conveyor-club' and m['version']==info['version']
+              assert isinstance(m['files'],dict)
+              assert all(hashlib.sha256(z.read(p)).hexdigest()==sha for p,sha in m['files'].items())
+          print('HASH_VERIFICATION_PASS')
+          PY
+      - name: Publish browser files only to independent gh-pages directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,shutil,zipfile
+          from pathlib import Path,PurePosixPath
+          rel=json.loads(Path('incoming/release.json').read_text())
+          tag=rel['tag_name']
+          root=Path('published/mobile-preview')
+          root.mkdir(parents=True,exist_ok=True)
+          dest=root/'game'
+          if dest.exists():shutil.rmtree(dest)
+          dest.mkdir()
+          with zipfile.ZipFile('incoming/conveyor-club.zip') as z:
+              for i in z.infolist():
+                  if i.is_dir():continue
+                  parts=PurePosixPath(i.filename).parts
+                  assert not any(s.lower().endswith(('.pem','.key','.p12','.env')) for s in parts)
+                  target=dest.joinpath(*parts)
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  with z.open(i) as source,target.open('wb') as output:shutil.copyfileobj(source,output)
+          candidates=['web/index.html','index.html','web/game.html','web/play.html']
+          chosen=next((p for p in candidates if (dest/p).is_file()),None)
+          if not chosen:
+              html=sorted(str(p.relative_to(dest)) for p in dest.rglob('*.html'))
+              if len(html)==1:chosen=html[0]
+          meta={'tag':tag,'version':tag.removeprefix('v'),'entry':'game/'+chosen if chosen else None,
+            'cartridge_sha256':next(a['digest'].split(':',1)[1] for a in rel['assets'] if a['name']=='conveyor-club.zip'),
+            'browser_status':'entrypoint-found' if chosen else 'browser-entrypoint-required'}
+          (root/'release.json').write_text(json.dumps(meta,indent=2)+'\n')
+          print('STAGED',json.dumps(meta))
+          PY
+      - name: Commit preview only; production files remain untouched
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd published
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- mobile-preview/game mobile-preview/release.json
+          if git diff --cached --quiet; then echo 'Already current'; exit 0; fi
+          git commit -m 'Sync latest Conveyor Club release to mobile preview'
+          git push origin HEAD:gh-pages
