@@ -88,7 +88,7 @@ byId('full').addEventListener('click',()=>{const el=byId('screen');if(!document.
 function emit(key,down){
  const w=game.contentWindow;if(!w||!current)return;
  const code=key.length===1?'Key'+key.toUpperCase():key,actual=key;
- try{w.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:actual,code,bubbles:true,cancelable:true}));w.document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:actual,code,bubbles:true,cancelable:true}))}catch(e){}
+ try{w.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:actual,code,bubbles:true,cancelable:true}))}catch(e){}
 }
 for(const btn of document.querySelectorAll('[data-key]')){
  const key=btn.dataset.key;
@@ -97,6 +97,6 @@ for(const btn of document.querySelectorAll('[data-key]')){
  for(const type of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(type,release);
 }
 addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-setInterval(check,60000);check();
+setInterval(check,180000);check();
 </script>
 </body></html>
