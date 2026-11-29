@@ -1,0 +1,2 @@
+[data-panels-recovery] { position:absolute;bottom:38px;left:7%;right:7%;padding:10px;border:1px solid #ff43c7;color:#fff25a;background:#090911;text-align:center;font:12px/1.5 monospace;z-index:5; }
+[data-cat="world"], [data-env="sky"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -1,0 +1,115 @@
+
+  /* Layout: full-screen WebGL world; HUD rides the screen edges. One committed dark neon look. */
+  :root { color-scheme: dark; --bg: #000; --ink: #b9f6ff; --cyan: #4fc3f7; --green: #39ff7a; --pink: #ff7ac0; --amber: #ffe03a; }
+  html, body { background: var(--bg); color: var(--ink); }
+  #style-toggle { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); left: 50%; transform: translateX(-50%); z-index: 21;
+    font: 900 11px "Courier New", Courier, monospace; letter-spacing: 2px; color: #4fc3f7; background: rgba(0,0,0,.7); border: 1px solid #4fc3f7; padding: 8px 14px; min-height: 36px; cursor: pointer; }
+  #style-toggle[aria-expanded="true"] { background: #4fc3f7; color: #000; }
+  #style-panel { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); left: 50%; transform: translateX(-50%); z-index: 21; width: min(440px, calc(100vw - 24px));
+    background: rgba(0,0,0,.88); border: 1px solid #4fc3f7; box-shadow: 0 0 18px rgba(79,195,247,.35); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-family: "Courier New", Courier, monospace; }
+  #style-panel { box-sizing: border-box; }
+  #style-panel .srow { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: center; }
+  #style-panel .srow > span { font: 900 11px "Courier New", Courier, monospace; letter-spacing: 1px; color: #ff7ac0; }
+  #style-panel .srow > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  #style-panel button { font: 900 10px "Courier New", Courier, monospace; letter-spacing: 0; color: #4fc3f7; background: #000; border: 1px solid #4fc3f7; padding: 8px 2px; min-height: 38px; cursor: pointer; }
+  #style-panel button.on { background: #4fc3f7; color: #000; }
+  #style-panel button:focus-visible, #style-toggle:focus-visible { outline: 2px solid #ffe03a; outline-offset: 2px; }
+  body.booth #style-toggle, body.booth #style-panel { display: none; }
+  #clock { position: fixed; right: 14px; top: 160px; font: bold 11px "Courier New", monospace; color: #ffe03a; letter-spacing: 2px; text-shadow: 0 0 8px rgba(255,224,58,.6); z-index: 5; pointer-events: none; }
+  body.booth #clock { display: none; }
+  #cash { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); z-index: 7; pointer-events: none;
+    color: #39ff7a; font: 900 13px "Courier New", monospace; text-shadow: 0 0 8px rgba(57,255,122,.6); }
+  body.booth #cash { display: none; }
+  body.touch #cash { bottom: calc(env(safe-area-inset-bottom, 0px) + 185px); right: 16px; font-size: 11px; }
+  #job { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); z-index: 7; max-width: min(640px, calc(100vw - 24px));
+    background: rgba(0,0,0,.78); border: 1px solid #ff4fa6; box-shadow: 0 0 14px rgba(255,79,166,.35); padding: 7px 10px 8px; font: bold 12px/1.45 "Courier New", monospace; color: #b9f6ff; letter-spacing: 1px; text-align: center; }
+  #job .j1 { color: #ff7ac0; } #job .j2 { color: #ffe03a; }
+  #job button { margin-top: 5px; font: 900 10px "Courier New", monospace; letter-spacing: 1px; color: #ff7ac0; background: #000; border: 1px solid #ff7ac0; padding: 6px 10px; min-height: 30px; cursor: pointer; }
+  body.booth #job { display: none; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; transition: opacity .25s; }
+  #flash.on { opacity: .9; transition: none; }
+  #photo { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-2deg); z-index: 25; background: #f4f1ea; padding: 10px 10px 34px; box-shadow: 0 0 24px rgba(79,195,247,.5); pointer-events: none; }
+  #photo canvas { display: block; width: min(300px, 70vw); height: auto; background: #000; }
+  #photo .cap { position: absolute; left: 10px; right: 10px; bottom: 9px; font: bold 11px "Courier New", monospace; color: #1a1a2a; letter-spacing: 1px; text-align: center; }
+  body.touch #job { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 84px); font-size: 10px; }
+  body.touch.onjob #toast { top: calc(env(safe-area-inset-top, 0px) + 200px); }
+  /* touch controls */
+  #touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; }
+  body.touch #touch { display: block; }
+  body.booth #touch { display: none; }
+  #stick { position: absolute; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+    width: 132px; height: 132px; border-radius: 50%; border: 1px solid #4fc3f7; background: rgba(0,0,0,.35); pointer-events: auto; touch-action: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+    background: rgba(79,195,247,.5); border: 1px solid #b9f6ff; box-shadow: 0 0 10px rgba(79,195,247,.5); }
+  .tb { position: absolute; pointer-events: auto; touch-action: none; width: 60px; height: 60px; border-radius: 50%; font: 900 11px "Courier New", Courier, monospace;
+    letter-spacing: 1px; color: #ff7ac0; background: rgba(0,0,0,.55); border: 1px solid #ff7ac0; padding: 0; }
+  .tb.big { width: 84px; height: 84px; font-size: 15px; color: #000; background: #39ff7a; border-color: #39ff7a; box-shadow: 0 0 14px rgba(57,255,122,.5);
+    right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
+  #t-run { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 96px); bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
+  #t-light { right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 126px); }
+  #t-view { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 70px); bottom: calc(env(safe-area-inset-bottom, 0px) + 126px); }
+  #t-snd { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 140px); bottom: calc(env(safe-area-inset-bottom, 0px) + 126px); }
+  .tb.on { background: #ff7ac0; color: #000; }
+  /* USE glows and pulses when something in front of you can be used */
+  .tb.big.lit { box-shadow: 0 0 22px rgba(57,255,122,.95), 0 0 6px #fff inset; animation: usepulse 1s ease-in-out infinite; }
+  @keyframes usepulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { .tb.big.lit { animation: none; } }
+  body.touch #prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); }
+  body.touch #inv { bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); }
+  body.touch #tix { bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); right: 16px; }
+  @media (max-width: 700px) {
+    .cap { font-size: 11px; letter-spacing: 1px; max-width: 55vw; }
+    .cap .sub { display: none; }
+    #map { width: 112px; height: auto; right: 8px; top: 8px; }
+    #where { top: 80px; right: 8px; min-width: 0; font-size: 9px; letter-spacing: 1px; max-width: 45vw; white-space: normal; }
+    #style-toggle { top: calc(env(safe-area-inset-top, 0px) + 40px); bottom: auto; left: 8px; transform: none; }
+    #style-panel { top: calc(env(safe-area-inset-top, 0px) + 82px); bottom: auto; left: 8px; transform: none; width: calc(100vw - 16px); }
+    #toast { top: 124px; font-size: 12px; }
+    #clock { top: 100px; right: 8px; font-size: 10px; letter-spacing: 1px; }
+  }
+  #start { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.84); font-family: "Courier New", Courier, monospace; color: #b9f6ff; cursor: pointer;
+    padding: 16px; box-sizing: border-box; overflow-y: auto; }
+  #start .box { width: min(560px, 100%); border: 1px solid #4fc3f7; box-shadow: 0 0 24px rgba(79,195,247,.35);
+    background: #000; padding: 22px 24px; box-sizing: border-box; }
+  #start h1 { margin: 0 0 6px; font: 900 19px/1.3 "Courier New", Courier, monospace; letter-spacing: 4px;
+    color: #ff7ac0; text-shadow: 0 0 10px #ff4fa6; }
+  #start p { margin: 0 0 14px; font-size: 13px; line-height: 1.55; letter-spacing: .5px; }
+  #start dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 16px; font-size: 13px; }
+  #start dt { color: #ffe03a; font-weight: 900; letter-spacing: 1px; text-shadow: 0 0 6px rgba(255,224,58,.5); }
+  #start dd { margin: 0; }
+  #start .go { display: block; width: 100%; font: 900 15px "Courier New", Courier, monospace; letter-spacing: 4px;
+    color: #000; background: #39ff7a; border: 0; padding: 12px; cursor: pointer; box-shadow: 0 0 14px rgba(57,255,122,.5); }
+  #start .go:focus-visible { outline: 2px solid #ffe03a; outline-offset: 3px; }
+  #start .note { margin: 12px 0 0; font-size: 11px; color: #4fc3f7; letter-spacing: 1px; }
+
+/* V28.0 Postal shift HUD and route sheet: compact appliance-like panels. */
+#posthud { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); z-index: 8; width: min(640px, calc(100vw - 24px)); box-sizing: border-box; padding: 9px 12px; background: rgba(2,17,35,.91); border: 1px solid #4fc3f7; color: #e0faff; text-align: center; font: 700 12px "Courier New", monospace; letter-spacing:.2px; text-shadow: 0 0 5px rgba(69,193,255,.45); }
+#posthud[hidden], #postsheet[hidden] {display:none!important;}
+#posthud .p1 {color:#4fc3f7; font-size: 14px;} #posthud .p2 {margin-top:3px;color:#ffe03a;}#posthud .p3 {margin-top:3px;}
+#post-route-btn, #post-sheet-close {margin:5px 0 0;padding:4px 10px;background:#092b4b;border:1px solid #4fc3f7;color:#c2f8ff;font:700 12px "Courier New",monospace;cursor:pointer;}
+#postsheet {position:fixed;top:10%;left:12px;z-index:14;width:min(340px,calc(100vw - 24px));max-height:75vh;overflow:auto;box-sizing:border-box;background:rgba(3,15,33,.97);border:2px solid #4fc3f7;color:#e8f6ff;font:700 12px "Courier New",monospace;padding:10px;box-shadow:0 0 20px #002e5c;}
+#postsheet .post-sheet-head {display:flex;justify-content:space-between;align-items:center;color:#ffe03a;font-size:15px;}
+#post-sheet-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:10px;}
+#post-sheet-list strong{grid-column:1/-1;color:#4fc3f7;border-bottom:1px solid #245475;margin-top:7px;padding-top:5px;}
+#post-sheet-list span.done{color:#587890;text-decoration:line-through;}
+body.touch #posthud {bottom:calc(env(safe-area-inset-bottom, 0px) + 185px);font-size:11px;}
+body.touch #posthud .p1 {font-size:12px;}
+@media(max-width:520px){#posthud{padding:6px 8px;}#postsheet{top:5%;max-height:66vh;}}
+
+/* Four-counter bartending shift, native arcade/appliance interface. No scrollbars. */
+#tapper-shift[hidden] { display:none !important; }
+#tapper-shift {position:fixed;inset:0;z-index:80;background:rgba(2,5,17,.96);display:flex;justify-content:center;align-items:center;padding:8px;box-sizing:border-box;color:#d7f7ff;font-family:"Courier New",monospace;}
+.tapper-panel {width:min(100%,1000px);max-height:100%;display:flex;flex-direction:column;gap:8px;align-items:stretch;border:2px solid #b587f9;background:#0b142b;box-shadow:0 0 25px #574079;padding:12px;box-sizing:border-box;overflow:hidden;}
+#tapper-venue {color:#ffe183;text-align:center;font-size:clamp(12px,2.4vw,18px);font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tapper-status{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:clamp(10px,2vw,15px);}
+#tapper-timer {font-size:clamp(23px,4vw,34px);color:#ffe183;font-variant-numeric:tabular-nums;}
+#tapper-board {width:100%;min-height:0;aspect-ratio:900/480;max-height:56vh;object-fit:fill;border:1px solid #6387bf;touch-action:manipulation;image-rendering:pixelated;}
+.tapper-lanes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(0,2fr));gap:6px;}
+.tapper-lanes button,#tapper-close {background:#132442;border:1px solid #6785c5;color:#dcf5ff;font:900 clamp(11px,1.8vw,15px) "Courier New",monospace;min-height:43px;cursor:pointer;}
+.tapper-lanes button.selected {background:#755e17;border-color:#ffe183;color:white;}
+#tapper-serve {background:#265738;border-color:#54e49b;}#tapper-catch {background:#314c87;border-color:#71bdff;}
+#tapper-close {align-self:center;background:#502635;border-color:#f98f9f;padding:7px 20px;min-height:30px;}
+#tapper-results {min-height:18px;text-align:center;color:#80fab3;font:900 clamp(11px,2vw,15px) "Courier New",monospace;}
+body.touch #tapper-shift {padding:3px;} body.touch .tapper-panel {gap:5px;padding:6px;}
+@media(max-width:610px) {.tapper-lanes {grid-template-columns:repeat(4,minmax(0,1fr));}.tapper-lanes #tapper-serve,.tapper-lanes #tapper-catch {grid-column:span 2;}.tapper-lanes button{min-height:35px;}#tapper-board{max-height:48vh;}}

@@ -1,0 +1,5 @@
+#start .onecart-label{margin:7px 0 12px;font:800 12px/1.4 monospace;letter-spacing:1.4px;color:#5af0e4}
+#start .onecart-update{margin:10px 0 4px;padding:9px 10px;border:1px solid #36859b;background:#081b2b;color:#b4e8f4;font:11px/1.5 monospace;letter-spacing:.2px;overflow-wrap:anywhere}
+#start #onecart-check{background:#10364a;color:#bbf7ff;border:1px solid #5ab8d6;padding:7px 12px;cursor:pointer;font:bold 12px monospace;display:none}
+#start #onecart-check:focus-visible{outline:3px solid #ffe66c}
+@media(max-height:700px){#start .onecart-update{padding:5px 7px;margin:4px 0}#start .onecart-label{margin:3px 0}}
