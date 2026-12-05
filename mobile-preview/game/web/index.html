@@ -4,14 +4,13 @@
 <link rel="stylesheet" href="onecart.css">
 <link rel="stylesheet" href="panels-boot.css">
 <link rel="stylesheet" href="inline-1.css">
-<link rel="stylesheet" href="dj-rotation.css">
 <link rel="stylesheet" href="factory-compat.css">
-<link rel="stylesheet" href="factory-runtime.css">
 </head><body class="panels-booting">
 
 <section class="panels-boot" id="panelsBoot" role="status" aria-label="PANELS OS preparing The Conveyor Club"><div class="panels-boot-corner tl">PANELS OS 02.83</div><div class="panels-boot-corner tr">C.LINK CONTROL SURFACE</div><div class="panels-boot-corner bl">LOCAL OPERATOR ENVIRONMENT</div><div class="panels-boot-corner br">SYSTEM START</div><div class="panels-boot-pulse" aria-hidden="true"></div><div class="panels-boot-shell"><div class="panels-mark" aria-hidden="true"><div class="panels-stack"><i class="panels-tile a"></i><i class="panels-tile b"></i><i class="panels-tile c"></i></div><div class="panels-wordmark"><span>P</span><span>A</span><span>N</span><span>E</span><span>L</span><span>S</span></div><div class="panels-os-label">OPERATING SYSTEM</div></div><div><div class="panels-boot-status"><div class="panels-line"><span class="flag">[ .. ]</span><span>PANELS DISPLAY</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>LOCAL GAME FRAME</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>NATIVE UPDATE CHANNEL</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>SIGNED RELEASE CHECK</span><span class="dots">•••</span></div><div class="panels-line"><span class="flag">[ .. ]</span><span>READY TO PLAY</span><span class="dots">•••</span></div></div><div class="panels-progress-wrap"><div class="panels-progress-label"><span>BOOT SEQUENCE</span><b data-panels-percent>0%</b></div><div class="panels-progress"><i></i></div></div><div class="panels-launch">OPENING <b>THE CONVEYOR CLUB</b></div></div></div><div data-panels-recovery hidden role="alert"></div></section>
 
 <div class="cap">THE CONVEYOR CLUB<div class="sub">W S walk · A D / Q E turn · drag to look · SHIFT run · F use · L light · V view · M sound · 1–4/SPACE/C bartending</div></div>
+<div id="cc-fm-controls" aria-label="Portable FM radio"><button type="button" id="cc-fm-power" aria-pressed="false">FM RADIO · OFF</button><button type="button" id="cc-fm-tune" hidden aria-expanded="false">OPEN TUNER</button><span id="cc-fm-status" role="status" aria-live="polite"></span></div>
 <canvas id="map" width="190" height="124"></canvas>
 <div id="where">MAIN ROOM</div>
 <div id="clock" aria-live="off"></div>
@@ -39,15 +38,13 @@
 <div id="inv"></div>
 <div id="tix"></div>
 <div id="fade"></div>
-<div id="busmenu" class="hidden"><div class="box">
-  <div class="mt">BUS STOP</div>
-  <div id="bm-list"></div>
-  <button id="bm-change" type="button">2 · CHANGE IN THE SHELTER</button>
-  <button id="bm-close" type="button">ESC · NEVER MIND</button>
-</div></div>
+<div id="busmenu" class="hidden" role="dialog" aria-modal="true" aria-label="C.LINK City Transit terminal">
+  <div class="bm-body"><section class="bm-map"><canvas id="bm-network" aria-label="Transit network schematic"></canvas></section><section class="bm-service"><div class="bm-service-heading"><h2 id="bm-stop">SERVICE DIRECTORY</h2><span id="bm-clock"></span></div><div class="bm-legend">DESTINATION / NEXT TWO SCHEDULED DEPARTURES</div><div id="bm-list"></div></section></div>
+  <div class="bm-footer"><span>LOCAL TIME · SCHEMATIC SCHEDULE · SELECT TO RIDE</span><button id="bm-close" type="button">ESC · RETURN TO STREET</button></div>
+</div>
 <div id="booth" class="hidden">
   <div id="bpanel">
-    <div class="brand">THE CHANGING BOOTH<div class="sub">BUS STOP · ROUTE 9</div></div>
+    <div class="brand">THE CHANGING BOOTH<div class="sub">PLAYER PROFILE</div></div>
     <div id="btypes" class="seg"></div>
     <label class="name">NAME <input id="bname" maxlength="18" autocomplete="off" spellcheck="false"></label>
     <div id="btabs" class="seg tabs"></div>
@@ -73,18 +70,13 @@
 </div>
 <div id="scan"></div>
 
-<section id="cc-dj-dock" hidden aria-label="Mixcloud — DJ rotation controlled by The Conveyor Club">
-  <iframe id="cc-dj-widget" title="Mixcloud — Conveyor Club DJ broadcast" width="560" height="60" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  <span id="cc-dj-status" role="status" aria-live="polite">DJ PLAYER WAITING</span>
-  <button id="cc-dj-enable-audio" type="button" hidden>ENABLE CLUB AUDIO</button>
-</section>
 <div id="start" hidden aria-hidden="true">
   <div class="box">
     <h1>THE CONVEYOR CLUB</h1>
     <div class="onecart-label">THE COMPLETE GAME · ONE CARTRIDGE</div>
     <div id="onecart-status" class="onecart-update" role="status" aria-live="polite">UPDATES · CHECKING LOCAL CAPABILITY</div>
 
-    <p>A walkable world: the club's main room, the parking lot, the Edsel plant, the cemetery and the Big City. Pick the look any time with STYLE: neon lines, low poly, toon or 8-bit, for the world and the people separately.</p>
+    <p>A walkable world: the club's main room, the parking lot, the Edsel plant, the cemetery and the Big City.</p>
     <dl>
       <dt>W / S</dt><dd>forward / backward (SHIFT to run)</dd>
       <dt>A / D</dt><dd>turn left / right (no sidestep; Q / E also turn)</dd>
@@ -99,17 +91,6 @@
   </div>
 </div>
 
-<button id="style-toggle" type="button" aria-expanded="false" aria-controls="style-panel">STYLE</button>
-<div id="style-panel" role="group" aria-label="Render style" hidden>
-  <div class="srow"><span>WORLD</span><div data-cat="world">
-    <button type="button" data-st="neon">NEON</button><button type="button" data-st="low">LOW POLY</button><button type="button" data-st="toon">TOON</button><button type="button" data-st="pixel">8-BIT</button></div></div>
-  <div class="srow"><span>PEOPLE</span><div data-cat="people">
-    <button type="button" data-st="neon">NEON</button><button type="button" data-st="low">LOW POLY</button><button type="button" data-st="toon">TOON</button></div></div>
-  <div class="srow"><span>SKY</span><div data-env="sky">
-    <button type="button" data-v="auto">AUTO</button><button type="button" data-v="day">DAY</button><button type="button" data-v="dusk">DUSK</button><button type="button" data-v="night">NIGHT</button></div></div>
-  <div class="srow"><span>WEATHER</span><div data-env="weather">
-    <button type="button" data-v="auto">AUTO</button><button type="button" data-v="clear">CLEAR</button><button type="button" data-v="rain">RAIN</button><button type="button" data-v="storm">STORM</button><button type="button" data-v="fog">FOG</button><button type="button" data-v="snow">SNOW</button></div></div>
-</div>
 <div id="touch" aria-label="Touch controls">
   <div id="stick" aria-label="Walk"><div id="knob"></div></div>
   <button id="t-use" class="tb big" type="button">USE</button>
@@ -166,7 +147,6 @@
 <script src="a2/final-diner-tone.js" defer></script>
 <script src="a2/compact-club-coat.js" defer></script>
 <script src="a2/compact-club-coat-host.js" defer></script>
-<script src="model-inspector-pilot.js" defer></script>
 <script src="street-models.js" defer></script>
 <script src="street-instance-host.js" defer></script>
 <script src="roof-models.js" defer></script>
@@ -176,13 +156,14 @@
 <script src="life-models.js" defer></script>
 <script src="detail-models.js" defer></script>
 <script src="app.js" defer></script>
+<script src="fm-radio.js" defer></script>
+<script src="dj-rotation-config.js" defer></script>
+<script src="dj-rotation-core.js" defer></script>
+<script src="portable-dj.js" defer></script>
 <script src="inline-1.js"></script>
 
 <script src="inline-2.js"></script>
 
 <script src="panels-game-boot.js"></script>
 <script src="onecart-updates.js"></script>
-<script src="dj-rotation-config.js"></script>
-<script src="dj-rotation-core.js"></script>
-<script src="dj-rotation-ui.js"></script>
 </body></html>

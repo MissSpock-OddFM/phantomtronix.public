@@ -53,8 +53,7 @@
     [
       ['club','club','bot'], ['club-lot','club-lot','bot'], ['edsel-yard','edsel-yard','bot'],
       ['edsel-service','edsel-yard','service'],
-      ['city-human','city','human'], ['city-stranger','city','stranger'],
-      ['graveyard','graveyard','monster']
+      ['city-human','city','human'], ['city-stranger','city','stranger']
     ].forEach(function (rule) {
       var group = rule[0], models = popSlots[group];
       var isNamedCityHuman = group === 'city-human';
@@ -75,8 +74,7 @@
   }
   function popGreetTarget() {
     var groups = level === club ? ['club'] : level === lot ? ['club-lot','edsel-yard','edsel-service'] :
-      (CITY && level === CITY) ? ['city-human','city-stranger'] :
-      (GY && level === GY) ? ['graveyard'] : [];
+      (CITY && level === CITY) ? ['city-human','city-stranger'] : [];
     var nearest = null, best = 1.5;
     groups.forEach(function (name) { popSlots[name].forEach(function (g) {
       if (!g.visible || !g.userData || !g.userData.residentId) return;
@@ -104,14 +102,14 @@
   var U = {
     uLamps: { value: [] }, uLampI: { value: [] }, uLampN: { value: 0 },
     uPlayer: { value: new THREE.Vector3() }, uCandle: { value: 0 }, uFlash: { value: 0 },
-    uDir: { value: new THREE.Vector3(0, 0, -1) }, uBase: { value: 0.24 }
+    uDir: { value: new THREE.Vector3(0, 0, -1) }, uBase: { value: 0.24 }, uDay: { value: 0 }
   };
   for (var li = 0; li < 12; li++) { U.uLamps.value.push(new THREE.Vector4(0, 0, 0, 1)); U.uLampI.value.push(0); }
   var LIT_VS = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
   var LIT_FS = [
     'uniform vec3 uColor; uniform float uMin;',
     'uniform vec4 uLamps[12]; uniform float uLampI[12]; uniform int uLampN;',
-    'uniform vec3 uPlayer; uniform float uCandle; uniform float uFlash; uniform vec3 uDir; uniform float uBase;',
+    'uniform vec3 uPlayer; uniform float uCandle; uniform float uFlash; uniform vec3 uDir; uniform float uBase; uniform float uDay;',
     'varying vec3 vW;',
     'void main(){',
     '  vec3 d = vW - uPlayer; float dist = length(d); float L = uMin * (1.0 - smoothstep(10.0, 24.0, dist));',
@@ -119,6 +117,7 @@
     '  if (uCandle > 0.0) L += 1.0 - smoothstep(uCandle * 0.35, uCandle, dist);',
     '  if (uFlash > 0.0) { float c = dot(d / max(dist, 0.001), uDir); L += 1.25 * smoothstep(0.83, 0.95, c) * (1.0 - smoothstep(uFlash * 0.4, uFlash, dist)); }',
     '  for (int i = 0; i < 12; i++) { if (i >= uLampN) break; float ld = length(vW.xz - uLamps[i].xz); L += uLampI[i] * (1.0 - smoothstep(uLamps[i].w * 0.25, uLamps[i].w, ld)); }',
+    '  L = max(L, uDay * (1.0 - smoothstep(48.0, 80.0, dist)));',
     '  L = clamp(L, 0.0, 1.0); if (L < 0.015) discard;',
     '  gl_FragColor = vec4(uColor * L, 1.0);',
     '}'].join('\n');
@@ -138,7 +137,6 @@
   // ---------- styles: every solid keeps its neon edge lines and can wear four looks. WORLD and PEOPLE are chosen separately. ----------
   var KM = { neon: 1, low: 1, toon: 1, pixel: 1 }, KMAP = { neon: 'neon', low: 'lowpoly', toon: 'toon', pixel: 'toon' };
   var ST = { world: 'low', people: 'low' }, catNow = 'world', lpMats = {}, emissive = false;
-  try { var sv = JSON.parse(localStorage.getItem('ccv-style-v2') || 'null'); if (sv && KM[sv.world] && KM[sv.people]) { ST.world = sv.world; ST.people = sv.people; } } catch (e) { /* storage blocked: defaults */ }
   // a #name on the link picks the look: #neon (or #vector), #lowpoly, #toon
   var HM = { neon: ['neon', 'neon'], vector: ['neon', 'neon'], lowpoly: ['low', 'low'], low: ['low', 'low'], toon: ['toon', 'toon'], '8bit': ['pixel', 'toon'], pixel: ['pixel', 'toon'] };
   function hashStyle() { return HM[(location.hash || '').replace('#', '').toLowerCase()] || null; }
@@ -290,7 +288,10 @@
   function newLevel(o) {
     var s = new THREE.Scene(); s.background = new THREE.Color(0x000000);
     if (!o.dark) s.fog = new THREE.Fog(0x000000, o.fogNear || 14, o.fogFar || 46);
-    if (o.dark) s.add(new THREE.AmbientLight(0xffffff, 0.32));
+    if (o.dark) {
+      var darkAmb = new THREE.AmbientLight(0xffffff, 0.32); s.add(darkAmb);
+      if (o.outdoor) { var darkSun = new THREE.DirectionalLight(0xfff2e0, 0.85); s.add(darkSun); s.userData.lights = { amb: darkAmb, sun: darkSun }; }
+    }
     else { var amb = new THREE.AmbientLight(0xffffff, 0.62); s.add(amb); var sun = new THREE.DirectionalLight(0xfff2e0, 0.85); sun.position.set(0.5, 1, 0.6); s.add(sun); s.userData.lights = { amb: amb, sun: sun }; }
     return Object.assign({ scene: s, solids: [], wanderers: [], skip: 0, triggers: [], interacts: [], zombies: [], conveyors: [], lamps: [], items: [] }, o);
   }
@@ -391,9 +392,64 @@
     for (z = -6; z < 40; z += 6 + Math.random() * 4) tower(-38 - Math.random() * 6, z, 6, 5, 4 + Math.random() * 5);
     scene.add(new THREE.LineSegments(mk(win), new THREE.LineBasicMaterial({ color: 0x8a7a3a, fog: false })));
   }
-  function shelter(x, z, route) {
-    // open to the street (+z); roof, back panel, glass sides, bench, sign pole
-    siteInstancePlace("city1-bus-shelter-frame",[x,0,z],[x,z,route],siteModelContext());
+  // The same transit network graphic is used by the physical screen and full view.
+  function transitRoutes() { return [
+    {id:'09',color:'#78d6d5',interval:15,names:['THE CONVEYOR CLUB','EDSEL MOTOR WORKS','THE BIG CITY']},
+    {id:'12',color:'#e4b46c',interval:20,names:['THE BIG CITY',"LITTLE NAPOLEON'S",'CITY POST OFFICE']},
+    {id:'21',color:'#b798ef',interval:30,names:['THE BIG CITY','THE RUSTY ANCHOR','THE ELECTRIC FOX','BLUE HOUR LOUNGE','THE SKYLINE ROOM']}
+  ]; }
+  function transitBoard(c, stop, full) {
+    c.width=1024;c.height=512;var g=c.getContext('2d');
+    function text(t,x,y,size,color){g.fillStyle=color||'#b9e8e8';g.font='bold '+size+'px monospace';g.fillText(t,x,y);}
+    function line(points,color){g.strokeStyle=color;g.lineWidth=5;g.beginPath();points.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});g.stroke();}
+    function station(x,y,name,dx,dy){g.fillStyle='#13242c';g.strokeStyle='#c2e6e5';g.lineWidth=3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fill();g.stroke();text(name,x+dx,y+dy,17);}
+    g.fillStyle='#111c24';g.fillRect(0,0,1024,512);g.strokeStyle='#76c6c8';g.lineWidth=3;g.strokeRect(5,5,1014,502);
+    g.strokeRect(22,18,65,43);text('C.L',31,47,24,'#78d6d5');text('C.LINK / CITY TRANSIT',105,45,29,'#e1f3f4');text('NETWORK / '+stop,24,84,19,'#78d6d5');
+    var r=transitRoutes();line([[90,160],[330,160],[530,230]],r[0].color);line([[530,230],[760,155],[940,155]],r[1].color);line([[530,230],[530,325],[910,325]],r[2].color);
+    station(90,160,'CLUB',-27,-18);station(330,160,'EDSEL',-30,-18);station(530,230,'BIG CITY',12,-15);station(760,155,'PIZZA',-30,-18);station(940,155,'POST',-35,-18);
+    station(530,325,'ANCHOR',-35,28);station(655,325,'FOX',-18,28);station(780,325,'BLUE HOUR',-47,28);station(910,325,'SKYLINE',-40,28);
+    r.forEach(function(v,i){var x=24+i*330;text('R'+v.id+' / EVERY '+v.interval+' MIN',x,405,20,v.color);text('00–24 H SERVICE',x,432,17);});
+    g.strokeStyle='#76c6c8';g.lineWidth=1;g.beginPath();g.moveTo(24,458);g.lineTo(1000,458);g.stroke();text(full?'SELECT DESTINATION':'F · FULL VIEW',24,487,24,'#e4b46c');text('SCHEMATIC / LOCAL TIME',650,487,18);
+  }
+  // Street signs are opaque, physical plates, never camera-facing sprites.
+  function streetSignFace(x,y,z,w,h,rows,back,kind) {
+    var c=document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
+    var g=c.getContext('2d'), cw=c.width,ch=c.height;
+    var bus=kind==='bus';g.fillStyle=bus?'#e4b46c':'#152b36';g.fillRect(0,0,cw,ch);
+    g.strokeStyle=bus?'#17232b':'#8bd4d4';g.lineWidth=8;g.strokeRect(12,12,cw-24,ch-24);
+    g.fillStyle=bus?'#17232b':'#e3f3ef';g.textAlign='center';g.textBaseline='middle';
+    rows.forEach(function(row,i){var fs=Math.floor(ch/(rows.length+0.7)*(bus&&i===0?0.83:0.64));g.font='bold '+fs+'px monospace';var measured=g.measureText(row).width;if(measured>cw-56){fs=Math.floor(fs*(cw-56)/measured);g.font='bold '+fs+'px monospace';}g.fillText(row,cw/2,ch*(i+0.5)/rows.length);});
+    var face=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+    face.position.set(x,y,z);if(back)face.rotation.y=PI;scene.add(face);return face;
+  }
+  function streetSignPair(x,y,z,w,h,front,back,kind) {
+    streetSignFace(x,y,z+0.027,w,h,front,false,kind);
+    streetSignFace(x,y,z-0.027,w,h,back,true,kind);
+  }
+  function sidewalkDirectionSign(x,z,west,east) {
+    // Poles sit beyond the existing curb collision boundary, not in the walkway.
+    // Meet the bottom of the plate; neither sign face intersects its post.
+    cyl(0.055,0.055,1.97,6,0x8298a1,x,0,z);
+    var plate=new THREE.Mesh(new THREE.BoxGeometry(3.0,0.76,0.05),new THREE.MeshBasicMaterial({color:0x152b36}));
+    plate.position.set(x,2.35,z);scene.add(plate);
+    streetSignPair(x,2.35,z,2.96,0.72,['← '+west,east+' →'],[west+' →','← '+east],'direction');
+  }
+  function shelter(x, z, route, stop) {
+    // The existing shelter factory supplies the frame, pole, blank plate and collisions.
+    // Its old floating and roof labels are replaced by the two actual sign faces.
+    var host=siteModelContext();host.label=function(){};
+    // The factory post previously reached through the double-sided sign face.
+    // Keep its footprint and collision, but end it at the plate's lower edge.
+    var factoryCylinder=host.cyl;
+    host.cyl=function(rt,rb,h,seg,color,px,py,pz,parent){
+      if(Math.abs(px-(x+2.6))<1e-6 && Math.abs(pz-(z+0.6))<1e-6 && py===0 && h>2.50) h=2.50;
+      return factoryCylinder.call(this,rt,rb,h,seg,color,px,py,pz,parent);
+    };
+    siteInstancePlace("city1-bus-shelter-frame",[x,0,z],[x,z,route],host);
+    streetSignPair(x+2.6,2.85,z+0.6,0.68,0.68,['BUS STOP',stop,'CITY TRANSIT'],['BUS STOP',stop,'CITY TRANSIT'],'bus');
+    var c=document.createElement('canvas');transitBoard(c,stop);
+    var screen=new THREE.Mesh(new THREE.PlaneGeometry(3.35,1.675),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),fog:false}));
+    screen.position.set(x,1.48,z-0.65);scene.add(screen);
   }
   function bubble(x, y, z) {
     var c = document.createElement('canvas'); c.width = 128; c.height = 96;
@@ -547,13 +603,13 @@
     siteInstancePlace("city1-lot-parking-markings",[7,0,6.4],[],siteModelContext());
     car(9, 8, 0xff4fa6); car(13, 8, 0x2ee6d3); car(21, 15, 0xffe03a); car(25, 8, 0x8a5cf6); car(29, 15, 0x4fc3f7);
     // bus shelter at the curb
-    shelter(35, 19.0, 'ROUTE 9 · CLUB ⇄ EDSEL MOTOR WORKS');
+    shelter(35, 19.0, 'CITY TRANSIT · CLUB', 'CLUB');
     [[25.5, 4.9], [33.2, 5.0]].forEach(function (b) { siteInstancePlace("city1-lot-purple-bench",[b[0],0,b[1]],[b],siteModelContext()); });
     siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());
     siteInstancePlace("city1-lot-violet-marker",[20.5,0,5.7],[],siteModelContext());
     siteInstancePlace("city1-lot-green-container",[8,0,18.6],[],siteModelContext());
     lamp(6.5, 6.2); lamp(38.5, 12); lamp(20, 19.2);
-    label('EDSEL PLANT →', '#ffe03a', 2.4, 0.45, 37.6, 2.2, 20.9, true, false);
+    sidewalkDirectionSign(39.0,23.75,'CONVEYOR CLUB','EDSEL MOTOR WORKS');
     // edges: river (west), building (north), street (south), sidewalk gap east
     block(-1, 41, 23.6, 26);
     var g1 = makeRobot(0x4fc3f7, 'cig'); g1.position.set(21.6, 0, 4.9); g1.rotation.y = PI / 2;
@@ -572,8 +628,8 @@
   });
   lot.triggers.push({ x0: 28.8, x1: 31.2, z0: -1, z1: 3.4, go: function () { enter(club, 32.1, 18.4, 0); } });
   lot.interacts.push({ x0: 19.4, x1: 24.6, z0: 14.0, z1: 18.0, text: 'F · TAKE A PHOTO OF THE RIVER', act: function () { requestPhoto('RIVERFRONT · CLUB PARKING LOT'); } });
-  lot.interacts.push({ x0: 32.6, x1: 37.4, z0: 18.0, z1: 21.9, text: 'PRESS F · BUS STOP',
-    act: function () { busMenu([['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+  lot.interacts.push({ x0: 32.6, x1: 37.4, z0: 18.0, z1: 21.9, text: 'F · FULL VIEW', busTerminal: true,
+    act: function () { busMenu('CLUB', [['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
 
   // ======================= EDSEL YARD =======================
   withLevel(lot, function () {
@@ -599,12 +655,12 @@
     var wd = []; for (i = 0; i < 40; i++) { var wx = 1 + Math.random() * 34, wz = 4 + Math.random() * 15; wd.push(wx, 0, wz, wx - 0.08, 0.22, wz, wx, 0, wz, wx + 0.1, 0.25, wz, wx, 0, wz, wx + 0.02, 0.3, wz); }
     lines(wd, 0x55c25a);
     lamp(3, 19.2); lamp(33, 19.2);
-    shelter(30, 19.0, 'ROUTE 9 · EDSEL MOTOR WORKS ⇄ CLUB');
-    label('← CONVEYOR CLUB', '#ff7ac0', 2.6, 0.45, 2.6, 2.2, 20.9, true, false);
+    shelter(30, 19.0, 'CITY TRANSIT · EDSEL', 'EDSEL');
+
     var arr = []; [-6, 6].forEach(function (ax) { for (var k = 0; k < 3; k++) { var x0 = ax + k * 1.2 - 1.2, d = ax > 0 ? 1 : -1; arr.push(x0, 0.02, 20.4, x0 + d * 0.5, 0.02, 20.9, x0 + d * 0.5, 0.02, 20.9, x0, 0.02, 21.4); } }); lines(arr, 0xffe03a);
-    label('EDSEL MOTOR WORKS →', '#ffe03a', 3.0, 0.42, -2.4, 2.6, 19.75, false, false);
-    label('THE BIG CITY →', '#ffe03a', 2.8, 0.42, 33.4, 2.6, 19.75, false, false);
-    label('← THE CONVEYOR CLUB', '#ff7ac0', 3.0, 0.42, 2.4, 2.6, 19.75, false, false);
+
+    sidewalkDirectionSign(33.4,23.75,'EDSEL MOTOR WORKS','THE BIG CITY');
+
     OFFX = 0;
   });
   // R028: recognizable Edsel district population proxies. Their identities and
@@ -645,8 +701,8 @@
   lot.triggers.push({ x0: 86, x1: 100, z0: -31, z1: -26, go: function () { var cty = getCity(); enter(cty, 142, 228, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
   yard.triggers.push({ x0: YX + 16.9, x1: YX + 19.1, z0: -1, z1: 3.45, go: function () { var f = getFloor(1); enter(f, f.spawnUp[0], f.spawnUp[1], f.spawnUpYaw); } });
   yard.triggers.push({ x0: YX + 35.9, x1: YX + 38, z0: 4.4, z1: 6.4, go: function () { var g = getGraveyard(); enter(g, g.spawnUp[0], g.spawnUp[1], 0, seenGY ? null : 'THE PATH WINDS UP BEHIND THE PLANT TO THE OLD CEMETERY. GHOSTS DRIFT THROUGH THE HEDGES AND LIGHT DRIVES THEM BACK. RING THE THREE BELLS TO OPEN THE NORTH GATE.'); seenGY = true; } });
-  yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, text: 'PRESS F · BUS STOP',
-    act: function () { busMenu([['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+  yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, text: 'F · FULL VIEW', busTerminal: true,
+    act: function () { busMenu('EDSEL', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
 
   // ======================= EDSEL PLANT FLOORS (maze) =======================
   var FLOORS = 5, floors = {};
@@ -832,7 +888,7 @@
   }
   function buildGraveyard() {
     var CW = 9, CD = 9, S = 4, T = 0.7, H = 2.1, OZ = 6, FW = CW * S, MD = CD * S, FD = OZ + MD + 4, R = rng(1313);
-    var lv = newLevel({ name: 'OLD TOWN GRAVEYARD', W: FW, D: FD, dark: true, moon: 0.16 });
+    var lv = newLevel({ name: 'OLD TOWN GRAVEYARD', W: FW, D: FD, dark: true, outdoor: true, moon: 0.16 });
     lv.maze = { CW: CW, CD: CD, S: S, OZ: OZ }; lv.explored = new Uint8Array(CW * CD); lv.segs = [];
     lv.ghosts = []; lv.bells = []; lv.gates = []; lv.mb = { x0: 0.6, x1: FW - 0.6, z0: OZ + 0.6, z1: OZ + MD - 0.6 };
     function idx(i, j) { return j * CW + i; }
@@ -879,7 +935,7 @@
     cand.forEach(function (cd) { if (picks.length < 3 && cd[0] >= 6 && picks.every(function (p0) { return Math.abs(p0[2] - cd[2]) + Math.abs(p0[3] - cd[3]) > 3; })) picks.push(cd); });
     picks.forEach(function (pk) { if (pk[1] === 'E') wE[idx(pk[2], pk[3])] = 2; else wS[idx(pk[2], pk[3])] = 2; });
     var sc = cc(start[0], start[1]), ec = cc(exI, 0);
-    lv.spawnUp = [sc[0], FD - 1.8]; lv.spawnUpYaw = 0; lv.check = [sc[0], FD - 1.8, 0];
+    lv.spawnUp = [sc[0], FD - 2.5]; lv.spawnUpYaw = 0; lv.check = [sc[0], FD - 2.5, 0];
 
     withLevel(lv, function () {
       var p = [], x, z;
@@ -959,32 +1015,36 @@
         bl.act = { x0: bxp - 1.4, x1: bxp + 1.4, z0: bzp - 1.4, z1: bzp + 1.4, text: 'PRESS F · RING BELL ' + (k4 + 1), act: function () { ringBell(lv, bl); } };
         lv.interacts.push(bl.act); lv.bells.push(bl);
       });
+      // Short gate approaches: no walkable sidewalk across the north edge.
+      hedge(n0 - T, n0, 3.3, OZ, []); hedge(n1, n1 + T, 3.3, OZ, []);
       // entrance path and arch (south)
       unlit(function () {
         interiorModelHost().place("oldtown-entrance-path",[sc[0],0,OZ+MD],[sc,OZ,MD,FD],interiorModelContext("oldtown"));
         interiorModelHost().place("oldtown-cemetery-entrance-arch",[sc[0],0,OZ+MD+0.6],[sc,OZ,MD],interiorModelContext("oldtown"));
         label('OLD TOWN CEMETERY', '#9cff6a', 3.2, 0.45, sc[0], 3.95, OZ + MD + 0.6, true, false);
         label('↓ EDSEL PLANT', '#ffe03a', 1.8, 0.35, sc[0], 1.6, FD - 0.4, true, false);
-        // north road: closed for now
-        interiorModelHost().place("oldtown-north-road-lines",[0,0,0],[FW],interiorModelContext("oldtown"));
-        label('THE BIG CITY ↑', '#ffe03a', 2.6, 0.5, ec[0], 2.3, 1.0, true, false);
-        var mo = []; circ(mo, FW * 0.7, 15, -14, 2.4, 24, 'xy'); circ(mo, FW * 0.7 + 0.6, 15.4, -14, 0.5, 10, 'xy'); circ(mo, FW * 0.7 - 0.8, 14.3, -14, 0.35, 8, 'xy'); ulines(mo, 0xfff4c0);
+        // Gate-aligned approach only; the street belongs to the city scene.
+        ulines([n0,0.03,4,n0,0.03,OZ,n1,0.03,4,n1,0.03,OZ], 0x888888);
+        label('THE BIG CITY ↑', '#ffe03a', 2.6, 0.5, ec[0], 2.3, 3.4, true, false);
       });
       stars();
-      // ghosts
-      for (var gc = 0, t5 = 0; gc < 6 && t5 < 300; t5++) {
-        var ci4 = (R() * CW * CD) | 0; if (dist[ci4] < 5) continue;
-        var c4 = cc(ci4 % CW, (ci4 / CW) | 0), gg = makeGhost(); gg.position.set(c4[0], 0.3, c4[1]);
-        lv.ghosts.push({ g: gg, tx: c4[0], tz: c4[1], ph: R() * 6, burn: 0 });
-        popTrack(gg, 'graveyard'); gc++;
+      // One reusable model, never admitted to the population scheduler.
+      // The encounter is rolled once per visit, separately from maze generation.
+      lv.ghostCells = [];
+      for (var ci4 = 0; ci4 < CW * CD; ci4++) {
+        if (dist[ci4] >= 5 && !used[ci4]) lv.ghostCells.push(cc(ci4 % CW, (ci4 / CW) | 0));
       }
+      var gg = makeGhost(); gg.visible = false;
+      lv.ghostModel = gg;
     });
     // edges
     lv.solids.push([-3, 0.2, -3, FD + 3], [FW - 0.2, FW + 3, -3, FD + 3], [-3, FW + 3, -3, 1.4]);
     lv.solids.push([-3, sc[0] - 1.3, OZ + MD, FD + 3], [sc[0] + 1.3, FW + 3, OZ + MD, FD + 3]);
-    lv.triggers.push({ x0: sc[0] - 1.3, x1: sc[0] + 1.3, z0: FD - 0.5, z1: FD + 3, go: function () { enter(lot, YX + 34.6, 5.4, PI / 2); } });
+    lv.triggers.push({ x0: sc[0] - 1.3, x1: sc[0] + 1.3, z0: FD - 1.5, z1: FD + 3, go: function () { enter(lot, YX + 34.6, 5.4, PI / 2); } });
     lv.northX = ec[0];
-    lv.triggers.push({ x0: 0, x1: FW, z0: 1.4, z1: 2.4, go: function () { var cty = getCity(); enter(cty, 74, 228, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
+    lv.northSpawnZ = 4.8;
+    lv.solids.push([-3, ec[0] - 1.2, -3, OZ], [ec[0] + 1.2, FW + 3, -3, OZ]);
+    lv.triggers.push({ x0: ec[0] - 1.2, x1: ec[0] + 1.2, z0: 1.4, z1: 4.1, go: function () { var cty = getCity(); enter(cty, CITY_CEMETERY.x, CITY_CEMETERY.spawnZ, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
     lv.unlatch = { x0: ec[0] - 1.8, x1: ec[0] + 1.8, z0: 3.0, z1: 5.9, text: 'PRESS F · UNLATCH THE GATE', act: function () {
       if (!lv.exitOpen) { openGate(lv, lv.exitGate); lv.exitOpen = true; snd('gate'); toast('THE GATE UNLATCHES FROM THIS SIDE. THE GRAVEYARD IS OPEN.', 4); }
       var ui = lv.interacts.indexOf(lv.unlatch); if (ui >= 0) lv.interacts.splice(ui, 1); } };
@@ -1009,6 +1069,17 @@
     if (n === 3) { openGate(lv, lv.exitGate); lv.exitOpen = true; var ui = lv.interacts.indexOf(lv.unlatch); if (ui >= 0) lv.interacts.splice(ui, 1); toast('BONG! ALL THREE BELLS RANG. THE NORTH GATE SWINGS OPEN.', 6); }
     else toast('BONG! (' + n + '/3)  A SIDE GATE CREAKS OPEN SOMEWHERE. GHOSTS KEEP AWAY FROM A RUNG BELL.', 5);
   }
+  function beginGraveyardVisit(lv) {
+    lv.ghostModel.visible = false;
+    lv.ghosts.length = 0;
+    if (Math.random() >= 0.5 || !lv.ghostCells.length) return;
+    var c = lv.ghostCells[Math.floor(Math.random() * lv.ghostCells.length)];
+    lv.ghostModel.position.set(c[0], 0.3, c[1]);
+    lv.ghostModel.userData.mat.opacity = 0.1;
+    lv.ghostModel.userData.emat.opacity = 0.1;
+    lv.ghosts.push({ g: lv.ghostModel, tx: c[0], tz: c[1], ph: Math.random() * TAU, burn: 0 });
+    lv.ghostModel.visible = population.isNight(curTod(0) * 24);
+  }
   function ghostCaught(lv) {
     snd('caught');
     invuln = 2.5; fade(true);
@@ -1017,10 +1088,13 @@
   }
   function updateGraveyard(t, dt) {
     var lv = level, b = lv.mb;
-    // Ghosts emerge at night only, including if the sky override is changed.
-    if (!population.isNight(curTod(0) * 24)) { lv.ghosts.forEach(function (g) { g.g.visible = false; }); return; }
     if (lv.roadT > 0) lv.roadT -= dt;
     lv.bells.forEach(function (bl) { if (bl.swing > 0) { bl.swing = Math.max(0, bl.swing - dt * 0.35); } bl.piv.rotation.z = bl.swing * 0.6 * Math.sin(t * 7); });
+    // The global clock is advanced before this update; daylight suppresses every ghost action.
+    var night = population.isNight(curTod(0) * 24);
+    lv.ghosts.forEach(function (gh) { gh.g.visible = night; });
+    if (!night) return;
+    var inMaze = me.x >= b.x0 && me.x <= b.x1 && me.z >= b.z0 && me.z <= b.z1;
     var fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
     lv.ghosts.forEach(function (gh) {
       var p = gh.g.position, dx = me.x - p.x, dz = me.z - p.z, d = Math.hypot(dx, dz) || 0.001;
@@ -1047,8 +1121,8 @@
       gh.g.userData.mat.opacity = vis; gh.g.userData.emat.opacity = Math.min(1, vis * 1.3);
       gh.g.userData.mat.color.setHex(gh.burn > 0.3 ? 0xffffff : 0xcff6ff);
       gh.wT = (gh.wT === undefined ? 1 + Math.random() * 4 : gh.wT) - dt;
-      if (gh.wT <= 0 && d < 15) { var shr = lit > 0.25; snd('wail', panOf(p.x, p.z), (shr ? 0.5 : 0.35) * Math.max(0.15, 1 - d / 15), shr); gh.wT = (shr ? 1.2 : 3) + Math.random() * 3; }
-      if (d < 0.7 && invuln <= 0 && lit <= 0.25 && !near) ghostCaught(lv);
+      if (inMaze && gh.wT <= 0 && d < 15) { var shr = lit > 0.25; snd('wail', panOf(p.x, p.z), (shr ? 0.5 : 0.35) * Math.max(0.15, 1 - d / 15), shr); gh.wT = (shr ? 1.2 : 3) + Math.random() * 3; }
+      if (inMaze && d < 0.7 && invuln <= 0 && lit <= 0.25 && !near) ghostCaught(lv);
     });
   }
 
@@ -1056,6 +1130,31 @@
   // Grid: avenues run north-south at CA, streets east-west at CS; blocks sit between them (22 m), roads are 12 m.
   // Rows from north (0) to south (5): suburbs + mall, suburbs, uptown, downtown, midtown, old town edge.
   var CITY = null, seenCity = false;
+  // Old Town alley at x=31: the city-side mouth of the cemetery shortcut.
+  var CITY_CEMETERY = Object.freeze({ x:31, left:29.6, right:32.4, gateZ:229.2, spawnZ:228.35, triggerZ:229.6 });
+  function cityCemeteryGate() {
+    var a=CITY_CEMETERY, x=a.x, z=a.gateZ;
+    // Stone pillars and lintel; the iron gates stand open against the alley walls.
+    bx(0.24,2.85,0.28,0x9390a4,x-1.22,0,z);
+    bx(0.24,2.85,0.28,0x9390a4,x+1.22,0,z);
+    bx(2.68,0.38,0.32,0x9390a4,x,2.85,z);
+    unlit(function () {
+      var plaque=nameTex('OLD TOWN CEMETERY');
+      signPlane(plaque,2.38,0.29,x,3.04,z-0.166,PI);
+      signPlane(plaque,2.38,0.29,x,3.04,z+0.166,0);
+      [-1,1].forEach(function(side){
+        var sx=x+side*1.22, p=[];
+        // Each leaf opens parallel to the alley, never across the walkable opening.
+        for(var i=0;i<=6;i++){var zz=z-i*0.18;p.push(sx,0.12,zz,sx,2.24,zz);}
+        [0.18,1.05,2.10].forEach(function(y){p.push(sx,y,z,sx,y,z-1.08);});
+        lines(p,0x739c83);
+        bx(0.16,0.22,0.18,0xffd68c,sx,2.49,z-0.20);
+      });
+    });
+    block(x-1.34,x-1.10,z-1.12,z+0.14);
+    block(x+1.10,x+1.34,z-1.12,z+0.14);
+    var path=[];path.push(a.left,0.03,216,a.left,0.03,z,a.right,0.03,216,a.right,0.03,z);lines(path,0x8a8aa6);
+  }
   var CA = [6, 40, 74, 108, 142], CS = [6, 40, 74, 108, 142, 176, 210];
   var CROWS = ['SUBURBS', 'SUBURBS', 'UPTOWN', 'DOWNTOWN', 'MIDTOWN', 'OLD TOWN EDGE'];
   var AVN = ['1ST AVE', '2ND AVE', 'CENTRAL AVE', '4TH AVE', 'EDSEL AVE'], STN = ['MALL RD', 'ELM ST', 'OAK ST', 'BANK ST', 'MAIN ST', 'MARKET ST', 'DOCK ST'];
@@ -1283,7 +1382,7 @@
     var lv = newLevel({ name: 'THE BIG CITY', W: W2, D: D2, fogNear: 26, fogFar: 100, bounds: { x0: 2, x1: W2 - 2, z0: 2, z1: 214 } });
     lv.cars = []; lv.peds = []; lv.blinkers = [];
     lv.zoneName = function (x, z) {
-      if (z > 216) return x > 130 ? 'BIG CITY · EDSEL AVE' : 'BIG CITY · CEMETERY ROAD';
+      if (z > 216) return x > 130 ? 'BIG CITY · EDSEL AVE' : 'BIG CITY · CEMETERY ALLEY';
       var r = Math.max(0, Math.min(5, Math.floor((z - 6) / 34)));
       if (r === 0 && x > 40 && x < 74) return 'BIG CITY · VECTOR MALL';
       return 'BIG CITY · ' + CROWS[r];
@@ -1447,8 +1546,13 @@
       }
       for (z = 2; z < 214; z += 11) { ringB(-7.5, z + 4.5, 11, 9.4); ringB(W2 + 7.5, z + 4.5, 11, 9.4); }
       for (x = -12; x < W2 + 12; x += 11) ringB(x + 4.5, -7.5, 9.4, 11);
-      for (x = -12; x < W2 + 12; x += 11) { if ((x + 9.4 > 66 && x < 82) || (x + 9.4 > 134 && x < 150)) continue; ringB(x + 4.5, 223.5, 9.4, 11); }
-      curb.push(0.4, 0.12, 0, 0.4, 0.12, 216, W2 - 0.4, 0.12, 0, W2 - 0.4, 0.12, 216, 0, 0.12, 0.4, W2, 0.12, 0.4, 0, 0.12, 215.6, 68, 0.12, 215.6, 80, 0.12, 215.6, 136, 0.12, 215.6);
+      for (x = -12; x < W2 + 12; x += 11) {
+        if (x + 9.4 > 134 && x < 150) continue; // Edsel Avenue stays open.
+        var center=x+4.5;
+        // Widen just the two buildings flanking the pictured alley (25.5 and 36.5).
+        ringB(center,223.5,(center===25.5||center===36.5)?8.2:9.4,11);
+      }
+      curb.push(0.4, 0.12, 0, 0.4, 0.12, 216, W2 - 0.4, 0.12, 0, W2 - 0.4, 0.12, 216, 0, 0.12, 0.4, W2, 0.12, 0.4, 0, 0.12, 215.6, CITY_CEMETERY.left, 0.12, 215.6, CITY_CEMETERY.right, 0.12, 215.6, 136, 0.12, 215.6);
       // Edsel Ave comes in at the south-east corner from River Road
       siteInstancePlace("city1-bigcity-edsel-ave-lines",[136,0,216],[],siteModelContext());
       label('↓ EDSEL AVE · RIVER ROAD', '#4fc3f7', 3.4, 0.42, 142, 2.2, 230.5, true, false);
@@ -1456,14 +1560,10 @@
       if (slab.length) { var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(slab, 3)); var sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x2a1f6e, side: THREE.DoubleSide })); scene.add(sm); }
       lines(road, 0xffe03a); lines(curb, 0xd9a8ff); lines(walk, 0x3a2a78); lines(pave, 0x6f5cd6); lines(gutter, 0x3d2c8a); lines(zebra, 0xd8d8e8);
       lines(Wn.dark, 0x3a4a7a); lines(Wn.lit, 0xffe03a); lines(Wn.board, 0xb07a4a);
-      // cemetery road into the city from the graveyard's north gate
-      var cr2 = []; cr2.push(68, 0.12, 216, 68, 0.12, 232, 80, 0.12, 216, 80, 0.12, 232, 74, 0.02, 216, 74, 0.02, 232); lines(cr2, 0x8a8aa6);
-      siteInstancePlace("city1-bigcity-cemetery-arch",[74,0,221],[],siteModelContext());
-      label('WELCOME TO THE BIG CITY', '#ffe03a', 5.6, 0.6, 74, 6.0, 221, true, false);
-      label('↓ OLD TOWN GRAVEYARD', '#9cff6a', 3.0, 0.42, 74, 1.8, 230.5, true, false);
-      lamp(67.2, 226); lamp(80.8, 226);
+      // Cemetery shortcut meets the city at the end of the Old Town alley.
+      cityCemeteryGate();
       // bus shelter on the old town edge
-      shelter(91, 202.7, 'ROUTE 9 · BIG CITY ⇄ CLUB · EDSEL');
+      shelter(91, 202.7, 'CITY TRANSIT · BIG CITY', 'BIG CITY');
       // traffic: loops around blocks, clockwise (right turns) and counter-clockwise (left turns)
       var palC = [0xff4fa6, 0x2ee6d3, 0xffe03a, 0x8a5cf6, 0x4fc3f7, 0xff8a3d, 0x39ff7a, 0xffffff];
       var loops = [[0, 4, 0, 6, true], [0, 4, 0, 6, false], [1, 3, 1, 5, true], [1, 3, 1, 5, false], [0, 2, 2, 6, true], [2, 4, 2, 6, false], [0, 2, 0, 3, false], [2, 4, 0, 3, true], [1, 2, 3, 6, true], [2, 3, 3, 6, false], [0, 1, 4, 6, false], [3, 4, 4, 6, true], [1, 4, 5, 6, true], [0, 3, 5, 6, false], [0, 4, 3, 4, true], [0, 4, 2, 3, false]];
@@ -1486,12 +1586,12 @@
       }
     });
     // edges: the city ends in fog at the sides; the cemetery road leads south
-    lv.solids.push([-6, 0.4, -6, D2 + 6], [W2 - 0.4, W2 + 6, -6, D2 + 6], [-6, W2 + 6, -6, 0.4], [-6, 68, 216, D2 + 6], [80, 136, 216, D2 + 6]);
-    lv.spawnUp = [74, 228];
-    lv.triggers.push({ x0: 68, x1: 80, z0: 231.2, z1: D2 + 6, go: function () { var g = getGraveyard(); enter(g, g.northX, 3.2, PI); } });
+    lv.solids.push([-6, 0.4, -6, D2 + 6], [W2 - 0.4, W2 + 6, -6, D2 + 6], [-6, W2 + 6, -6, 0.4], [-6, CITY_CEMETERY.left, 216, D2 + 6], [CITY_CEMETERY.right, 136, 216, D2 + 6], [CITY_CEMETERY.left, CITY_CEMETERY.right, 231.7, D2 + 6]);
+    lv.spawnUp = [CITY_CEMETERY.x, CITY_CEMETERY.spawnZ];
+    lv.triggers.push({ x0: CITY_CEMETERY.left, x1: CITY_CEMETERY.right, z0: CITY_CEMETERY.triggerZ, z1: 231.7, go: function () { var g = getGraveyard(); enter(g, g.northX, g.northSpawnZ, PI); } });
     lv.triggers.push({ x0: 136, x1: 148, z0: 231.2, z1: D2 + 6, go: function () { enter(lot, 93, -24.5, PI); } });
-    lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, text: 'PRESS F · BUS STOP',
-      act: function () { busMenu([['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+    lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, text: 'F · FULL VIEW', busTerminal: true,
+      act: function () { busMenu('BIG CITY', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
     lv.honkT = 0; lv.ticketT = 0; lv.inter = {};
     lv.carById = {}; lv.cars.forEach(function (c) { lv.carById[c.id] = c; });
     return lv;
@@ -1555,6 +1655,7 @@
     var previousLevel = level;
     impactCore.reset(); // never carry airborne player motion across a bus/door
     level = lv; solids = lv.solids;
+    if (lv === GY && previousLevel !== lv) beginGraveyardVisit(lv);
     me.x = x; me.z = z; me.yaw = yaw; me.pitch = 0;
     if (avatar) lv.scene.add(avatar);
     whereEl.textContent = lv.name; fade(false); updInv();
@@ -1592,7 +1693,8 @@
       else if (rescue && !rescue.ok)
         toast('POSTAL RECOVERY UNAVAILABLE: ' + rescue.reason,4);
     }
-    if (k === 'f') { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
+    if (k === 'b' && !e.repeat && curAct && curAct.busTerminal) { changeClothes(); return; }
+    if (k === 'f' && !(e.repeat && curAct && curAct.busTerminal)) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
     if (k === '1' && inv.candle) { light = 'candle'; lightOn = true; updInv(); snd('click'); }
     if (k === '2' && inv.flashlight) { light = 'flashlight'; lightOn = true; updInv(); snd('click'); }
     if (k === 'l' && !e.repeat) {
@@ -1641,9 +1743,32 @@
 
   // ---------- minimap (maze floors reveal only where you've been) ----------
   var map = document.getElementById('map'), mctx = map.getContext('2d');
+  // Three minimap sizes; clicking the map is independent of world movement.
+  var mapSizes = ['small', 'medium', 'large'], mapWidths = [190, 285, 380], mapSize = 0;
+  try { var savedMapSize = mapSizes.indexOf(localStorage.getItem('ccv-map-size')); if (savedMapSize >= 0) mapSize = savedMapSize; } catch (ignored) { }
+  function applyMapSize() {
+    var size = mapSizes[mapSize], width = mapWidths[mapSize];
+    map.width = width; map.height = Math.round(width * 124 / 190);
+    document.body.dataset.ccMapSize = size;
+    var label = 'Map: ' + size + '. Click to change size.';
+    map.setAttribute('aria-label', label); map.title = label;
+  }
+  function cycleMapSize() {
+    mapSize = (mapSize + 1) % mapSizes.length; applyMapSize();
+    try { localStorage.setItem('ccv-map-size', mapSizes[mapSize]); } catch (ignored) { }
+  }
+  map.setAttribute('role', 'button'); map.tabIndex = 0;
+  map.addEventListener('click', function (e) { e.stopPropagation(); cycleMapSize(); if (e.detail) map.blur(); });
+  map.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation(); if (!e.repeat) cycleMapSize();
+  });
+  map.addEventListener('keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); } });
+  applyMapSize();
   function drawMap() {
     var g = mctx, ms = Math.min(180 / level.W, 116 / level.D), ox = 5, oz = 4;
-    g.clearRect(0, 0, map.width, map.height);
+    g.setTransform(map.width / 190, 0, 0, map.height / 124, 0, 0);
+    g.clearRect(0, 0, 190, 124);
     g.strokeStyle = '#6b3fd1'; g.strokeRect(ox, oz, level.W * ms, level.D * ms);
     oz = 4 - (level.mz0 || 0) * ms;
     if (level.maze) {
@@ -1800,17 +1925,38 @@
     });
   }
   var menuOpen = false, menuOpts = [], busEl = document.getElementById('busmenu');
-  function busMenu(opts) {
-    menuOpen = true; menuOpts = opts; sharedCore.input.clear(); snd('click');
-    var list = document.getElementById('bm-list'); list.textContent = '';
-    opts.forEach(function (o, i) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = (i + 1) + ' · RIDE THE BUS TO ' + o[0];
-      b.addEventListener('click', function () { closeMenu(); o[1](); }); list.appendChild(b);
-    });
-    document.getElementById('bm-change').textContent = (opts.length + 1) + ' · CHANGE IN THE SHELTER';
-    busEl.classList.remove('hidden'); list.firstChild.focus();
+  var busMinute=-1;
+  function transitTime(m) {m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+  function transitSchedule(name,minute) {
+    var routes=transitRoutes(),r=routes.find(function(v){return v.names.indexOf(name)!==-1;})||routes[0];
+    var next=Math.ceil(minute/r.interval)*r.interval;
+    return {route:r.id,next:transitTime(next),following:transitTime(next+r.interval),interval:r.interval};
   }
-  function closeMenu() { menuOpen = false; busEl.classList.add('hidden'); canvas.focus && canvas.focus(); }
+  function updateTransitSchedule() {
+    if(!menuOpen)return;var m=Math.floor(curTod(0)*1440);if(m===busMinute)return;busMinute=m;
+    document.getElementById('bm-clock').textContent=transitTime(m)+' / LOCAL';
+    Array.from(document.getElementById('bm-list').children).forEach(function(b,i){var t=transitSchedule(menuOpts[i][0],m);b.querySelector('.bm-times').textContent='R'+t.route+'  '+t.next+' / '+t.following;});
+  }
+  function busZoom(stop) {
+    var coords=stop==='CLUB'?[35,19]:stop==='EDSEL'?[YX+30,19]:[91,202.7];
+    var w=innerWidth,h=innerHeight;camera.updateMatrixWorld();
+    var a=new THREE.Vector3(coords[0]-1.675,2.3175,coords[1]-0.65).project(camera), b=new THREE.Vector3(coords[0]+1.675,0.6425,coords[1]-0.65).project(camera);
+    var left=(a.x+1)*w/2,top=(1-a.y)*h/2,sw=(b.x-a.x)*w/2,sh=(a.y-b.y)*h/2;
+    if(![left,top,sw,sh].every(Number.isFinite)||a.z>1||b.z>1||a.z< -1||b.z< -1||sw<20||sh<15||left>w||top>h||left+sw<0||top+sh<0){left=w*.38;top=h*.36;sw=w*.24;sh=h*.28;}
+    if(busEl.animate && !(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+      busEl.getAnimations().forEach(function(a){a.cancel();});
+      busEl.animate([{transform:'translate('+left+'px,'+top+'px) scale('+Math.min(1,sw/w)+','+Math.min(1,sh/h)+')'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+  function busMenu(stop,opts) {
+    if(menuOpen)return;menuOpen=true;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
+    document.getElementById('bm-stop').textContent=stop+' / SERVICE DIRECTORY';
+    transitBoard(document.getElementById('bm-network'),stop,true);
+    var list=document.getElementById('bm-list');list.textContent='';
+    opts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';b.append(name,times);b.addEventListener('click',function(){closeMenu();o[1]();});list.appendChild(b);});
+    updateTransitSchedule();busEl.classList.remove('hidden');busZoom(stop);list.firstChild.focus({preventScroll:true});
+  }
+  function closeMenu() { if(busEl.getAnimations)busEl.getAnimations().forEach(function(a){a.cancel();});menuOpen=false;menuOpts=[];busEl.classList.add('hidden');sharedCore.input.clear();canvas.focus&&canvas.focus({preventScroll:true}); }
   function changeClothes() {
     closeMenu();
     document.body.classList.add('booth');
@@ -1818,20 +1964,19 @@
       document.body.classList.remove('booth'); sharedCore.input.clear(); drag = false; applySize(); glowSize();
       // The character maker hides the focused button when it closes: return focus to the game.
       canvas.tabIndex = 0; canvas.focus({ preventScroll: true });
-      if (!spec) { toast('YOU STEP BACK OUT OF THE SHELTER, UNCHANGED.', 3); return; }
+      if (!spec) { toast('PLAYER PROFILE UNCHANGED.', 3); return; }
       avatarSpec = spec;
       try { localStorage.setItem('ccv-player', JSON.stringify(spec)); } catch (e) { /* storage blocked: keep for this session */ }
       buildAvatar(); view = 'third'; snd('change');
-      toast('YOU DUCK INTO THE BUS SHELTER... AND STEP OUT AS ' + (spec.name || spec.type.toUpperCase()) + '!   [V] FIRST / THIRD PERSON', 6);
+      toast('PLAYER PROFILE UPDATED: ' + (spec.name || spec.type.toUpperCase()) + '!   [V] FIRST / THIRD PERSON', 6);
     });
   }
   function menuKey(e) {
     var n = parseInt(e.key, 10);
     if (n >= 1 && n <= menuOpts.length) { var go = menuOpts[n - 1][1]; closeMenu(); go(); }
-    else if (n === menuOpts.length + 1) changeClothes();
-    else if (e.key === 'Escape') closeMenu();
+    else if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
+    else if(e.key==='Tab') { var buttons=Array.from(busEl.querySelectorAll('button'));var i=buttons.indexOf(document.activeElement);if((!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();} }
   }
-  document.getElementById('bm-change').addEventListener('click', changeClothes);
   document.getElementById('bm-close').addEventListener('click', closeMenu);
   buildAvatar();
 
@@ -1847,7 +1992,7 @@
     } else if (level.floor) {
       o.drone = 0.045 + 0.015 * level.floor; o.drips = 0.005; o.hum = onConveyor(me.x, me.z) ? 0.09 : 0;
     } else if (level.ghosts) {
-      o.wind = 0.2; o.owl = 0.0015;
+      o.wind = 0.2; o.owl = population.isNight(curTod(0) * 24) ? 0.0015 : 0;
     } else if (level.cars) {
       o.traffic = 0.11; o.wind = 0.03; o.horns = 0.0012;
       var nd = 1e9, nv = 0; level.cars.forEach(function (c) { var d2 = Math.hypot(c.g.position.x - me.x, c.g.position.z - me.z); if (d2 < nd) { nd = d2; nv = c.v; } });
@@ -1863,7 +2008,7 @@
     // Bartending is a self-contained arcade shift. Freeze walking and city simulation
     // while its overlay is open; the shift timer itself uses real elapsed time.
     if (window.ConveyorTapperUI && ConveyorTapperUI.active()) { sharedCore.input.clear(); ConveyorTapperUI.frame(performance.now()); requestAnimationFrame(loop); return; }
-    if (menuOpen) { sharedCore.input.clear(); }
+    if (menuOpen) { sharedCore.input.clear(); updateTransitSchedule(); }
     step(dt);
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
@@ -1934,7 +2079,6 @@
       bubbles.forEach(function (b) { var on = Math.sin(t * 1.1 + b.ph) > -0.2; b.s.visible = on; b.s.position.y = 2.05 + 0.04 * Math.sin(t * 3 + b.ph); });
     }
     if (level.zombies.length) updateZombies(t, dt);
-    if (level.ghosts) updateGraveyard(t, dt);
     if (level.cars) updateCity(t, dt);
     soundFrame();
     if (level.zoneName) { var zn = level.zoneName(me.x, me.z); if (whereEl.textContent !== zn) whereEl.textContent = zn; }
@@ -1948,7 +2092,7 @@
           : 'YOU FOUND A FLASHLIGHT. IT THROWS A BEAM WHERE YOU LOOK.  [1]/[2] SWITCH LIGHTS', 6);
       }
     });
-    if (level.maze) {
+    if (level.maze && (!level.ghosts || (me.z >= level.maze.OZ && me.z < level.maze.OZ + level.maze.CD * level.maze.S))) {
       var c = level.cellOf(me.x, me.z), id = level.idx(c[0], c[1]); level.explored[id] = 1;
       level.DIRS.forEach(function (d) { if (level.open(c[0], c[1], d[0])) level.explored[level.idx(c[0] + d[1], c[1] + d[2])] = 1; });
     }
@@ -1974,6 +2118,8 @@
     if (level.scene.userData.sky) level.scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
     if (level.dark) updateDarkness(t);
     updateEnv(t, dt);
+    U.uDay.value = level === GY ? dayLight : 0;
+    if (level.ghosts) updateGraveyard(t, dt);
     draw(level.scene);
     if (snapReq) { snapReq = false; snapImg.getContext('2d').drawImage(canvas, 0, 0, snapImg.width, snapImg.height); showPhoto(); }
     updatePFX(t, dt);
@@ -1985,13 +2131,12 @@
   // ======================= SKY, WEATHER AND STREET LIFE (outdoor levels: the riverfront lot and the Big City) =======================
   var SKYM = { auto: 1, day: 1, dusk: 1, night: 1 }, WXM = { auto: 1, clear: 1, rain: 1, storm: 1, fog: 1, snow: 1 };
   var ENV = { sky: 'auto', weather: 'auto', tod: 18.0 / 24, dayLen: 1200, wAuto: 'clear', wTimer: 90 };
-  try { var se = JSON.parse(localStorage.getItem('ccv-env') || 'null'); if (se) { if (SKYM[se.sky]) ENV.sky = se.sky; if (WXM[se.weather]) ENV.weather = se.weather; } } catch (e) { /* storage blocked: defaults */ }
   function saveEnv() {
     try { localStorage.setItem('ccv-env', JSON.stringify({ sky: ENV.sky, weather: ENV.weather })); } catch (e) { /* storage blocked */ }
     document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));
   }
   var WX = { rain: 0, snow: 0, fog: 0, storm: 0 }, flash = 0, nextBolt = 7, thunderAt = -1, dayLight = 0;
-  function outdoor(lv) { return lv === lot || (!!CITY && lv === CITY); }
+  function outdoor(lv) { return lv === lot || (!!CITY && lv === CITY) || (!!GY && lv === GY); }
   function smooth(a, b, x) { var u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
   function curTod(dt) {
     if (ENV.sky === 'auto') ENV.tod = (ENV.tod + dt / ENV.dayLen) % 1;
@@ -2531,7 +2676,7 @@
       p = B.p(0x2a2a3a); for (k = 0; k < 9; k++) { var ox = 8 + Math.random() * 28, oz = 8 + Math.random() * 10; circ(p, ox, 0.015, oz, 0.3 + Math.random() * 0.4, 10, 'xz'); }
       cone3(B, 23.4, 18.9); cone3(B, 24.4, 19.0);
       // riverfront benches, life rings on the railing, a ferry pier
-      for (x = 9; x < 100; x += 12) { bench(B, x, 20.6, true); }
+      for (x = 9; x < 86; x += 12) { bench(B, x, 20.6, true); }
       globalThis.ConveyorDetailModels.create("city1-riverfront-life-rings",{circ},[B]);
       globalThis.ConveyorDetailModels.create("city1-ferry-pier",{rectXZ,label},[B]);
       B.flush();
@@ -2992,13 +3137,6 @@
     });
     return n;
   }
-  function styleIndicator() {
-    var button = document.getElementById('style-toggle');
-    if (!button) return;
-    var busy = stylePending.world || stylePending.people;
-    button.textContent = busy ? 'STYLE · APPLYING' : 'STYLE';
-    button.setAttribute('aria-busy', busy ? 'true' : 'false');
-  }
   function styleTargets(cat) {
     // Snapshot, don't mutate the graph in the traverse callback. Switching to
     // toon can create silhouette children of people; world toon uses existing
@@ -3043,7 +3181,6 @@
         try { toast('STYLE CHANGE FAILED. CONTINUING THE GAME.', 4); } catch (ignored) {}
       }
     }
-    styleIndicator();
     if (stylePending.world || stylePending.people) styleRAF = requestAnimationFrame(styleTick);
   }
   function setStyle(cat, st) {
@@ -3059,7 +3196,6 @@
     }
     glow.style.display = ST.world === 'neon' ? '' : 'none';
     if (!hashStyle()) { try { localStorage.setItem('ccv-style-v2', JSON.stringify(ST)); } catch (e) { /* storage blocked */ } }
-    styleIndicator();
     document.body.dispatchEvent(new CustomEvent('ccv-style', { detail: { world: ST.world, people: ST.people } }));
   }
   detailClub(); detailLot();
@@ -3077,7 +3213,7 @@
   document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));
   addEventListener('hashchange', function () { var h = hashStyle(); if (h) { setStyle('world', h[0]); setStyle('people', h[1]); } });
   // start at the bus stop in the parking lot, next to the bus shelter: F lists every destination
-  enter(lot, 32.9, 21.6, 0.16, 'YOU ARE AT THE BUS STOP. PRESS F FOR CITY DESTINATIONS INCLUDING THE FOUR BARS.');
+  enter(lot, 32.9, 21.6, 0.16, 'CITY TRANSIT TERMINAL · F FOR FULL VIEW.');
   streetModelHost().finishDirect();
   updInv(); loop();
 
@@ -3171,7 +3307,7 @@
       enter(lv, sp[0], sp[1], 0);
     },
     ring: function (k) { if (level.bells) ringBell(level, level.bells[k]); },
-    gy: function () { var l = level; return l.bells ? { bells: l.bells.map(function (b) { return [+b.x.toFixed(1), +b.z.toFixed(1), b.rung]; }), gates: l.gates.length, exitOpen: !!l.exitOpen, ghosts: l.ghosts.map(function (g) { return [+g.g.position.x.toFixed(1), +g.g.position.z.toFixed(1), +g.g.userData.mat.opacity.toFixed(2)]; }), check: l.check, solids: l.solids.length } : null; },
+    gy: function () { var l = level; return l.bells ? { bells: l.bells.map(function (b) { return [+b.x.toFixed(1), +b.z.toFixed(1), b.rung]; }), gates: l.gates.length, exitOpen: !!l.exitOpen, ghosts: l.ghosts.filter(function (g) { return g.g.visible; }).map(function (g) { return [+g.g.position.x.toFixed(1), +g.g.position.z.toFixed(1), +g.g.userData.mat.opacity.toFixed(2)]; }), check: l.check, solids: l.solids.length } : null; },
     view: function (v) { view = v; },
     setAvatar: function (spec) { avatarSpec = CharKit.sanitize(spec); buildAvatar(); },
     legal: function (x, z) { var P = sigPhase(clock.elapsedTime), c = crosswalkAt(x, z); return { cyc: +P.cyc.toFixed(1), ns: P.ns, ew: P.ew, crosswalk: c, legal: !!(c && walkOK(c.axis, c.S, P)) }; },

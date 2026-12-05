@@ -29,22 +29,4 @@
   tap('t-view', function () { key('v'); });
   tap('t-snd', function () { key('m'); });
   tap('t-run', function (b) { var on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (C()) C().key('shift', on); });
-  // render style: WORLD and PEOPLE chosen separately
-  var tg = document.getElementById('style-toggle'), pn = document.getElementById('style-panel');
-  tg.addEventListener('click', function () { var open = pn.hidden; pn.hidden = !open; tg.setAttribute('aria-expanded', open ? 'true' : 'false'); });
-  function sync(d) {
-    pn.querySelectorAll('[data-cat]').forEach(function (row) { row.querySelectorAll('button').forEach(function (b) {
-      var on = b.dataset.st === d[row.dataset.cat]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
-  }
-  pn.querySelectorAll('[data-cat] button').forEach(function (b) { b.addEventListener('click', function () { if (C()) C().setStyle(b.parentNode.dataset.cat, b.dataset.st); }); });
-  document.body.addEventListener('ccv-style', function (e) { sync(e.detail); });
-  if (C() && C().styles) sync(C().styles());
-  function syncEnv(d) {
-    pn.querySelectorAll('[data-env]').forEach(function (row) { row.querySelectorAll('button').forEach(function (b) {
-      var on = b.dataset.v === d[row.dataset.env]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
-  }
-  pn.querySelectorAll('[data-env] button').forEach(function (b) { b.addEventListener('click', function () {
-    if (!C()) return; if (b.parentNode.dataset.env === 'sky') C().setSky(b.dataset.v); else C().setWeather(b.dataset.v); }); });
-  document.body.addEventListener('ccv-env', function (e) { syncEnv(e.detail); });
-  if (C() && C().env) syncEnv(C().env());
 })();

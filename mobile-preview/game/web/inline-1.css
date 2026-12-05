@@ -2,19 +2,6 @@
   /* Layout: full-screen WebGL world; HUD rides the screen edges. One committed dark neon look. */
   :root { color-scheme: dark; --bg: #000; --ink: #b9f6ff; --cyan: #4fc3f7; --green: #39ff7a; --pink: #ff7ac0; --amber: #ffe03a; }
   html, body { background: var(--bg); color: var(--ink); }
-  #style-toggle { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); left: 50%; transform: translateX(-50%); z-index: 21;
-    font: 900 11px "Courier New", Courier, monospace; letter-spacing: 2px; color: #4fc3f7; background: rgba(0,0,0,.7); border: 1px solid #4fc3f7; padding: 8px 14px; min-height: 36px; cursor: pointer; }
-  #style-toggle[aria-expanded="true"] { background: #4fc3f7; color: #000; }
-  #style-panel { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); left: 50%; transform: translateX(-50%); z-index: 21; width: min(440px, calc(100vw - 24px));
-    background: rgba(0,0,0,.88); border: 1px solid #4fc3f7; box-shadow: 0 0 18px rgba(79,195,247,.35); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-family: "Courier New", Courier, monospace; }
-  #style-panel { box-sizing: border-box; }
-  #style-panel .srow { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: center; }
-  #style-panel .srow > span { font: 900 11px "Courier New", Courier, monospace; letter-spacing: 1px; color: #ff7ac0; }
-  #style-panel .srow > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  #style-panel button { font: 900 10px "Courier New", Courier, monospace; letter-spacing: 0; color: #4fc3f7; background: #000; border: 1px solid #4fc3f7; padding: 8px 2px; min-height: 38px; cursor: pointer; }
-  #style-panel button.on { background: #4fc3f7; color: #000; }
-  #style-panel button:focus-visible, #style-toggle:focus-visible { outline: 2px solid #ffe03a; outline-offset: 2px; }
-  body.booth #style-toggle, body.booth #style-panel { display: none; }
   #clock { position: fixed; right: 14px; top: 160px; font: bold 11px "Courier New", monospace; color: #ffe03a; letter-spacing: 2px; text-shadow: 0 0 8px rgba(255,224,58,.6); z-index: 5; pointer-events: none; }
   body.booth #clock { display: none; }
   #cash { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); z-index: 7; pointer-events: none;
@@ -62,8 +49,6 @@
     .cap .sub { display: none; }
     #map { width: 112px; height: auto; right: 8px; top: 8px; }
     #where { top: 80px; right: 8px; min-width: 0; font-size: 9px; letter-spacing: 1px; max-width: 45vw; white-space: normal; }
-    #style-toggle { top: calc(env(safe-area-inset-top, 0px) + 40px); bottom: auto; left: 8px; transform: none; }
-    #style-panel { top: calc(env(safe-area-inset-top, 0px) + 82px); bottom: auto; left: 8px; transform: none; width: calc(100vw - 16px); }
     #toast { top: 124px; font-size: 12px; }
     #clock { top: 100px; right: 8px; font-size: 10px; letter-spacing: 1px; }
   }
