@@ -1679,7 +1679,18 @@
   addEventListener('keydown', function (e) {
     if (window.BOOTH && BOOTH.active) return;
     if (menuOpen) { menuKey(e); return; }
-    var k = e.key.toLowerCase(); sharedCore.input.press(k);
+    var k = e.key.toLowerCase();
+    // R163D: the numbered physical cabin panel owns number input only inside a car.
+    var lift=level===lot&&!vehicleOn()&&window.ConveyorA2ElevatorAlcove;
+    if(lift&&lift.inside(me.x,me.z)!==null&&/^[1-5]$/.test(k)){
+      e.preventDefault();if(!e.repeat&&lift.press(me.x,me.z,Number(k)))snd('click');return;
+    }
+    if(lift&&lift.inside(me.x,me.z)!==null&&k==='f'){
+      e.preventDefault();
+      if(!e.repeat){var n=lift.rayButton(me.x,me.z,{x:me.x,y:1.5+Math.sin(me.bob)*.035,z:me.z},{x:-Math.sin(me.yaw)*Math.cos(me.pitch),y:Math.sin(me.pitch),z:-Math.cos(me.yaw)*Math.cos(me.pitch)});if(n!==null&&lift.press(me.x,me.z,n))snd('click');}
+      return;
+    }
+    sharedCore.input.press(k);
     if (k === 'm') { var son = window.SND ? SND.toggle() : false; toast(son ? 'SOUND ON  [M]' : 'SOUND OFF  [M]', 2); }
     if (k === 'v') { view = view === 'first' ? 'third' : 'first'; toast(view === 'third' ? 'THIRD PERSON  [V] SWITCH BACK' : 'FIRST PERSON  [V] SWITCH', 2); }
     if (e.key.indexOf('Arrow') === 0) e.preventDefault();
@@ -1709,10 +1720,11 @@
   });
   addEventListener('keyup', function (e) { sharedCore.input.release(e.key); });
   addEventListener('blur', function () { sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
-  var drag = false, lx = 0, ly = 0;
-  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen) return; drag = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  var drag = false, lx = 0, ly = 0, liftPointerStart=null;
+  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag) return;
+    if(liftPointerStart&&Math.hypot(e.clientX-liftPointerStart.x,e.clientY-liftPointerStart.y)>5)liftPointerStart.moved=true;
     if (vehicleOn()) {
       // Mouse drag steers the handlebars, not the rider's world position or heading.
       // Heading changes only in rideStep(), according to actual speed.
@@ -1721,8 +1733,19 @@
     me.pitch = Math.max(-0.9, Math.min(0.9, me.pitch - (e.clientY - ly) * 0.004));
     lx = e.clientX; ly = e.clientY;
   });
-  function endDrag() { drag = false; }
-  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', function () { endDrag(); resetMopedPointer(); });
+  function endDrag() { drag = false; liftPointerStart=null; }
+  canvas.addEventListener('pointerup', function(e){
+    var lift=level===lot&&!vehicleOn()&&window.ConveyorA2ElevatorAlcove;
+    if(lift&&liftPointerStart&&!liftPointerStart.moved&&e.button===0&&!menuOpen&&!(window.BOOTH&&BOOTH.active)&&lift.inside(me.x,me.z)!==null){
+      var rect=canvas.getBoundingClientRect();
+      if(rect.width>0&&rect.height>0){
+        var ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
+        var n=lift.rayButton(me.x,me.z,ray.ray.origin,ray.ray.direction);
+        if(n!==null&&lift.press(me.x,me.z,n))snd('click');
+      }
+    }
+    endDrag();
+  }); canvas.addEventListener('pointercancel', function () { endDrag(); resetMopedPointer(); });
   // Mouse ride controls are active ONLY while mounted, and only over the game canvas.
   // Use mousedown/up (not pointerdown/up) so simultaneous left+right buttons work.
   canvas.addEventListener('mousedown', function (e) {
@@ -2017,18 +2040,20 @@
     for (var i = 0; i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     curAct = null;
     level.interacts.forEach(function (it) { if (me.x > it.x0 && me.x < it.x1 && me.z > it.z0 && me.z < it.z1) curAct = it; });
-    // R163C: lift call stations belong to the continuous diner, not a portal.
-    if (level === lot && window.ConveyorA2ElevatorAlcove && !vehicleOn()) {
+    // R163D: calls are unrestricted; only the physical cabin panel signals a key requirement.
+    var insideLift=false;
+    if (level === lot && window.ConveyorA2ElevatorAlcove) {
       var lifts=window.ConveyorA2ElevatorAlcove;
-      lifts.frame(t);
-      var liftBay=lifts.target(me.x,me.z);
+      lifts.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-19.02,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
+      insideLift=!vehicleOn()&&lifts.inside(me.x,me.z)!==null;
+      var liftBay=vehicleOn()?null:lifts.target(me.x,me.z);
       if (liftBay !== null && !curAct) curAct={
-        text:'F · CALL ELEVATOR',
-        elevatorCall:true,
-        act:function(){lifts.call(liftBay);snd('click');toast('ELEVATOR KEY REQUIRED.',3);}
+        text:'F · CALL ELEVATOR',elevatorCall:true,
+        act:function(){if(lifts.target(me.x,me.z)===liftBay&&lifts.call(liftBay))snd('click');}
       };
+      if(insideLift)curAct=null;
     }
-    curAim = curAct ? null : (aimTarget() || popGreetTarget());
+    curAim = (curAct||insideLift) ? null : (aimTarget() || popGreetTarget());
     promptEl.textContent = curAct ? curAct.text : (curAim ? curAim.text : ''); promptEl.classList.toggle('on', !!(curAct || curAim));
     if (!useBtn) useBtn = document.getElementById('t-use');
     if (useBtn) useBtn.classList.toggle('lit', !!(curAct || curAim));
@@ -3217,7 +3242,7 @@
   // A2.007 signed-field-candidate: same original Riverfront scene, independent
   // reversible model adapters, NO second launcher or alternate game level.
   window.ConveyorA2DinerPreview.install({THREE:THREE,lot:lot,club:club,enter:enter,vehicleOn:vehicleOn});
-  window.ConveyorA2ElevatorAlcove=window.ConveyorModels.artDecoElevatorAlcove.mount(THREE,lot.scene,{position:{x:17,y:0,z:-3.2},yaw:0});
+  window.ConveyorA2ElevatorAlcove=window.ConveyorModels.artDecoElevatorAlcove.mount(THREE,lot.scene,{position:{x:17,y:0,z:-3.2},yaw:0,solids:lot.solids});
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.

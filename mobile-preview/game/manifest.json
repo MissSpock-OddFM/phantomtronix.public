@@ -6,7 +6,7 @@
   "enabled": true,
   "entry": "web/index.html",
   "files": {
-    "web/a2/art-deco-elevator-alcove.js": "3fc5f1c3ff773c5c605621566b14dccb04e81f814c0bd1f9bc88e721e8b03044",
+    "web/a2/art-deco-elevator-alcove.js": "f019c93b8e7172cb1b58e08e5ddccd3d90ebc7baa5905896d19c43a81b7f9a3d",
     "web/a2/compact-club-coat-host.js": "cfb9b374aa1e93ae32fdc92926315f8d3f1dbd40132765d69f248d235bceb942",
     "web/a2/compact-club-coat.js": "3bc601f733881acf29680ce62da8dea328b554be0c38284a697fb183c4ca949e",
     "web/a2/diner-furnishing-host.js": "e2740313404abde0c8922d831699671664042bf869d598b374ee0bea56f2c7f7",
@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "e1fe83c707256b40a1c4e2a70180e16956cfd91742df50ec4ad8184a73a8ec3a",
-    "web/app.js": "6d3331f65c23d15262a663681159b2847e7d9d05fa9a21f777a15a5024184231",
+    "web/app.js": "5ed4f53402d1072e827031a21896d9b3874b645ddce98eea2a6996ea6abd90ca",
     "web/bar-host.js": "61ae382528e1578d955672eec5a5b09bda4e27b17835b0ad117a628105634c61",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.60"
+  "version": "28.3.61"
 }
