@@ -1806,82 +1806,113 @@
 
   // ---------- minimap (maze floors reveal only where you've been) ----------
   var map = document.getElementById('map'), mctx = map.getContext('2d');
-  // R167: personal map annotations use world coordinates, never canvas pixels.
+  // R168: drag-to-place personal map pins; preserve R167 world coordinates and storage.
   var mapSizes = ['small', 'medium', 'large', 'extra-large', 'extra-extra-large'], mapWidths = [190, 285, 380, 570, 1140], mapSize = 0;
-  var mapPinKey='ccv-personal-map-pins-v1', mapPins=[], mapPinLimit=500, pinDraft=null;
+  var mapPinKey='ccv-personal-map-pins-v1', mapPins=[], mapPinLimit=500, pinDraft=null, pinDrag=null, pinArmed=false;
+  var pinColors=[['Sky blue','#77dfff'],['Red','#ff6262'],['Orange','#ff9e43'],['Yellow','#ffe03a'],['Green','#74ff94'],['Purple','#c49aff'],['Pink','#ff8bd6'],['White','#ffffff']];
+  function pinColor(c){return pinColors.some(function(p){return p[1]===c;})?c:pinColors[0][1];}
+  function fillPinColors(select){pinColors.forEach(function(p){var o=document.createElement('option');o.value=p[1];o.textContent=p[0];select.appendChild(o);});}
+  var pinIcon='<svg viewBox="0 0 24 32" aria-hidden="true"><path fill="currentColor" stroke="#10212a" stroke-width="1.5" d="M12 30C9 24 2 17 2 11a10 10 0 1 1 20 0c0 6-7 13-10 19Z"/><circle cx="12" cy="11" r="3.5" fill="#10212a"/></svg>';
   function mapSceneKey(lv){return lv.name;}
   function mapProjection(lv){var ms=Math.min(180/lv.W,116/lv.D);return {ms:ms,ox:5,oz:4-(lv.mz0||0)*ms};}
   function mapPoint(lv,x,z){var p=mapProjection(lv);return {x:p.ox+x*p.ms,z:p.oz+z*p.ms};}
   function mapWorld(lv,x,z){var p=mapProjection(lv);return {x:(x-p.ox)/p.ms,z:(z-p.oz)/p.ms};}
   function pinInBounds(lv,p){var z0=lv.mz0||0;return Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=0&&p.x<=lv.W&&p.z>=z0&&p.z<=z0+lv.D;}
   function cleanPinLabel(label){return typeof label==='string'?label.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,48):'';}
-  function loadMapPins(){try {var raw=JSON.parse(localStorage.getItem(mapPinKey)||'[]');if(Array.isArray(raw))mapPins=raw.filter(function(p){return p&&typeof p.scene==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&cleanPinLabel(p.label);}).slice(0,mapPinLimit).map(function(p){return {scene:p.scene,x:p.x,z:p.z,label:cleanPinLabel(p.label)};});}catch(ignored){}}
+  function loadMapPins(){try {var raw=JSON.parse(localStorage.getItem(mapPinKey)||'[]');if(Array.isArray(raw))mapPins=raw.filter(function(p){return p&&typeof p.scene==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&cleanPinLabel(p.label);}).slice(0,mapPinLimit).map(function(p){return {scene:p.scene,x:p.x,z:p.z,label:cleanPinLabel(p.label),color:pinColor(p.color)};});}catch(ignored){}}
   function saveMapPins(){try{localStorage.setItem(mapPinKey,JSON.stringify(mapPins));return true;}catch(ignored){return false;}}
   function scenePins(lv){return mapPins.filter(function(p){return p.scene===mapSceneKey(lv)&&pinInBounds(lv,p);});}
   loadMapPins();
   var mapTools=document.createElement('div');mapTools.id='cc-map-tools';mapTools.hidden=true;
-  mapTools.innerHTML='<span id="cc-map-pin-hint" role="status">CLICK MAP TO PIN · CLICK PIN TO EDIT</span><button type="button" id="cc-map-small">SMALL MAP</button>';
+  mapTools.innerHTML='<button type="button" id="cc-map-add" aria-label="Drag a new pin onto the map, or activate then select a location" aria-pressed="false">'+pinIcon+'<span>NEW PIN</span></button><label class="cc-map-color-label">COLOR <select id="cc-map-color" aria-label="New pin color"></select></label><button type="button" id="cc-map-small">SMALL MAP</button><span id="cc-map-pin-hint" role="status">DRAG PIN ONTO MAP · CLICK PIN TO EDIT</span>';
   document.body.appendChild(mapTools);
+  var pinTool=mapTools.querySelector('#cc-map-add'), pinPalette=mapTools.querySelector('#cc-map-color');fillPinColors(pinPalette);
+  function syncPinColor(){pinTool.style.setProperty('--pin-color',pinColor(pinPalette.value));}
+  pinPalette.addEventListener('change',syncPinColor);syncPinColor();
+  var pinGhost=document.createElement('div');pinGhost.id='cc-map-pin-ghost';pinGhost.innerHTML=pinIcon;pinGhost.hidden=true;pinGhost.setAttribute('aria-hidden','true');document.body.appendChild(pinGhost);
   var mapEditor=document.createElement('form');mapEditor.id='cc-map-editor';mapEditor.hidden=true;mapEditor.setAttribute('aria-label','Personal map pin');
-  mapEditor.innerHTML='<label for="cc-map-pin-label" id="cc-map-editor-title">NEW MAP PIN</label><input id="cc-map-pin-label" maxlength="48" autocomplete="off" placeholder="Name this place" required><div><button type="submit">SAVE</button><button type="button" id="cc-map-delete">DELETE</button><button type="button" id="cc-map-cancel">CANCEL</button></div>';
+  mapEditor.innerHTML='<label for="cc-map-pin-label" id="cc-map-editor-title">NEW MAP PIN</label><input id="cc-map-pin-label" maxlength="48" autocomplete="off" placeholder="Name this place" required><label class="cc-map-color-label">COLOR <select id="cc-map-edit-color" aria-label="Pin color"></select></label><div><button type="submit">SAVE</button><button type="button" id="cc-map-delete">DELETE</button><button type="button" id="cc-map-cancel">CANCEL</button></div>';
   document.body.appendChild(mapEditor);
   var pinInput=mapEditor.querySelector('input'), pinDelete=mapEditor.querySelector('#cc-map-delete'), pinHint=mapTools.querySelector('#cc-map-pin-hint');
-  function pinStatus(text){pinHint.textContent=text||'CLICK MAP TO PIN · CLICK PIN TO EDIT';}
+  var pinEditColor=mapEditor.querySelector('#cc-map-edit-color');fillPinColors(pinEditColor);
+  function pinStatus(text){pinHint.textContent=text||'DRAG PIN ONTO MAP · CLICK PIN TO EDIT';}
+  function setPinArmed(on){pinArmed=on;pinTool.setAttribute('aria-pressed',String(on));map.classList.toggle('cc-pin-armed',on);}
+  function clearPinDrag(){var d=pinDrag;pinDrag=null;pinGhost.hidden=true;if(d&&pinTool.hasPointerCapture(d.id))pinTool.releasePointerCapture(d.id);}
+  function cancelPinPlacement(){clearPinDrag();setPinArmed(false);}
+  function armPin(){if(mapSize!==4||!mapEditor.hidden)return;setPinArmed(!pinArmed);pinStatus(pinArmed?'SELECT A LOCATION ON THE MAP':null);}
+  function dropWorld(e){var pt=mapClickPoint(e);if(!pt||pt.x<0||pt.x>190||pt.z<0||pt.z>124||mapTools.contains(document.elementFromPoint(e.clientX,e.clientY)))return null;var world=mapWorld(level,pt.x,pt.z);return pinInBounds(level,world)?world:null;}
+  pinTool.addEventListener('pointerdown',function(e){if(e.button!==0||!e.isPrimary||mapSize!==4||!mapEditor.hidden||pinDrag)return;e.preventDefault();e.stopPropagation();setPinArmed(false);sharedCore.input.clear();dinerFDown=false;drag=false;vehicleCore.resetPointer();pinDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scene:mapSceneKey(level),color:pinColor(pinPalette.value),moved:false};pinTool.setPointerCapture(e.pointerId);});
+  pinTool.addEventListener('pointermove',function(e){if(!pinDrag||e.pointerId!==pinDrag.id)return;e.preventDefault();if(Math.hypot(e.clientX-pinDrag.x,e.clientY-pinDrag.y)>5)pinDrag.moved=true;if(pinDrag.moved){pinGhost.hidden=false;pinGhost.style.color=pinDrag.color;pinGhost.style.left=e.clientX+'px';pinGhost.style.top=e.clientY+'px';pinGhost.classList.toggle('invalid',!dropWorld(e));}});
+  pinTool.addEventListener('pointerup',function(e){if(!pinDrag||e.pointerId!==pinDrag.id)return;e.preventDefault();e.stopPropagation();var d=pinDrag,world=d.moved&&d.scene===mapSceneKey(level)&&mapSize===4?dropWorld(e):null;clearPinDrag();if(world){openPinEditor(null,world,d.color);pinStatus('NAME YOUR NEW PIN');}else if(!d.moved&&d.scene===mapSceneKey(level))armPin();else pinStatus('DROP INSIDE THE MAPPED AREA');});
+  pinTool.addEventListener('pointercancel',cancelPinPlacement);pinTool.addEventListener('lostpointercapture',function(){if(pinDrag)cancelPinPlacement();});
+  pinTool.addEventListener('click',function(e){e.stopPropagation();if(e.detail===0)armPin();});
+  addEventListener('blur',cancelPinPlacement);
   function closePinEditor(){pinDraft=null;mapEditor.hidden=true;pinInput.value='';}
-  function openPinEditor(existing,point){
+  function openPinEditor(existing,point,color){
+    cancelPinPlacement();
     if(!existing&&mapPins.length>=mapPinLimit){pinStatus('PIN LIMIT REACHED · DELETE AN OLD PIN');return;}
     sharedCore.input.clear();dinerFDown=false;drag=false;vehicleCore.resetPointer();
-    pinDraft={existing:existing,scene:mapSceneKey(level),x:point.x,z:point.z};
-    mapEditor.querySelector('label').textContent=existing?'EDIT MAP PIN':'NEW MAP PIN';pinDelete.hidden=!existing;pinInput.value=existing?existing.label:'';mapEditor.hidden=false;pinInput.focus();pinInput.select();
+    pinDraft={existing:existing,scene:mapSceneKey(level),x:point.x,z:point.z,color:pinColor(existing?existing.color:color||pinPalette.value)};
+    mapEditor.querySelector('#cc-map-editor-title').textContent=existing?'EDIT MAP PIN':'NEW MAP PIN';pinEditColor.value=pinDraft.color;pinDelete.hidden=!existing;pinInput.value=existing?existing.label:'';mapEditor.hidden=false;pinInput.focus();pinInput.select();
   }
   function commitMapPin(){
     if(!pinDraft||pinDraft.scene!==mapSceneKey(level)||mapSize!==4){closePinEditor();return;}
     var label=cleanPinLabel(pinInput.value);if(!label){pinInput.focus();return;}
-    if(pinDraft.existing)pinDraft.existing.label=label;else mapPins.push({scene:pinDraft.scene,x:pinDraft.x,z:pinDraft.z,label:label});
-    var ok=saveMapPins();closePinEditor();pinStatus(ok?'PIN SAVED · CLICK MAP TO ADD MORE':'PIN SAVED FOR THIS SESSION ONLY');
+    var color=pinColor(pinEditColor.value);if(pinDraft.existing){pinDraft.existing.label=label;pinDraft.existing.color=color;}else mapPins.push({scene:pinDraft.scene,x:pinDraft.x,z:pinDraft.z,label:label,color:color});
+    var ok=saveMapPins();closePinEditor();pinStatus(ok?'PIN SAVED · DRAG ANOTHER PIN':'PIN SAVED FOR THIS SESSION ONLY');
   }
   mapEditor.addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();commitMapPin();});
   pinDelete.addEventListener('click',function(){if(pinDraft&&pinDraft.existing&&pinDraft.scene===mapSceneKey(level)){mapPins=mapPins.filter(function(p){return p!==pinDraft.existing;});var ok=saveMapPins();closePinEditor();pinStatus(ok?'PIN DELETED':'DELETED FOR THIS SESSION ONLY');}});
   mapEditor.querySelector('#cc-map-cancel').addEventListener('click',closePinEditor);
-  [mapEditor,mapTools].forEach(function(el){['keydown','keyup'].forEach(function(type){el.addEventListener(type,function(e){e.stopPropagation();if(type==='keydown'&&e.key==='Escape'){e.preventDefault();closePinEditor();map.blur();}});});});
+  [mapEditor,mapTools].forEach(function(el){['keydown','keyup'].forEach(function(type){el.addEventListener(type,function(e){e.stopPropagation();if(type==='keydown'&&e.key==='Escape'){e.preventDefault();closePinEditor();cancelPinPlacement();pinStatus();map.blur();}});});});
   try { var savedMapSize = mapSizes.indexOf(localStorage.getItem('ccv-map-size')); if (savedMapSize >= 0) mapSize = savedMapSize; } catch (ignored) { }
   function applyMapSize() {
     var size = mapSizes[mapSize], width = mapWidths[mapSize];
     map.width = width; map.height = Math.round(width * 124 / 190);
     document.body.dataset.ccMapSize = size;
-    var label = mapSize===4?'Full map. Click to place a pin, or select a pin to edit. Use Small Map to resize.':'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
-    map.setAttribute('aria-label', label); map.title = label;mapTools.hidden=mapSize!==4;closePinEditor();pinStatus();
+    var label = mapSize===4?'Full map. Drag a new pin from the toolbar, or select an existing pin to edit.':'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
+    map.setAttribute('aria-label', label); map.title = mapSize===4?'':label;mapTools.hidden=mapSize!==4;cancelPinPlacement();closePinEditor();pinStatus();
   }
   function cycleMapSize() {
     mapSize = (mapSize + 1) % mapSizes.length; applyMapSize();
     try { localStorage.setItem('ccv-map-size', mapSizes[mapSize]); } catch (ignored) { }
   }
-  mapTools.querySelector('button').addEventListener('click',function(){cycleMapSize();map.blur();});
+  mapTools.querySelector('#cc-map-small').addEventListener('click',function(){cycleMapSize();map.blur();});
   function mapClickPoint(e){var r=map.getBoundingClientRect(),style=getComputedStyle(map),l=parseFloat(style.borderLeftWidth)||0,t=parseFloat(style.borderTopWidth)||0,w=r.width-l-(parseFloat(style.borderRightWidth)||0),h=r.height-t-(parseFloat(style.borderBottomWidth)||0);if(w<=0||h<=0)return null;return {x:(e.clientX-r.left-l)*190/w,z:(e.clientY-r.top-t)*124/h,sx:w/190,sz:h/124};}
+  // Text is measured in screen pixels and converted to logical map units.
+  function pinMetrics(){var sx=Math.max(1,map.clientWidth)/190,sz=Math.max(1,map.clientHeight)/124;return {sx:sx,sz:sz,font:map.clientWidth<600?20:26};}
   function pinLayout(g,lv){
-    var p=mapProjection(lv);g.font='bold 2.4px monospace';var placed=[];
-    return scenePins(lv).map(function(pin){var pt=mapPoint(lv,pin.x,pin.z),w=Math.min(75,g.measureText(pin.label).width)+2,h=4;
-      var options=[{x:pt.x+2,z:pt.z-5},{x:pt.x-w-2,z:pt.z-5},{x:pt.x+2,z:pt.z+1},{x:pt.x-w-2,z:pt.z+1}];
+    var m=pinMetrics(),font=m.font/m.sx,pad=6/m.sx,py=4/m.sz,lineHeight=(m.font+5)/m.sz,maxW=Math.min(105,Math.max(30,420/m.sx)),placed=[];
+    g.font='bold '+font+'px monospace';
+    return scenePins(lv).map(function(pin){var pt=mapPoint(lv,pin.x,pin.z),lines=[],line='';
+      Array.from(pin.label).forEach(function(ch){if(line&&g.measureText(line+ch).width>maxW){lines.push(line);line='';}line+=ch;});if(line)lines.push(line);
+      var w=Math.max.apply(null,lines.map(function(t){return g.measureText(t).width;}))+2*pad,h=lineHeight*lines.length+2*py;
+      var dx=15/m.sx,dy=25/m.sz;
+      var options=[{x:pt.x+dx,z:pt.z-dy-h/2},{x:pt.x-w-dx,z:pt.z-dy-h/2},{x:pt.x+dx,z:pt.z+py},{x:pt.x-w-dx,z:pt.z+py},{x:pt.x-w/2,z:pt.z-dy-h-8/m.sz},{x:pt.x-w/2,z:pt.z+8/m.sz}];
       var boxes=options.map(function(r){return {x:Math.max(1,Math.min(189-w,r.x)),z:Math.max(1,Math.min(123-h,r.z)),w:w,h:h};});
-      var box=boxes.find(function(r){return !placed.some(function(o){return r.x<o.x+o.w&&r.x+r.w>o.x&&r.z<o.z+o.h&&r.z+r.h>o.z;});})||boxes[0];placed.push(box);return {pin:pin,pt:pt,box:box};});
+      var box=boxes.find(function(r){return !placed.some(function(o){return r.x<o.x+o.w&&r.x+r.w>o.x&&r.z<o.z+o.h&&r.z+r.h>o.z;});})||boxes[0];placed.push(box);return {pin:pin,pt:pt,box:box,lines:lines,pad:pad,py:py,lineHeight:lineHeight};});
   }
-  function hitMapPin(pt){mctx.save();var layout=pinLayout(mctx,level);mctx.restore();var best=null,d=11;layout.forEach(function(a){var dx=(a.pt.x-pt.x)*pt.sx,dz=(a.pt.z-pt.z)*pt.sz;var dist=Math.hypot(dx,dz),marker=Math.hypot(dx,dz-1.6*pt.sz);dist=Math.min(dist,marker);if(dist<d){best=a.pin;d=dist;}});if(best)return best;for(var i=layout.length-1;i>=0;i--){var b=layout[i].box;if(pt.x>=b.x&&pt.x<=b.x+b.w&&pt.z>=b.z&&pt.z<=b.z+b.h)return layout[i].pin;}return null;}
+  function hitMapPin(pt){mctx.save();var layout=pinLayout(mctx,level);mctx.restore();var best=null,d=15;layout.forEach(function(a){var dx=(a.pt.x-pt.x)*pt.sx,dz=(a.pt.z-pt.z)*pt.sz;var dist=Math.min(Math.hypot(dx,dz),Math.hypot(dx,dz-15));if(dist<d){best=a.pin;d=dist;}});if(best)return best;for(var i=layout.length-1;i>=0;i--){var b=layout[i].box;if(pt.x>=b.x&&pt.x<=b.x+b.w&&pt.z>=b.z&&pt.z<=b.z+b.h)return layout[i].pin;}return null;}
   map.setAttribute('role', 'button'); map.tabIndex = 0;
   map.addEventListener('click', function (e) {
     e.stopPropagation();if(mapSize!==4){cycleMapSize();if(e.detail)map.blur();return;}
     if(!mapEditor.hidden)return;var pt=mapClickPoint(e);if(!pt)return;var hit=hitMapPin(pt),world=mapWorld(level,pt.x,pt.z);
-    if(hit)openPinEditor(hit,hit);else if(pinInBounds(level,world))openPinEditor(null,world);else pinStatus('CLICK INSIDE THE MAPPED AREA');map.blur();
+    if(pinArmed){if(pinInBounds(level,world))openPinEditor(null,world,pinPalette.value);else pinStatus('SELECT INSIDE THE MAPPED AREA');}else if(hit)openPinEditor(hit,hit);else pinStatus();map.blur();
   });
   map.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ' && !(mapSize===4&&e.key==='Escape')) return;
-    e.preventDefault(); e.stopPropagation(); if (!e.repeat) cycleMapSize();
+    e.preventDefault(); e.stopPropagation(); if (!e.repeat){if(mapSize===4&&pinArmed){cancelPinPlacement();pinStatus();}else cycleMapSize();}
   });
   map.addEventListener('keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); } });
+  function drawMapPin(g,pt,color,full){
+    var m=pinMetrics(),rx=full?10/m.sx:.9,ry=full?10/m.sz:.9;
+    g.save();g.translate(pt.x,pt.z);g.scale(rx,ry);g.fillStyle=pinColor(color);g.strokeStyle='#10212a';g.lineWidth=.16;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-.45,-.8,-1,-1.45,-1,-2);g.arc(0,-2,1,Math.PI,0);g.bezierCurveTo(1,-1.45,.45,-.8,0,0);g.closePath();g.fill();g.stroke();if(full){g.fillStyle='#10212a';g.beginPath();g.arc(0,-2,.33,0,Math.PI*2);g.fill();}g.restore();
+  }
   function drawPersonalPins(g){
-    if(pinDraft&&pinDraft.scene!==mapSceneKey(level))closePinEditor();
+    if(pinDraft&&pinDraft.scene!==mapSceneKey(level))closePinEditor();if(pinDrag&&pinDrag.scene!==mapSceneKey(level))cancelPinPlacement();
     g.save();var full=mapSize===4;
-    if(full){pinLayout(g,level).forEach(function(a){var pt=a.pt,b=a.box;g.strokeStyle='#7edfff';g.lineWidth=.25;g.beginPath();g.moveTo(pt.x,pt.z);g.lineTo(b.x+b.w/2,b.z+b.h/2);g.stroke();g.fillStyle='rgba(8,19,27,.95)';g.fillRect(b.x,b.z,b.w,b.h);g.fillStyle='#b9f6ff';g.textAlign='left';g.textBaseline='middle';g.fillText(a.pin.label,b.x+1,b.z+b.h/2,b.w-2);});}
-    scenePins(level).forEach(function(pin){var pt=mapPoint(level,pin.x,pin.z),r=full?1.15:.9;g.fillStyle='#77dfff';g.strokeStyle='#10212a';g.lineWidth=.25;g.beginPath();g.moveTo(pt.x,pt.z);g.lineTo(pt.x-r,pt.z-r*1.6);g.lineTo(pt.x,pt.z-r*2.7);g.lineTo(pt.x+r,pt.z-r*1.6);g.closePath();g.fill();g.stroke();});g.restore();
+    if(full){pinLayout(g,level).forEach(function(a){var pt=a.pt,b=a.box,color=pinColor(a.pin.color);g.strokeStyle=color;g.lineWidth=.3;g.beginPath();g.moveTo(pt.x,pt.z);g.lineTo(b.x+b.w/2,b.z+b.h/2);g.stroke();g.fillStyle='rgba(8,19,27,.97)';g.fillRect(b.x,b.z,b.w,b.h);g.strokeRect(b.x,b.z,b.w,b.h);g.fillStyle='#ffffff';g.textAlign='left';g.textBaseline='middle';a.lines.forEach(function(line,i){g.fillText(line,b.x+a.pad,b.z+a.py+(i+.5)*a.lineHeight);});});}
+    scenePins(level).forEach(function(pin){drawMapPin(g,mapPoint(level,pin.x,pin.z),pin.color,full);});if(full&&pinDraft&&!pinDraft.existing)drawMapPin(g,mapPoint(level,pinDraft.x,pinDraft.z),pinEditColor.value,true);g.restore();
   }
   applyMapSize();
   function drawMap() {
