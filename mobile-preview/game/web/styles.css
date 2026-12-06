@@ -216,5 +216,5 @@ body.cc-portable-dj-visible[data-cc-map-size="extra-extra-large"]{--cc-pin-botto
 }
 @media(max-height:400px){body.cc-portable-dj-visible[data-cc-map-size="extra-extra-large"]{--cc-pin-bottom:max(68px,calc(100vh - var(--cc-map-top) - var(--cc-map-height) + 8px))}}
 
-/* R178: owner activation appears only when a personal travel destination is selected. */
-#bm-owner[hidden],#bm-owner [hidden]{display:none!important}#bm-owner{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.78em;color:#e4b46c}#bm-owner-code{min-width:0;max-width:100%;font:inherit;background:#182832;color:#b9e8e8;border:1px solid #476772;padding:5px}#bm-owner-status{flex:1 1 100%}
+/* R179: personal travel status, no enrollment UI. */
+#bm-personal-status[hidden]{display:none!important}#bm-personal-status{font-size:.78em;color:#e4b46c;padding:5px 0}
