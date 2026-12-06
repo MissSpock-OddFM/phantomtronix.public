@@ -33,8 +33,13 @@ function model4(host,p){const {THREE,bx,cyl,lines,rect,rectZ,solidBox,block,labe
     lines(p, 0x3a1c78);
 }
 function model5(host,f){const {THREE,bx,cyl,lines,rect,rectZ,solidBox,block,label,PI}=host;var x,z,k;
-    for (x = 4; x <= 40; x += 2) f.push(x, 0, 3.2, x, 4.6, 3.2);
-    [0, 1.2, 2.4, 3.6, 4.6].forEach(function (y) { f.push(4, y, 3.2, 40, y, 3.2); });
+    // R163A: cut the original vector facade grid around the actual diner aperture.
+    // The A2 shell's opening is x14.65..17.35, y0..2.95; leave all other lines intact.
+    for (x = 4; x <= 40; x += 2) f.push(x, (x > 14.65 && x < 17.35) ? 2.95 : 0, 3.2, x, 4.6, 3.2);
+    [0, 1.2, 2.4, 3.6, 4.6].forEach(function (y) {
+      if (y < 2.95) f.push(4, y, 3.2, 14.65, y, 3.2, 17.35, y, 3.2, 40, y, 3.2);
+      else f.push(4, y, 3.2, 40, y, 3.2);
+    });
     lines(f, 0x6b3fd1);
     solidBox(22, 0, -3.8, 36, 4.6, 14, 0x6b3fd1); // the club building itself, so nothing shows through
     var wn = []; [7, 13, 19, 34, 38].forEach(function (cx) { rect(wn, cx - 1.4, 1.6, cx + 1.4, 2.9, 3.25); }); lines(wn, 0x2ee6d3);

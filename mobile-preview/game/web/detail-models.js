@@ -64,7 +64,8 @@ function model4(ctx,B){const {circ,sag}=ctx;var p,x;
       for (x = 22.2; x <= 27.2; x += 1.25) { p = B.p(0xffe03a); p.push(x, 0, 5.45, x, 0.95, 5.45); circ(p, x, 0.02, 5.45, 0.18, 8, 'xz'); circ(p, x, 1.0, 5.45, 0.05, 6, 'xz'); if (x + 1.25 <= 27.3) sag(B.p(0xff2b2b), x, 0.9, 5.45, x + 1.25, 0.9, 5.45, 0.18, 8); }
 }
 function model5(ctx,B){const {rect,circ}=ctx;var p,k;
-      [[9.2, 0xff7ac0], [15.4, 0x4fc3f7], [21.6, 0xffe03a]].forEach(function (pp, j) {
+      /* R163A: the middle legacy poster occupied the diner doorway (x15.4..17). */
+      [[9.2, 0xff7ac0], [21.6, 0xffe03a]].forEach(function (pp, j) {
         p = B.p(pp[1]); rect(p, pp[0], 0.8, pp[0] + 1.6, 2.9, 3.24); rect(p, pp[0] + 0.1, 0.9, pp[0] + 1.5, 2.8, 3.25);
         circ(p, pp[0] + 0.8, 2.25, 3.26, 0.35, 12); for (k = 0; k < 3; k++) p.push(pp[0] + 0.25, 1.1 + k * 0.22, 3.26, pp[0] + 1.35 - (k % 2) * 0.4, 1.1 + k * 0.22, 3.26);
       });
