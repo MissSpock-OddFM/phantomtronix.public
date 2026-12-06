@@ -2148,7 +2148,7 @@
     });
   }
   var menuOpen = false, menuOpts = [], busEl = document.getElementById('busmenu');
-  var busMinute=-1;
+  var busMinute=-1, busAnimation=null, busClosing=false;
   function transitTime(m) {m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
   function transitSchedule(name,minute) {
     var routes=transitRoutes(),r=routes.find(function(v){return v.names.indexOf(name)!==-1;})||routes[0];
@@ -2168,18 +2168,42 @@
     if(![left,top,sw,sh].every(Number.isFinite)||a.z>1||b.z>1||a.z< -1||b.z< -1||sw<20||sh<15||left>w||top>h||left+sw<0||top+sh<0){left=w*.38;top=h*.36;sw=w*.24;sh=h*.28;}
     if(busEl.animate && !(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
       busEl.getAnimations().forEach(function(a){a.cancel();});
-      busEl.animate([{transform:'translate('+left+'px,'+top+'px) scale('+Math.min(1,sw/w)+','+Math.min(1,sh/h)+')'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+      // Retain the opening animation and its projected screen rectangle so
+      // dismissal can travel along precisely the same path in reverse.
+      busAnimation=busEl.animate([{transform:'translate('+left+'px,'+top+'px) scale('+Math.min(1,sw/w)+','+Math.min(1,sh/h)+')'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
     }
   }
   function busMenu(stop,opts) {
-    if(menuOpen)return;menuOpen=true;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
+    if(menuOpen)return;menuOpen=true;busClosing=false;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
     document.getElementById('bm-stop').textContent=stop+' / SERVICE DIRECTORY';
     transitBoard(document.getElementById('bm-network'),stop,true);
     var list=document.getElementById('bm-list');list.textContent='';
-    opts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';b.append(name,times);b.addEventListener('click',function(){closeMenu();o[1]();});list.appendChild(b);});
+    opts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';b.append(name,times);b.addEventListener('click',function(){if(busClosing||!menuOpen)return;closeMenu();o[1]();});list.appendChild(b);});
     updateTransitSchedule();busEl.classList.remove('hidden');busZoom(stop);list.firstChild.focus({preventScroll:true});
   }
-  function closeMenu() { if(busEl.getAnimations)busEl.getAnimations().forEach(function(a){a.cancel();});menuOpen=false;menuOpts=[];busEl.classList.add('hidden');sharedCore.input.clear();canvas.focus&&canvas.focus({preventScroll:true}); }
+  // Immediate teardown is still used for travel and non-dismissal transitions.
+  function closeMenu() {
+    var animation=busAnimation;busAnimation=null;busClosing=false;
+    if(animation){animation.onfinish=null;animation.oncancel=null;animation.cancel();}
+    if(busEl.getAnimations)busEl.getAnimations().forEach(function(a){a.cancel();});
+    menuOpen=false;menuOpts=[];busEl.classList.add('hidden');
+    busEl.querySelectorAll('button').forEach(function(b){b.disabled=false;});
+    sharedCore.input.clear();canvas.focus&&canvas.focus({preventScroll:true});
+  }
+  function dismissBusMenu() {
+    if(!menuOpen||busClosing)return;
+    var animation=busAnimation;
+    function done(){closeMenu();updateUsePrompt();}
+    if(!animation||typeof animation.reverse!=='function'||animation.currentTime===null||animation.currentTime<=0||
+       (window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){done();return;}
+    busClosing=true;drag=false;sharedCore.input.clear();
+    busEl.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+    // Keep menuOpen true until the last frame: movement and F targeting remain
+    // suspended, and the same animation can reverse even halfway through opening.
+    function finish(){if(busAnimation===animation&&busClosing)done();}
+    animation.onfinish=finish;animation.oncancel=finish;
+    try{animation.reverse();}catch(e){finish();}
+  }
   function changeClothes() {
     closeMenu();
     document.body.classList.add('booth');
@@ -2201,16 +2225,16 @@
       e.preventDefault();
       if (e.repeat || dinerFDown) return;
       dinerFDown = true;
-      closeMenu();
-      updateUsePrompt();
+      dismissBusMenu();
       return;
     }
+    if(busClosing){e.preventDefault();return;}
     var n = parseInt(e.key, 10);
     if (n >= 1 && n <= menuOpts.length) { var go = menuOpts[n - 1][1]; closeMenu(); go(); }
-    else if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
+    else if (e.key === 'Escape') { e.preventDefault(); dismissBusMenu(); }
     else if(e.key==='Tab') { var buttons=Array.from(busEl.querySelectorAll('button'));var i=buttons.indexOf(document.activeElement);if((!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();} }
   }
-  document.getElementById('bm-close').addEventListener('click', closeMenu);
+  document.getElementById('bm-close').addEventListener('click', dismissBusMenu);
   buildAvatar();
 
   function soundFrame() {
