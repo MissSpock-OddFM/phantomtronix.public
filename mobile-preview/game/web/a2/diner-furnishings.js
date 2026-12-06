@@ -61,7 +61,7 @@ function createSeating(){
  const occupants=new Map();
  const world=s=>Object.freeze({...s,x:s.x+ORIGIN.x,z:s.z+ORIGIN.z});
  const groups=GROUPS.map(g=>Object.freeze({...g,seats:Object.freeze(g.seats.map(world))}));
- function target(x,z,yaw){
+ function target(x,z,yaw,scoreAim){
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;
   if(lx<=.54||lx>=DIMENSIONS.width-.54||lz<=.54||lz>=DIMENSIONS.depth-.54)return null;
   let best=null,score=Infinity;
@@ -71,8 +71,20 @@ function createSeating(){
    const ranked=g.seats.filter(s=>!occupants.has(s.id)).map(s=>({s,d:Math.hypot(s.x-x,s.z-z)})).sort((a,b)=>a.d-b.d);
    if(!ranked.length)continue;
    const nearest=ranked[0],dx=nearest.s.x-x,dz=nearest.s.z-z;
-   if(nearest.d<.01||nearest.d>3.1||(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/nearest.d<.35)continue;
-   if(nearest.d<score){score=nearest.d;best={group:g,seat:nearest.s};}
+   if(nearest.d<.01||nearest.d>3.1)continue;
+   if(scoreAim){
+    const points=ranked.filter(r=>r.d<=3.1).map(r=>[r.s.x,r.s.eye-.25,r.s.z]);
+    if(g.id==='window-counter'){
+     // Treat the continuous marble counter as part of this ONE seat group.
+     // Looking between stools or just over a low back still selects the counter.
+     points.push([Math.max(ORIGIN.x+1.70,Math.min(x,ORIGIN.x+10.05)),1.135,ORIGIN.z+13.425]);
+    }else points.push([ORIGIN.x+2.4,1.1,ORIGIN.z+g.centreZ]);
+    const aimScore=scoreAim(points);if(!aimScore)continue;
+    if(!best||aimScore.dot>best.aimScore.dot+1e-7||(Math.abs(aimScore.dot-best.aimScore.dot)<=1e-7&&aimScore.distance<best.aimScore.distance))best={group:g,seat:nearest.s,aimScore};
+   }else{
+    if((-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/nearest.d<.35)continue;
+    if(nearest.d<score){score=nearest.d;best={group:g,seat:nearest.s};}
+   }
   }
   return best;
  }

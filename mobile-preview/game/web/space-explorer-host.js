@@ -278,7 +278,7 @@
     for(var k=0;k<2;k++){
      var pos=POS[stageN*2+k],opt=stage.choices[k];
      var record={stageId:stage.id,stationName:stage.station,option:{id:opt.id,label:opt.label},interaction:null};
-     var it={x0:pos.x-1.55,x1:pos.x+1.55,z0:pos.z-1.3,z1:pos.z+1.3,
+     var it={x0:pos.x-1.55,x1:pos.x+1.55,z0:pos.z-1.3,z1:pos.z+1.3,aim:[[pos.x<18?8.7:27.3,1.6,pos.z]],
       text:'F · '+opt.label,act:(function(rec){return function(){return select(rec);};})(record)};
      record.interaction=it;bridge.interacts.push(it);controls.push(record);
     }
@@ -287,18 +287,18 @@
     ['left','lock','right'].forEach(function(action,i){
      var x=[12,18,24][i];
      host.withLevel(bridge,function(){label('SKILL '+action.toUpperCase(),'#a2f9e8',3.8,0.4,x,2.2,5.5);});
-     var skill={x0:x-1.5,x1:x+1.5,z0:4.8,z1:6.8,_skill:action,
+     var skill={x0:x-1.5,x1:x+1.5,z0:4.8,z1:6.8,aim:[[x,2.2,5.5]],_skill:action,
       text:'F · SKILL '+action.toUpperCase(),act:function(){return challengeCommand(action);}};
      bridge.interacts.push(skill);skillControls.push(skill);
     });
    }
-   bridge.interacts.push({x0:16.8,x1:19.2,z0:16.3,z1:18.8,
+   bridge.interacts.push({x0:16.8,x1:19.2,z0:16.3,z1:18.8,aim:[[18,1.55,18]],
     text:'F · ENGINEERING POWER ORDER',act:function(){return cycleOrder();}});
-   bridge.interacts.push({x0:16.4,x1:19.6,z0:19.6,z1:22.4,
+   bridge.interacts.push({x0:16.4,x1:19.6,z0:19.6,z1:22.4,aim:[[18,1.5,24.5]],
     text:'F · MISSION STATUS',act:function(){announce(currentText());return ride.current();}});
-   bridge.interacts.push({x0:16.4,x1:19.6,z0:11.2,z1:13.2,
+   bridge.interacts.push({x0:16.4,x1:19.6,z0:11.2,z1:13.2,aim:[[18,1.35,14]],
     text:'F · RESTART MISSION',act:function(){return restart();}});
-   bridge.interacts.push({x0:15.8,x1:20.2,z0:25.0,z1:27.5,
+   bridge.interacts.push({x0:15.8,x1:20.2,z0:25.0,z1:27.5,aim:[[18,1.5,27]],
     text:'F · EXIT SPACE EXPLORER',act:function(){return exit();}});
    refresh();return bridge;
   }

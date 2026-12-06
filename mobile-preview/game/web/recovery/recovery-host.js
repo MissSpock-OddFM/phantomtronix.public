@@ -51,7 +51,7 @@ function makeCartoonStudio(api,foyer,box,sign){
  block(5.02,9.65,5.10,9.77,0,2.44,0x3b3445,false);
  block(6.90,9.65,6.98,9.77,0,2.44,0x3b3445,false);
  sign(lv.scene,'BACK TO CLUB',6,2.62,9.61,1.72,Math.PI,'#f1d9a8');
- lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,9.12,16.25,Math.PI/2)});
+ lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,aim:[[6,1.4,9.7]],text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,9.12,16.25,Math.PI/2)});
  const actor=new T.Group();actor.position.set(6,0,4.0);lv.scene.add(actor);
  function layer(w,h,draw){
   const c=scope.document.createElement('canvas');c.width=256;c.height=256;
@@ -75,7 +75,7 @@ function makeCartoonStudio(api,foyer,box,sign){
  const eyesClosed=add(head,layer(.63,.35,g=>{g.beginPath();g.moveTo(27,128);g.quadraticCurveTo(65,148,103,128);g.moveTo(153,128);g.quadraticCurveTo(191,148,229,128);g.stroke();}),0,-.02,.05);eyesClosed.visible=false;
  // Collision body and a small greeting interaction; never controls the human.
  lv.solids.push([5.56,6.44,3.68,4.32]);let waveUntil=0,lastT=0;
- lv.interacts.push({x0:4.65,x1:7.35,z0:4.32,z1:5.65,text:'F · GREET CARTOON HOST',act:()=>{waveUntil=lastT+2.6;}});
+ lv.interacts.push({x0:4.65,x1:7.35,z0:4.32,z1:5.65,aim:[[6,1.65,4]],text:'F · GREET CARTOON HOST',act:()=>{waveUntil=lastT+2.6;}});
  lv.animate=(t,x,z)=>{lastT=t;actor.rotation.y=Math.atan2(x-6,z-4);head.rotation.z=Math.sin(t*1.5)*.045;body.position.y=.93+Math.sin(t*2)*.018;const blink=(t%4.7)>4.55;eyesOpen.visible=!blink;eyesClosed.visible=blink;armPivots[0].rotation.z=.15+Math.sin(t*1.8)*.04;armPivots[1].rotation.z=t<waveUntil?1.95+Math.sin(t*12)*.35:-.15+Math.sin(t*1.8)*.04;};
  lv.atlasLabels=[{x:6,z:9.2,text:'EXIT'},{x:6,z:4,text:'HOST'},{x:2,z:1.9,text:'SOFA'},{x:9.9,z:1.6,text:'DESK'}];
  return lv;
@@ -259,7 +259,7 @@ function install(api){
  foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
- foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
+ foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,aim:[[9.6,1.4,16.25]],text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
  // R163: Automaton Diner, two-sided Art Deco entrance. Preserve the
  // exact old leaf anchor for the A2 adapter; hide the opaque surround.
  const legacyDinerSurround=box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);

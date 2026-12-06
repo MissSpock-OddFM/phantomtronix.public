@@ -47,7 +47,7 @@
   function buildGames(){return fairgroundModels.place("fairgrounds-carnival-row",[34, 0, 63]);}
   function buildSpaceExplorer(){return fairgroundModels.place("fairgrounds-space-explorer-exterior",[97, 0, 63]);}
   function registerInteract(lv,at,msg){
-    lv.interacts.push({x0:at[0]-1.4,x1:at[0]+1.4,z0:at[1]-1.4,z1:at[1]+1.4,
+    lv.interacts.push({x0:at[0]-1.4,x1:at[0]+1.4,z0:at[1]-1.4,z1:at[1]+1.4,aim:[[at[0],1.5,at[1]]],
       text:'F · '+msg,act:function(){
        if(msg==='SPACE EXPLORER'&&typeof host.rideEnter==='function')
          return host.rideEnter('space-explorer');
@@ -83,7 +83,7 @@
       registerInteract(lv,[48,65],'CARNIVAL GAMES');
       registerInteract(lv,[29,77],'MIDNIGHT EXPRESS');
       registerInteract(lv,[82,66],'SPACE EXPLORER');
-      lv.interacts.push({x0:59,x1:67,z0:112.2,z1:117,
+      lv.interacts.push({x0:59,x1:67,z0:112.2,z1:117,aim:[[63,2.6,116]],
        text:'F · RETURN TO THE BIG CITY',act:function(){
         host.enter(host.city(),plan.cityPortal.returnX,plan.cityPortal.returnZ,plan.cityPortal.yaw,
           'BACK AT THE BIG CITY · MALL PARKING.');

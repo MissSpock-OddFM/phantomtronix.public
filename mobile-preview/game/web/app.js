@@ -72,23 +72,19 @@
       });
     });
   }
-  function popGreetTarget() {
-    var groups = level === club ? ['club'] : level === lot ? ['club-lot','edsel-yard','edsel-service'] :
-      (CITY && level === CITY) ? ['city-human','city-stranger'] : [];
-    var nearest = null, best = 1.5;
-    groups.forEach(function (name) { popSlots[name].forEach(function (g) {
-      if (!g.visible || !g.userData || !g.userData.residentId) return;
-      var d = Math.hypot(me.x - g.position.x, me.z - g.position.z);
-      if (d < best) { best = d; nearest = g.userData.residentId; }
-    }); });
-    if (!nearest) return null;
-    return { text: 'F · GREET ' + nearest.toUpperCase(), act: function () {
-      var was = population.memory(nearest).meets;
-      if (population.remember(nearest, 'Greeted in ' + level.name)) {
-        toast(was ? nearest.toUpperCase() + ' REMEMBERS YOU. (' + (was + 1) + ' MEETINGS)' :
-          'YOU MET ' + nearest.toUpperCase() + '. THEY WILL REMEMBER.',3);
-      } else toast('A STRANGER NODS HELLO.',2);
-    } };
+  function popGreetTargets(){
+    var groups=level===club?['club']:level===lot?['club-lot','edsel-yard','edsel-service']:
+      (CITY&&level===CITY)?['city-human','city-stranger']:[];
+    var targets=[];
+    groups.forEach(function(name){popSlots[name].forEach(function(g){
+      if(!g.visible||!g.userData||!g.userData.residentId||Math.hypot(me.x-g.position.x,me.z-g.position.z)>1.5)return;
+      var id=g.userData.residentId;
+      targets.push({key:'resident:'+id,aim:[[g.position.x,g.position.y+1.35,g.position.z]],text:'F · GREET '+id.toUpperCase(),act:function(){
+        var was=population.memory(id).meets;
+        if(population.remember(id,'Greeted in '+level.name))toast(was?id.toUpperCase()+' REMEMBERS YOU. ('+(was+1)+' MEETINGS)':'YOU MET '+id.toUpperCase()+'. THEY WILL REMEMBER.',3);
+        else toast('A STRANGER NODS HELLO.',2);
+      }});
+    });});return targets;
   }
 
   // S09: GPU renderer/camera/resize/pixel pipeline owned by render-core.js.
@@ -570,7 +566,7 @@
     }
   })();
 
-  club.interacts.push({ x0: 0.6, x1: 3.4, z0: 5.6, z1: 7.4, text: 'UPSTAIRS · VIP LOUNGE · CLOSED FOR NOW', act: function () { toast('A VELVET ROPE BLOCKS THE STAIRS. THE VIP LOUNGE IS STILL BEING BUILT.', 4); } });
+  club.interacts.push({ x0: 0.6, x1: 3.4, z0: 5.6, z1: 7.4, aim:[[2,1.05,5.75]], text: 'UPSTAIRS · VIP LOUNGE · CLOSED FOR NOW', act: function () { toast('A VELVET ROPE BLOCKS THE STAIRS. THE VIP LOUNGE IS STILL BEING BUILT.', 4); } });
   (function rope() { var rp = []; for (var k = 0; k < 8; k++) { var a0 = k / 8 * PI, a1 = (k + 1) / 8 * PI; rp.push(1.1 + k * 0.225, 0.95 - Math.sin(a0) * 0.18, 5.75, 1.1 + (k + 1) * 0.225, 0.95 - Math.sin(a1) * 0.18, 5.75); }
     lines(rp, 0xff2b2b); cyl(0.05, 0.05, 1.0, 6, 0xffe03a, 1.1, 0, 5.75); cyl(0.05, 0.05, 1.0, 6, 0xffe03a, 2.9, 0, 5.75); })();
   club.triggers.push({ x0: 31.0, x1: 33.2, z0: 19.2, z1: 22, go: function () { enter(lot, 30, 5.4, PI); } });
@@ -627,8 +623,8 @@
     }
   });
   lot.triggers.push({ x0: 28.8, x1: 31.2, z0: -1, z1: 3.4, go: function () { enter(club, 32.1, 18.4, 0); } });
-  lot.interacts.push({ x0: 19.4, x1: 24.6, z0: 14.0, z1: 18.0, text: 'F · TAKE A PHOTO OF THE RIVER', act: function () { requestPhoto('RIVERFRONT · CLUB PARKING LOT'); } });
-  lot.interacts.push({ x0: 32.6, x1: 37.4, z0: 18.0, z1: 21.9, text: 'F · FULL VIEW', busTerminal: true,
+  lot.interacts.push({ x0: 19.4, x1: 24.6, z0: 14.0, z1: 18.0, aim:[[0,1.5,16]], aimDirection:true, text: 'F · TAKE A PHOTO OF THE RIVER', act: function () { requestPhoto('RIVERFRONT · CLUB PARKING LOT'); } });
+  lot.interacts.push({ x0: 32.6, x1: 37.4, z0: 18.0, z1: 21.9, aim:busAim(35,19), text: 'F · FULL VIEW', busTerminal: true,
     act: function () { busMenu('CLUB', [['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
 
   // ======================= EDSEL YARD =======================
@@ -701,7 +697,7 @@
   lot.triggers.push({ x0: 86, x1: 100, z0: -31, z1: -26, go: function () { var cty = getCity(); enter(cty, 142, 228, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
   yard.triggers.push({ x0: YX + 16.9, x1: YX + 19.1, z0: -1, z1: 3.45, go: function () { var f = getFloor(1); enter(f, f.spawnUp[0], f.spawnUp[1], f.spawnUpYaw); } });
   yard.triggers.push({ x0: YX + 35.9, x1: YX + 38, z0: 4.4, z1: 6.4, go: function () { var g = getGraveyard(); enter(g, g.spawnUp[0], g.spawnUp[1], 0, seenGY ? null : 'THE PATH WINDS UP BEHIND THE PLANT TO THE OLD CEMETERY. GHOSTS DRIFT THROUGH THE HEDGES AND LIGHT DRIVES THEM BACK. RING THE THREE BELLS TO OPEN THE NORTH GATE.'); seenGY = true; } });
-  yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, text: 'F · FULL VIEW', busTerminal: true,
+  yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, aim:busAim(YX+30,19), text: 'F · FULL VIEW', busTerminal: true,
     act: function () { busMenu('EDSEL', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
 
   // ======================= EDSEL PLANT FLOORS (maze) =======================
@@ -1012,7 +1008,7 @@
         block(bxp - 0.12, bxp + 0.12, bzp - 0.12, bzp + 0.12);
         var lampRef = { x: bxp, z: bzp, r: 2.2, base: 0.35, flick: false, ph: 0 }; lv.lamps.push(lampRef);
         var bl = { k: k4, x: bxp, z: bzp, piv: piv, lamp: lampRef, rung: false, swing: 0 };
-        bl.act = { x0: bxp - 1.4, x1: bxp + 1.4, z0: bzp - 1.4, z1: bzp + 1.4, text: 'PRESS F · RING BELL ' + (k4 + 1), act: function () { ringBell(lv, bl); } };
+        bl.act = { x0: bxp - 1.4, x1: bxp + 1.4, z0: bzp - 1.4, z1: bzp + 1.4, aim:[[bxp,1.8,bzp]], text: 'PRESS F · RING BELL ' + (k4 + 1), act: function () { ringBell(lv, bl); } };
         lv.interacts.push(bl.act); lv.bells.push(bl);
       });
       // Short gate approaches: no walkable sidewalk across the north edge.
@@ -1045,7 +1041,7 @@
     lv.northSpawnZ = 4.8;
     lv.solids.push([-3, ec[0] - 1.2, -3, OZ], [ec[0] + 1.2, FW + 3, -3, OZ]);
     lv.triggers.push({ x0: ec[0] - 1.2, x1: ec[0] + 1.2, z0: 1.4, z1: 4.1, go: function () { var cty = getCity(); enter(cty, CITY_CEMETERY.x, CITY_CEMETERY.spawnZ, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
-    lv.unlatch = { x0: ec[0] - 1.8, x1: ec[0] + 1.8, z0: 3.0, z1: 5.9, text: 'PRESS F · UNLATCH THE GATE', act: function () {
+    lv.unlatch = { x0: ec[0] - 1.8, x1: ec[0] + 1.8, z0: 3.0, z1: 5.9, aim:[[ec[0],1.2,3.0]], text: 'PRESS F · UNLATCH THE GATE', act: function () {
       if (!lv.exitOpen) { openGate(lv, lv.exitGate); lv.exitOpen = true; snd('gate'); toast('THE GATE UNLATCHES FROM THIS SIDE. THE GRAVEYARD IS OPEN.', 4); }
       var ui = lv.interacts.indexOf(lv.unlatch); if (ui >= 0) lv.interacts.splice(ui, 1); } };
     lv.interacts.push(lv.unlatch);
@@ -1529,7 +1525,7 @@
           [0.9, 2.2].forEach(function (yy) { gl.push(mx - 8.5, 4.6 + yy, fz, mx + 8.5, 4.6 + yy, fz); }); lines(gl, 0xb9f6ff);
           label('VECTOR MALL', '#ff4fa6', 9, 1.4, mx, 6.0, fz + 0.03, false, true);
           label('OPENING SOON', '#ffe03a', 3.4, 0.5, mx, 3.9, fz + 0.03, false, false);
-          lv.interacts.push({ x0: mx - 3.5, x1: mx + 3.5, z0: fz, z1: fz + 2.2, text: 'VECTOR MALL · OPENING SOON', act: function () { toast('THE DOORS ARE LOCKED. THROUGH THE GLASS YOU SEE ESCALATORS AND EMPTY SHOPS. OPENING SOON.', 4); } });
+          lv.interacts.push({ x0: mx - 3.5, x1: mx + 3.5, z0: fz, z1: fz + 2.2, aim:[-1.8,0,1.8].map(function(v){return [mx+v,1.5,fz];}), text: 'VECTOR MALL · OPENING SOON', act: function () { toast('THE DOORS ARE LOCKED. THROUGH THE GLASS YOU SEE ESCALATORS AND EMPTY SHOPS. OPENING SOON.', 4); } });
         } else if (style === 'parking') {
           siteInstancePlace("city1-vector-mall-parking-lines",[b0x,0,b0z],[b0x,b1x,b0z,b1z],siteModelContext());
           [[b0x + 5.4, b0z + 6.8, 0xff4fa6], [b0x + 11, b0z + 6.8, 0x2ee6d3], [b0x + 13.8, b1z - 6.8, 0xffe03a], [b0x + 8.2, b1z - 6.8, 0x8a5cf6], [b1x - 5.4, b0z + 6.8, 0x4fc3f7]].forEach(function (cr) { car(cr[0], cr[1], cr[2]); });
@@ -1590,7 +1586,7 @@
     lv.spawnUp = [CITY_CEMETERY.x, CITY_CEMETERY.spawnZ];
     lv.triggers.push({ x0: CITY_CEMETERY.left, x1: CITY_CEMETERY.right, z0: CITY_CEMETERY.triggerZ, z1: 231.7, go: function () { var g = getGraveyard(); enter(g, g.northX, g.northSpawnZ, PI); } });
     lv.triggers.push({ x0: 136, x1: 148, z0: 231.2, z1: D2 + 6, go: function () { enter(lot, 93, -24.5, PI); } });
-    lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, text: 'F · FULL VIEW', busTerminal: true,
+    lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, aim:busAim(91,202.7), text: 'F · FULL VIEW', busTerminal: true,
       act: function () { busMenu('BIG CITY', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
     lv.honkT = 0; lv.ticketT = 0; lv.inter = {};
     lv.carById = {}; lv.cars.forEach(function (c) { lv.carById[c.id] = c; });
@@ -1630,6 +1626,76 @@
   var keys = sharedCore.input.keys, curAct = null, curAim = null, useBtn = null;
   // R164: the diner shares the outdoor level and ordinary interaction HUD.
   var dinerSeating=null, dinerSeat=null, dinerFDown=false;
+  // R170: one center-of-view interaction policy for static and moving objects.
+  // 22 degrees from the view axis. Approach/range gates remain independent.
+  var USE_DOT=Math.cos(22*Math.PI/180);
+  function interactionEye(){
+    var y=1.5+Math.sin(me.bob)*.035+impactCore.height()*.52;
+    return {x:me.x,y:y+window.ConveyorRecovery.groundHeight(level,me.x,me.z),z:me.z,
+      fx:-Math.sin(me.yaw)*Math.cos(me.pitch),fy:Math.sin(me.pitch),fz:-Math.cos(me.yaw)*Math.cos(me.pitch)};
+  }
+  function bestAim(points,eye){
+    var best=null;
+    for(var p of points){
+      var dx=p[0]-eye.x,dy=p[1]-eye.y,dz=p[2]-eye.z,d=Math.hypot(dx,dy,dz);
+      if(d<.015)continue;
+      var dot=(dx*eye.fx+dy*eye.fy+dz*eye.fz)/d;
+      if(dot<USE_DOT)continue;
+      // Angular alignment wins; distance breaks nearly exact angular ties.
+      if(!best||dot>best.dot+1e-7||(Math.abs(dot-best.dot)<=1e-7&&d<best.distance))best={dot:dot,distance:d};
+    }
+    return best;
+  }
+  function betterUse(a,b){return !b||a.dot>b.dot+1e-7||(Math.abs(a.dot-b.dot)<=1e-7&&a.distance<b.distance);}
+  function busAim(x,z){return [-1.1,0,1.1].map(function(dx){return [x+dx,1.48,z-.65];});}
+  function insideApproach(it){return me.x>it.x0&&me.x<it.x1&&me.z>it.z0&&me.z<it.z1;}
+  function selectUseTarget(){
+    // These are actions on the player's current state, not objects in the world.
+    if(dinerSeat)return {text:'F · STAND UP',act:standDiner,key:'stand',dinerSeat:true};
+    if(mopedOn())return {text:'F · GET OFF THE MOPED',act:dismountMoped,key:'dismount'};
+    if(postalDriving())return {text:'F · PARK THE POSTAL VAN',act:postInteractVan,key:'park'};
+    if(impactCore.active())return null;
+    var eye=interactionEye(),best=null;
+    function offer(it,points,key,score){
+      score=score||bestAim(points,eye);if(score&&betterUse(score,best))best={...it,...score,key:key};
+    }
+    var lifts=level===lot&&window.ConveyorA2ElevatorAlcove;
+    if(lifts&&lifts.inside(me.x,me.z)!==null){
+      var n=lifts.rayButton(me.x,me.z,{x:eye.x,y:eye.y,z:eye.z},{x:eye.fx,y:eye.fy,z:eye.fz});
+      return n===null?null:{text:'F · SELECT FLOOR '+(n<0?'B'+(-n):n),key:'floor-'+n,act:function(){if(lifts.press(me.x,me.z,n))snd('click');}};
+    }
+    for(var it of level.interacts){
+      if(!insideApproach(it)||!it.text||typeof it.act!=='function')continue;
+      // Vehicle targets use their real moving anchors, below, rather than a stale rectangle.
+      if(CITY&&level===CITY&&(it===CITY.mopedIt||it===CITY.postVanIt||it.act===postInteractVan||/POSTAL VAN|POSTAL EMPLOYEES ONLY/.test(it.text)))continue;
+      var points=it.aim;
+      // Legacy registrations are supported, but never proximity-only. New objects supply explicit 3D anchors.
+      if(!points)points=[[(it.x0+it.x1)/2,1.5,(it.z0+it.z1)/2]];
+      if(it.busTerminal&&me.z<points[0][2])continue;
+      if(it.aimDirection)points=[[eye.x-10,eye.y,eye.z]];
+      offer(it,points,it);
+    }
+    if(lifts&&lifts.target(me.x,me.z)!==null){
+      // Both adjacent cars compete by aim instead of choosing by the player's z coordinate.
+      [1.30,3.78].forEach(function(centre,bay){
+        var p=lifts.group.position, x=p.x+1.095,z=p.z+centre,buttonZ=p.z+2.54+(bay===0?-.17:.17);
+        var pts=[[x,1.5,z],[x,1.5,z-.48],[x,1.5,z+.48],[x,1.32,buttonZ]];
+        offer({text:'F · CALL ELEVATOR',elevatorCall:true,act:function(){if(lifts.call(bay))snd('click');}},pts,'lift-'+bay);
+      });
+    }
+    var hit=dinerSeatTarget();
+    if(hit){let id=hit.group.id;offer({text:'F · SIT AT '+hit.group.label,dinerSeat:true,act:function(){sitDiner(id);}},null,'seat-'+id,hit.aimScore);}
+    var movingTargets=aimTargets(eye).concat(popGreetTargets());
+    for(var target of movingTargets)offer(target,target.aim,target.key);
+    return best;
+  }
+  function updateUsePrompt(){
+    curAct=menuOpen?null:selectUseTarget();curAim=null;
+    promptEl.textContent=curAct?curAct.text:'';promptEl.classList.toggle('on',!!curAct);
+    if(!useBtn)useBtn=document.getElementById('t-use');
+    if(useBtn)useBtn.classList.toggle('lit',!!curAct);
+  }
+
   function dinerStandingClear(x,z){
     return !inSolid(x,z,.32)&&!carAt(x,z,.32)&&!level.triggers.some(function(t){return x>t.x0-.32&&x<t.x1+.32&&z>t.z0-.32&&z<t.z1+.32;});
   }
@@ -1639,7 +1705,7 @@
     sharedCore.input.clear();moving=false;me.bob=0;curAct=null;curAim=null;
   }
   function dinerSeatTarget(){
-    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw):null;
+    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw,function(points){return bestAim(points,interactionEye());}):null;
   }
   function sitDiner(groupId){
     var hit=dinerSeatTarget();if(!hit||hit.group.id!==groupId||!dinerSeating.reserve(hit.seat.id,me))return;
@@ -1716,19 +1782,20 @@
     if (mapEditor && !mapEditor.hidden) return;
     if (menuOpen) { menuKey(e); return; }
     var k = e.key.toLowerCase();
-    if(k==='f'&&(dinerFDown||dinerSeat||curAct?.dinerSeat)){
-      e.preventDefault();if(!e.repeat&&!dinerFDown){dinerFDown=true;if(dinerSeat)standDiner();else if(curAct?.dinerSeat)curAct.act();}return;
+    if(k==='f'){
+      e.preventDefault();
+      if(e.repeat||dinerFDown)return;
+      dinerFDown=true;
+      // Revalidate at keypress: no stale target after a turn, movement, or scene change.
+      var shown=curAct;updateUsePrompt();
+      if(shown&&curAct&&shown.key===curAct.key)curAct.act();
+      updateUsePrompt();return;
     }
     if(k==='v'&&dinerSeat){e.preventDefault();return;}
-    // R163D: the numbered physical cabin panel owns number input only inside a car.
+    // Existing direct cabin-number shortcut remains intact.
     var lift=level===lot&&!vehicleOn()&&window.ConveyorA2ElevatorAlcove;
     if(lift&&lift.inside(me.x,me.z)!==null&&/^[1-5]$/.test(k)){
       e.preventDefault();if(!e.repeat&&lift.press(me.x,me.z,Number(k)))snd('click');return;
-    }
-    if(lift&&lift.inside(me.x,me.z)!==null&&k==='f'){
-      e.preventDefault();
-      if(!e.repeat){var n=lift.rayButton(me.x,me.z,{x:me.x,y:1.5+Math.sin(me.bob)*.035,z:me.z},{x:-Math.sin(me.yaw)*Math.cos(me.pitch),y:Math.sin(me.pitch),z:-Math.cos(me.yaw)*Math.cos(me.pitch)});if(n!==null&&lift.press(me.x,me.z,n))snd('click');}
-      return;
     }
     sharedCore.input.press(k);
     if (k === 'm') { var son = window.SND ? SND.toggle() : false; toast(son ? 'SOUND ON  [M]' : 'SOUND OFF  [M]', 2); }
@@ -1745,7 +1812,6 @@
         toast('POSTAL RECOVERY UNAVAILABLE: ' + rescue.reason,4);
     }
     if (k === 'b' && !e.repeat && curAct && (curAct.busTerminal || curAct.once)) { changeClothes(); return; }
-    if (k === 'f' && !(e.repeat && curAct && (curAct.busTerminal || curAct.once || curAct.elevatorCall))) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
     if (k === '1' && inv.candle) { light = 'candle'; lightOn = true; updInv(); snd('click'); }
     if (k === '2' && inv.flashlight) { light = 'flashlight'; lightOn = true; updInv(); snd('click'); }
     if (k === 'l' && !e.repeat) {
@@ -2171,30 +2237,11 @@
     if (invuln > 0) invuln -= dt;
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
     for (var i = 0; !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
-    curAct = null;
-    level.interacts.forEach(function (it) { if (me.x > it.x0 && me.x < it.x1 && me.z > it.z0 && me.z < it.z1) curAct = it; });
-    // R163D: calls are unrestricted; only the physical cabin panel signals a key requirement.
-    var insideLift=false;
-    if (level === lot && window.ConveyorA2ElevatorAlcove) {
-      var lifts=window.ConveyorA2ElevatorAlcove;
-      lifts.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
-      insideLift=!vehicleOn()&&lifts.inside(me.x,me.z)!==null;
-      var liftBay=vehicleOn()?null:lifts.target(me.x,me.z);
-      if (liftBay !== null && !curAct) curAct={
-        text:'F · CALL ELEVATOR',elevatorCall:true,
-        act:function(){if(lifts.target(me.x,me.z)===liftBay&&lifts.call(liftBay))snd('click');}
-      };
-      if(insideLift)curAct=null;
+    // Keep elevator mechanics independent of whether the player is looking at them.
+    if(level===lot&&window.ConveyorA2ElevatorAlcove){
+      window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
     }
-    if(dinerSeat)curAct={text:'F · STAND UP',dinerSeat:true,act:standDiner};
-    else if(!curAct&&!insideLift){
-      var seatHit=dinerSeatTarget();
-      if(seatHit){let groupId=seatHit.group.id;curAct={text:'F · SIT AT '+seatHit.group.label,dinerSeat:true,act:function(){sitDiner(groupId);}};}
-    }
-    curAim = (curAct||insideLift) ? null : (aimTarget() || popGreetTarget());
-    promptEl.textContent = curAct ? curAct.text : (curAim ? curAim.text : ''); promptEl.classList.toggle('on', !!(curAct || curAim));
-    if (!useBtn) useBtn = document.getElementById('t-use');
-    if (useBtn) useBtn.classList.toggle('lit', !!(curAct || curAim));
+    updateUsePrompt();
 
     level.wanderers.forEach(function (w) {
       if (!w.g.visible) return;
@@ -3167,42 +3214,33 @@
   function floatLabel(scene, text, color, x, y, z) {
     var sp = label(text, color, 1.2, 0.4, x, y, z, true, true); PFX.push({ o: sp, t: 0, life: 1.4, y0: y, scene: scene }); return sp;
   }
-  function smallLife() {
-    var L = level.life; if (!L) return;
-    // 1. pigeons: crumbs ahead of you, nearby pigeons come running and stop to peck
-    var fed = 0;
-    L.pigeons.forEach(function (f) { f.ps.forEach(function (p) {
-      if (p.st === 'gone') return;
-      if (Math.hypot(me.x - p.x, me.z - p.z) < 6) {
-        p.st = 'feed'; p.fx = me.x - Math.sin(me.yaw) * 2.0 + (Math.random() - 0.5) * 1.6; p.fz = me.z - Math.cos(me.yaw) * 2.0 + (Math.random() - 0.5) * 1.6;
-        p.feedT = 8 + Math.random() * 4; fed++;
-      }
-    }); });
-    if (fed) { snd('click'); toast('YOU THROW SOME CRUMBS. THE PIGEONS COME RUNNING.', 2.5); return; }
-    // 2. cats and dogs: pet the nearest one within two metres
-    toast('NOTHING TO DO HERE. LOOK AT A PIGEON, CAT, DOG OR THE MOPED, THEN PRESS F.', 2.5);
+  function feedPigeons(flock){
+    var fed=0;
+    flock.ps.forEach(function(p){
+      if(p.st==='gone'||p.st==='fly'||Math.hypot(me.x-p.x,me.z-p.z)>=6)return;
+      p.st='feed';p.fx=me.x-Math.sin(me.yaw)*2+(Math.random()-.5)*1.6;p.fz=me.z-Math.cos(me.yaw)*2+(Math.random()-.5)*1.6;p.feedT=8+Math.random()*4;fed++;
+    });
+    if(fed){snd('click');toast('YOU THROW SOME CRUMBS. THE PIGEONS COME RUNNING.',2.5);}
   }
-  // look at it, then press F: the target must be within about 3 m and roughly in front of you
-  function aimTarget() {
-    var fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), best = null, bd = 3.2;
-    function consider(x, z, text, act) {
-      var dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz);
-      if (d > bd || d < 0.01) return;
-      if ((dx * fx + dz * fz) / d < 0.64) return;      // about 50 degrees either side of where you look
-      bd = d; best = { text: text, act: act };
+  function aimTargets(eye){
+    var targets=[];
+    function consider(key,x,y,z,range,text,act){
+      if(Math.hypot(x-me.x,z-me.z)>range)return;
+      targets.push({key:key,aim:[[x,y,z]],text:text,act:act});
     }
-    var L = level.life;
-    if (L) {
-      L.cats.forEach(function (c) { consider(c.g.position.x, c.g.position.z, 'F · PET THE CAT', function () { petAnimal({ k: 'cat', a: c }); }); });
-      L.dogs.forEach(function (dg) { consider(dg.g.position.x, dg.g.position.z, 'F · PET THE DOG', function () { petAnimal({ k: 'dog', a: dg }); }); });
+    var L=level.life;
+    if(L){
+      L.cats.forEach(function(c){if(c.g.visible)consider(c,c.g.position.x,c.g.position.y+.45,c.g.position.z,3.2,'F · PET THE CAT',function(){petAnimal({k:'cat',a:c});});});
+      L.dogs.forEach(function(dg){if(dg.g.visible)consider(dg,dg.g.position.x,dg.g.position.y+.65,dg.g.position.z,3.2,'F · PET THE DOG',function(){petAnimal({k:'dog',a:dg});});});
+      L.pigeons.forEach(function(f){f.ps.forEach(function(p){if(p.g.visible&&p.st!=='gone'&&p.st!=='fly')consider(f,p.x,p.y+.2,p.z,6,'F · FEED THE PIGEONS',function(){feedPigeons(f);});});});
     }
-    if (CITY && level === CITY && postalHost.parkedVan() && postalHost.parkedVan().visible && !postalHost.mounted()) {
-      consider(postalHost.parkedVan().position.x, postalHost.parkedVan().position.z, POST.active() ? 'F · DRIVE THE POSTAL VAN' : 'F · POSTAL EMPLOYEES ONLY', postInteractVan);
+    if(CITY&&level===CITY&&postalHost.parkedVan()&&postalHost.parkedVan().visible&&!postalHost.mounted()){
+      var v=postalHost.parkedVan();consider(v,v.position.x,1.1,v.position.z,3.2,POST.active()?'F · DRIVE THE POSTAL VAN':'F · POSTAL EMPLOYEES ONLY',postInteractVan);
     }
-    if (CITY && level === CITY && CITY.parkedMoped && CITY.parkedMoped.visible && !JOB.mounted) {
-      consider(CITY.parkedMoped.position.x, CITY.parkedMoped.position.z, JOB.fired ? 'F · MOPED ACCESS REVOKED' : JOB.on ? 'F · RIDE THE MOPED' : 'F · THE MOPED · ON SHIFT ONLY', function () { mountMoped(); });
+    if(CITY&&level===CITY&&CITY.parkedMoped&&CITY.parkedMoped.visible&&!JOB.mounted){
+      var m=CITY.parkedMoped;consider(m,m.position.x,.85,m.position.z,3.2,JOB.fired?'F · MOPED ACCESS REVOKED':JOB.on?'F · RIDE THE MOPED':'F · THE MOPED · ON SHIFT ONLY',mountMoped);
     }
-    return best;
+    return targets;
   }
   function petAnimal(best) {
     if (best.k === 'cat') { best.a.wait = 3.5; floatLabel(level.scene, 'PURRR', '#ffe03a', best.a.g.position.x, 1.5, best.a.g.position.z); toast('YOU PET THE CAT. IT PURRS AND LEANS INTO YOUR HAND.', 2.5); }
@@ -3406,7 +3444,7 @@
   document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));
   addEventListener('hashchange', function () { var h = hashStyle(); if (h) { setStyle('world', h[0]); setStyle('people', h[1]); } });
   // start at the bus stop in the parking lot, next to the bus shelter: F lists every destination
-  enter(lot, 32.9, 21.6, 0.16, 'CITY TRANSIT TERMINAL · F FOR FULL VIEW.');
+  enter(lot, 32.9, 21.6, 0.16, 'LOOK AT THE CITY TRANSIT TERMINAL AND PRESS F FOR FULL VIEW.');
   streetModelHost().finishDirect();
   updInv(); loop();
 

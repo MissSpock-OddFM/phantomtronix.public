@@ -49,7 +49,7 @@
           var frame = [];
           rectZ(frame, b.x + b.face * 0.10, 0, 2.35, b.z - 0.85, b.z + 0.85);
           lines(frame, parseInt(b.color.slice(1), 16));
-          var door = { x0: b.doorX - 1.25, x1: b.doorX + 1.25, z0: b.z - 1.3, z1: b.z + 1.3,
+          var door = { x0: b.doorX - 1.25, x1: b.doorX + 1.25, z0: b.z - 1.3, z1: b.z + 1.3, aim:[[b.x+b.face*.10,1.4,b.z]],
             text: 'F · ENTER ' + b.name, act: function () { enterBar(i); } };
           lv.bars.push(door); lv.interacts.push(door);
         });
@@ -79,7 +79,7 @@
         }
         var manager = makeRobot(0xf6c04d);manager.position.set(8,0,1.75);
         label('BAR MANAGER', '#ffffff', 2.4, 0.38, 8, 2.4, 1.48, true, false);
-        lv.interacts.push({ x0: 5, x1: 11, z0: 4.3, z1: 7.7,
+        lv.interacts.push({ x0: 5, x1: 11, z0: 4.3, z1: 7.7, aim:[[8,1.4,1.75]],
           text: 'F · ASK ABOUT BARTENDING', act: function () { talkBar(i); } });
         lv.triggers.push({x0:7,x1:9,z0:14.20,z1:15.65,go:function(){
           enter(host.city(),b.doorX,b.z,b.face>0?-PI/2:PI/2,'BACK OUTSIDE '+b.name+'.');

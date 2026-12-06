@@ -208,7 +208,7 @@
       label('MAIL · ROUTES · EMPLOYMENT', '#ffffff', 4.0, 0.42, d.x, 3.05, d.z + 1.3, true, false);
       // Blue letter box on the front sidewalk.
       globalThis.ConveyorCommercialModels.create("postal-blue-letterbox",{bx},[]);
-      lv.postOfficeIt = { x0: d.x-1.5, x1: d.x+1.5, z0: d.z-1.5, z1: d.z+1.4,
+      lv.postOfficeIt = { x0: d.x-1.5, x1: d.x+1.5, z0: d.z-1.5, z1: d.z+1.4, aim:[[d.x,1.4,d.z]],
         text: 'F · ENTER THE CITY POST OFFICE', act: postEnterOffice };
       lv.interacts.push(lv.postOfficeIt);
       POSTVANPARKED = makePostalVan(); POSTVANRIDE = makePostalVan();
@@ -237,7 +237,7 @@
       globalThis.ConveyorCommercialModels.create("postal-sorting-table",{bx,label},[]);
       var clerk=makeRobot(0x2e8de3); clerk.position.set(7,0,1.75);
       label('POSTMASTER', '#ffffff',1.85,0.33,7,2.3,1.6,true,false);
-      lv.interacts.push({x0:4,x1:10,z0:4.2,z1:6.15,text:'F · SIGN UP FOR A POSTAL SHIFT',act:postStartShift});
+      lv.interacts.push({x0:4,x1:10,z0:4.2,z1:6.15,aim:[[7,1.4,1.75]],text:'F · SIGN UP FOR A POSTAL SHIFT',act:postStartShift});
       lv.triggers.push({x0:6,x1:8,z0:10.15,z1:11.6,go:function(){
         if (postCool>0) return;postCool=1.3;
         enter(host.city(),91,112.1,PI,'POSTAL VAN IS PARKED OUTSIDE. FOLLOW YOUR ROUTE SHEET [P].');
@@ -257,7 +257,7 @@
     host.city().addr.forEach(function (addr) {
       if (addr.label==='324 BANK ST') return; // This building houses the post office.
       var d=addr.door;
-      var it={x0:d[0]-1.25,x1:d[0]+1.25,z0:d[1]-1.25,z1:d[1]+1.25,
+      var it={x0:d[0]-1.25,x1:d[0]+1.25,z0:d[1]-1.25,z1:d[1]+1.25, aim:[[d[0],1.4,d[1]]],
         text:'F · MAIL SLOT · '+addr.label,
         act:function(){postDeliver(addr);} };
       host.city().postMailIts.push(it);host.city().interacts.push(it);

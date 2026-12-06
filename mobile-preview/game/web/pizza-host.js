@@ -192,8 +192,8 @@
       var nap = makeRobot(0xffe03a); nap.position.set(7, 0, 2.0); robots.push({ g: nap, base: 0, ph: 0.5 });
       asPeople(function () { bx(0.78, 0.16, 0.26, 0x3a3a46, 0, 1.38, 0, nap); var hc = []; circ(hc, 0.2, 1.46, 0.14, 0.05, 8); lines(hc, 0xff2b2b); });
       label('NAPOLEON', '#ffe03a', 1.6, 0.4, 7, 2.15, 2.0, true, false);
-      lv.interacts.push({ x0: 4.2, x1: 9.8, z0: 3.6, z1: 5.2, text: 'F · TALK TO NAPOLEON', act: napoleon }); lv.napIt = lv.interacts[lv.interacts.length - 1];
-      lv.interacts.push({ x0: 10.2, x1: 13.0, z0: 3.6, z1: 5.2, text: 'F · HANG UP YOUR APRON · END SHIFT', act: function () { if (JOB.on) endShift(); else toast('THE DELIVERY BOARD IS FULL OF ORDERS. NAPOLEON IS HIRING.', 3); } });
+      lv.interacts.push({ x0: 4.2, x1: 9.8, z0: 3.6, z1: 5.2, aim:[[7,1.4,2]], text: 'F · TALK TO NAPOLEON', act: napoleon }); lv.napIt = lv.interacts[lv.interacts.length - 1];
+      lv.interacts.push({ x0: 10.2, x1: 13.0, z0: 3.6, z1: 5.2, aim:[[13.93,2.0,4.6]], text: 'F · HANG UP YOUR APRON · END SHIFT', act: function () { if (JOB.on) endShift(); else toast('THE DELIVERY BOARD IS FULL OF ORDERS. NAPOLEON IS HIRING.', 3); } });
       lv.triggers.push({ x0: 6.2, x1: 7.8, z0: 9.5, z1: 10.6, go: function () { var d = pizzaDoor(); pizzaCool = 1.5; enter(host.city(), d.x, d.z - 1.4, d.yaw); } });
       for (i = 0; i < 2; i++) { var r3 = makeRobot(palette[(i * 3) % palette.length], 'drink'); var tt = [[3, 6.6], [11, 6.6]][i]; r3.position.set(tt[0] + 1.0, 0, tt[1]); r3.rotation.y = -PI / 2; }
     });
@@ -238,7 +238,7 @@
       a: pick, item: MENU[(Math.random() * MENU.length) | 0], who: NAMES[(Math.random() * NAMES.length) | 0],
       limit: limit, left: limit, deadlineAt: dispatchAt, warned: false, warned30: false };
     var o = JOB.order, d = pick.door;
-    o.it = { x0: d[0] - 1.9, x1: d[0] + 1.9, z0: d[1] - 1.9, z1: d[1] + 1.9, text: 'F · DELIVER ' + o.item + ' TO ' + o.who, act: deliver };
+    o.it = { x0: d[0] - 1.9, x1: d[0] + 1.9, z0: d[1] - 1.9, z1: d[1] + 1.9, aim:[[d[0],1.4,d[1]]], text: 'F · DELIVER ' + o.item + ' TO ' + o.who, act: deliver };
     host.city().interacts.push(o.it);
     showBeacon(d[0], d[1], 0xffe03a);
     if (!first) { snd('pickup'); toast('ORDER UP! ' + o.item + ' FOR ' + o.who + ' · ' + pick.label + '. FOLLOW THE YELLOW BEACON.', 5); }
