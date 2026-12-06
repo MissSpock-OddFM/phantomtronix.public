@@ -9,7 +9,7 @@ const ID='automaton-diner-furnishings',VERSION='0.1.0';
 const ORIGIN=Object.freeze({x:4,y:0,z:-10.8});
 const DIMENSIONS=Object.freeze({width:17.4,depth:14,height:4.45});
 const R=2.82,CX=8.70,CZ=5.60,ARC_SEGMENTS=16;
-const BOOTHS=Object.freeze([1.85,5.05,8.25,11.45]);
+const BOOTHS=Object.freeze([1.65,4.47,7.29,10.11]);
 const STANDING_SEATS=10;
 function fail(s){throw Error(ID+' SAFE_STOP '+s);}
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
@@ -30,26 +30,25 @@ function buildPlan(){
  for(let i=0;i<ARC_SEGMENTS;i++){
   const theta=(i+.5)*Math.PI/ARC_SEGMENTS,angle=-(theta+Math.PI/2);
   segment('curved-bar',CX+R*Math.cos(theta),CZ+R*Math.sin(theta),
-    R*Math.PI/ARC_SEGMENTS+.05,.70,angle);
+    R*Math.PI/ARC_SEGMENTS+.111,.79,angle);
  }
- COLLISIONS.push(rect(5.49,6.19,2.7,5.65));
- COLLISIONS.push(rect(11.21,11.91,2.7,5.65));
+ COLLISIONS.push(rect(5.44,6.24,2.63,5.73));
+ COLLISIONS.push(rect(11.16,11.96,2.63,5.73));
  // Four window-side 4-person booths, TWO 2-person upholstered benches each.
  for(const z of BOOTHS){
-  COLLISIONS.push(rect(.90,3.98,z-1.07,z-.63));
-  COLLISIONS.push(rect(.90,3.98,z+.63,z+1.07));
-  COLLISIONS.push(rect(1.28,3.63,z-.44,z+.44));
+  COLLISIONS.push(rect(.84,4.00,z-1.13,z-.51));
+  COLLISIONS.push(rect(.84,4.00,z+.51,z+1.13));
+  COLLISIONS.push(rect(1.19,3.65,z-.47,z+.47));
  }
- for(const angle of [.22,.64,1.06,1.48,1.90,2.32,2.74]){
-  SEAT_POSITIONS.push(Object.freeze({
-   type:'counter-stool',x:CX+3.98*Math.cos(angle),z:CZ+3.98*Math.sin(angle)
-  }));
+ // R163H: all ten stools face the long south window. Leave a western
+ // corner passage and a clear aisle behind the seats, not between them.
+ COLLISIONS.push(rect(1.65,10.10,13.07,13.78));
+ for(let i=0;i<STANDING_SEATS;i++){
+  const x=2.10+i*.82,z=12.47;
+  SEAT_POSITIONS.push(Object.freeze({type:'window-stool',x,z}));
+  // Includes the seat and the rear-facing upholstered back.
+  COLLISIONS.push(rect(x-.275,x+.275,z-.295,z+.265));
  }
- for(const z of [3.05,4.18,5.28]){
-  SEAT_POSITIONS.push(Object.freeze({type:'counter-stool',x:12.77,z}));
- }
- if(SEAT_POSITIONS.length!==STANDING_SEATS)fail('counter seat plan drift');
- // Stool bases are kept decorative, not blocking guest aisles.
 }
 buildPlan();
 const COLLIDERS=Object.freeze(COLLISIONS),SEATS=Object.freeze(SEAT_POSITIONS);
@@ -99,13 +98,19 @@ function create(THREE){
  // Art Deco workstation shelves, below sightline and safely inside U.
  box('interior-service-rail',CX,2.05,3.38,.20,.89,.045,'brass');
  box('service-shelf',CX,1.97,3.5,.42,.84,.07,'walnut2');
- // Ten decorative stools; no extra player-collision ownership.
+ // Window bar: matching walnut, burgundy, brass and marble.
+ box('window-counter-walnut',5.875,13.43,8.35,.54,.12,.87,'walnut');
+ box('window-counter-burgundy',5.875,13.43,8.40,.58,.35,.60,'burgundy');
+ box('window-counter-kickrail',5.875,13.43,8.43,.64,.11,.055,'brass');
+ box('window-counter-brass-edge',5.875,13.425,8.45,.71,.975,.07,'brass');
+ box('window-counter-marble-top',5.875,13.425,8.45,.71,1.04,.095,'marble');
+ // The existing ten stools retain their design but face the glass.
  for(const [n,pos] of SEATS.entries()){
   box('stool-brass-foot',pos.x,pos.z,.42,.42,.055,.075,'brass');
   box('stool-wood-pedestal',pos.x,pos.z,.14,.14,.13,.59,'walnut2');
   box('stool-brass-footring',pos.x,pos.z,.43,.43,.36,.045,'brass');
   box('stool-burgundy-seat',pos.x,pos.z,.53,.53,.71,.17,'leather');
-  box('stool-low-back',pos.x,pos.z+.24,.55,.11,.77,.50,'burgundy');
+  box('stool-low-back',pos.x,pos.z-.24,.55,.11,.77,.50,'burgundy');
  }
  // Four booths, four seats each. Window backs intentionally LOW so the
  // authentic west Riverfront window apertures are never blocked above sill.
@@ -148,7 +153,7 @@ function create(THREE){
   hasRestaurantGameplay:false,hasStaff:false,hasKitchenLevel:false,
   modelGeometryParts:boxes.length,hostWrites:0,
   colliderCount:COLLIDERS.length,
-  originalWindowsUnmodified:true,
+  originalWindowsUnmodified:false,windowStools:10,
   oldReceptionNotRecreated:true
  });
  return {group:root,boxes:Object.freeze(boxes),report};
@@ -156,7 +161,7 @@ function create(THREE){
 const MODEL=Object.freeze({
  id:ID,version:VERSION,format:'procedural-threejs',
  origin:ORIGIN,dimensions:DIMENSIONS,boothCentres:BOOTHS,
- counter:Object.freeze({centerX:CX,centerZ:CZ,radius:R,segments:ARC_SEGMENTS,guestStools:10}),
+ counter:Object.freeze({centerX:CX,centerZ:CZ,radius:R,segments:ARC_SEGMENTS,guestStools:0,windowStools:10}),
  seats:SEATS,collisionLocal:COLLIDERS,create,
  mount(THREE,scene,opts={}){
   if(!scene||typeof scene.add!=='function'||typeof scene.remove!=='function')

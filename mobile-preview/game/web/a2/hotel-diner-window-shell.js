@@ -7,8 +7,7 @@
 const id='hotel-diner-window-shell',version='0.1.0';
 const W=17.4,D=14,H=4.45;
 const front=[
- {id:'river-front-one',a:2.1,b:3.9,lo:1.05,hi:3.05},
- {id:'river-front-two',a:8.1,b:9.9,lo:1.05,hi:3.05},
+ {id:'river-front-panoramic',a:.90,b:10.10,lo:1.05,hi:3.05},
  {id:'hotel-door',a:10.65,b:13.35,lo:0,hi:2.95}
 ];
 const west=[2.8,6.3,9.8].map((z,i)=>({id:'river-west-'+(i+1),a:z-.88,b:z+.88,lo:1.0,hi:3.04}));
@@ -75,7 +74,7 @@ function create(THREE){
   }
  }
  front.forEach(o=>frame(o,'front'));west.forEach(o=>frame(o,'west'));
- // R163G: weather-sealed transparent glazing in the five existing apertures.
+ // R163G: weather-sealed transparent glazing in the four actual apertures.
  const glass=new THREE.MeshBasicMaterial({color:0xb8d5d9,transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide});
  for(const [side,openings] of [['front',front.filter(o=>o.id!=='hotel-door')],['west',west]])for(const o of openings){
   const m=new THREE.Mesh(new THREE.BoxGeometry(side==='front'?o.b-o.a:.018,o.hi-o.lo,side==='front'?.018:o.b-o.a),glass);
@@ -84,7 +83,7 @@ function create(THREE){
  if(THREE.PointLight){
   for(const x of [5,12]){const lamp=new THREE.PointLight(0xffd7b2,.65,10);lamp.position.set(x,3.7,7);group.add(lamp);}
  }
- return {group,records,windows:5,doorOpenings:1};
+ return {group,records,windows:4,doorOpenings:1};
 }
 function aperturesWorld(position,yaw=0){
  checkPosition(position);

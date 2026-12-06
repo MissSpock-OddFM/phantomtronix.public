@@ -33,16 +33,21 @@ function model4(host,p){const {THREE,bx,cyl,lines,rect,rectZ,solidBox,block,labe
     lines(p, 0x3a1c78);
 }
 function model5(host,f){const {THREE,bx,cyl,lines,rect,rectZ,solidBox,block,label,PI}=host;var x,z,k;
-    // R163A: cut the original vector facade grid around the actual diner aperture.
-    // The A2 shell's opening is x14.65..17.35, y0..2.95; leave all other lines intact.
-    for (x = 4; x <= 40; x += 2) f.push(x, (x > 14.65 && x < 17.35) ? 2.95 : 0, 3.2, x, 4.6, 3.2);
-    [0, 1.2, 2.4, 3.6, 4.6].forEach(function (y) {
-      if (y < 2.95) f.push(4, y, 3.2, 14.65, y, 3.2, 17.35, y, 3.2, 40, y, 3.2);
-      else f.push(4, y, 3.2, 40, y, 3.2);
+    // R163H: clip legacy facade strokes around the real window and door.
+    const openings=[{a:4.9,b:14.1,lo:1.05,hi:3.05},{a:14.65,b:17.35,lo:0,hi:2.95}];
+    for(x=4;x<=40;x+=2){
+      let y=0;
+      for(const o of openings)if(x>o.a&&x<o.b){if(o.lo>y)f.push(x,y,3.2,x,o.lo,3.2);y=o.hi;}
+      if(y<4.6)f.push(x,y,3.2,x,4.6,3.2);
+    }
+    [0,1.2,2.4,3.6,4.6].forEach(function(y){
+      let left=4;
+      for(const o of openings)if(y>=o.lo&&y<o.hi){if(left<o.a)f.push(left,y,3.2,o.a,y,3.2);left=o.b;}
+      if(left<40)f.push(left,y,3.2,40,y,3.2);
     });
     lines(f, 0x6b3fd1);
     solidBox(22, 0, -3.8, 36, 4.6, 14, 0x6b3fd1); // the club building itself, so nothing shows through
-    var wn = []; [7, 13, 19, 34, 38].forEach(function (cx) { rect(wn, cx - 1.4, 1.6, cx + 1.4, 2.9, 3.25); }); lines(wn, 0x2ee6d3);
+    var wn = []; [34, 38].forEach(function (cx) { rect(wn, cx - 1.4, 1.6, cx + 1.4, 2.9, 3.25); }); lines(wn, 0x2ee6d3);
     var df = []; rect(df, 28.6, 0, 31.4, 3.3, 3.28); rect(df, 29.0, 0, 31.0, 3.0, 3.3); lines(df, 0xff4fa6);
     label('THE CONVEYOR CLUB', '#ff7ac0', 6.5, 1.3, 30, 3.75, 3.4, false, true);
 }

@@ -10,9 +10,9 @@
     "web/a2/compact-club-coat-host.js": "cfb9b374aa1e93ae32fdc92926315f8d3f1dbd40132765d69f248d235bceb942",
     "web/a2/compact-club-coat.js": "3bc601f733881acf29680ce62da8dea328b554be0c38284a697fb183c4ca949e",
     "web/a2/diner-furnishing-host.js": "e2740313404abde0c8922d831699671664042bf869d598b374ee0bea56f2c7f7",
-    "web/a2/diner-furnishings.js": "40df2132cac86592eb1f547694f2aa79f6c30f180235b4478a9e79fb84aae529",
+    "web/a2/diner-furnishings.js": "526901b0bfe9967e3756b86124a39af5d674cf1ae5850c0071d014644120a7c0",
     "web/a2/final-diner-tone.js": "81fbd231dc6b60f12f5a7a2daca16fab37adf7488c9344023b8b4ad3eac037cf",
-    "web/a2/hotel-diner-window-shell.js": "51b5f1cbe3fc622a26d86397d37498f24b61fd704065d34217f502f3cdf9dc59",
+    "web/a2/hotel-diner-window-shell.js": "322de40ad20c9e65a448ecfcd834d90d49ca23ef2a6ae66d8f3c864e32aa7143",
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "e1fe83c707256b40a1c4e2a70180e16956cfd91742df50ec4ad8184a73a8ec3a",
@@ -24,7 +24,7 @@
     "web/charkit.js": "ebaf21883908534600c68cf1bfe6a13ae6115963c81427d0d8ff527f9652a33b",
     "web/clink-companion-permissions.json": "9f4dbe9fdd32aa0040f2e01cda2bfd79c5a59abb1dc5fbd405db0bdf3eb972c3",
     "web/commercial-models.js": "2b1fa166e325caaaf00ad3011dfa4b9f3430b451c469679a6b6bd6b3781750ff",
-    "web/detail-models.js": "c6fd0d95d6168fa918f5d1c7f48a0de8f3c714336bf3931a60c991455490c3d2",
+    "web/detail-models.js": "7b2c092e0226f84a8aa5362ea89159f5bb3821f2abdb878f0a296860b65bd72e",
     "web/dj-footer.html": "45b28a345a9242634b18e5b91315ab2dfd55eed7d0dc8dbbf1699bfc0b8c3673",
     "web/dj-rotation-config.js": "35f13d3ac87dd31b72548b06590a6ac12590ec273fdd7ec779f03994ad67cd35",
     "web/dj-rotation-core.js": "0f5cccdbb64e120ed5cccec5af7f9e7ae17787ed778321ef4d8ae68da8c70f6a",
@@ -63,7 +63,7 @@
     "web/resident-presence-core.js": "eb4abfbfbaba6a16870b6954e866f8d4bd7f8879e702b7d1bf0b1ddf82e8c3dc",
     "web/roof-models.js": "5b23c7ada1b35d430933ce3e03c52f29f9d90e129ecdaed2daf5ea433452f12d",
     "web/shared-core.js": "b30078141f0c5d1b522c815d56482560cf6fafaa3b4f142d47f99c4e9189da76",
-    "web/site-models.js": "0e87595c501e8eb4994c80c51d793cc971a5a3d7865f2052108aa2ea0fe88360",
+    "web/site-models.js": "26e5344e8c3897539a1e64bdc0c01de3c860bb5f86ae04482994a6a50745b1af",
     "web/sound.js": "169570fbed189d35c8739a66f1d9dbc5b43fa16275d800ced5ec70d0d39399d0",
     "web/space-explorer-challenges-core.js": "e37bbfa2bae19b98fb08ffd032b51b3d36d3412d472b4b3f8bcc2c2f0477e4ec",
     "web/space-explorer-crew-core.js": "dd22f506ae4fc28f6bbdeea6328a6a2500145ccd5316fb5b2bfdb0bdb681178c",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.63"
+  "version": "28.3.64"
 }
