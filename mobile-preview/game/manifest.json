@@ -27,9 +27,9 @@
     "web/detail-models.js": "7b2c092e0226f84a8aa5362ea89159f5bb3821f2abdb878f0a296860b65bd72e",
     "web/dj-footer.html": "45b28a345a9242634b18e5b91315ab2dfd55eed7d0dc8dbbf1699bfc0b8c3673",
     "web/dj-rotation-config.js": "35f13d3ac87dd31b72548b06590a6ac12590ec273fdd7ec779f03994ad67cd35",
-    "web/dj-rotation-core.js": "00b0fdd41677d321a0d3d90f79ff18bfe42f7879731c5c9d0d55bae8afbe3ba9",
-    "web/dj-rotation-ui.js": "f6fd94367f207eba63ac2c82fc60b6973dd69f76773046ffab915293108a2a9b",
-    "web/dj-rotation.css": "74992f587bb5f25f5b9745963a542caf735ce6c000770293bb369f92072b87b7",
+    "web/dj-rotation-core.js": "a666d8a40dd7b06aba7e8677f8c8520bb57593c70dbd9dc0211310133a93a085",
+    "web/dj-rotation-ui.js": "b0e80f18d7f0c9780b99165a06c16f1aa304d04e5b514959fa163650eb696a70",
+    "web/dj-rotation.css": "69e4bb8037cba59f0d6b34c8f192249fe6e89d61808dd654a403b4081b05a61b",
     "web/dynamic-models.js": "64a9b60ead3548e4ac598bf970aff68b86474421beab4c5e0cffde70d9261d87",
     "web/factory-compat.css": "93728f27666a303a465a00a64ddfc149efb9bb98266a6923369f8ec18da9d752",
     "web/fairground-models.js": "fa93bd44e639cb748513fe702f636e9f096c5cc83118df1615f3b15b29011017",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.93"
+  "version": "28.3.94"
 }
