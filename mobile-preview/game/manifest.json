@@ -9,7 +9,7 @@
     "web/a2/art-deco-elevator-alcove.js": "c862529fb39c2cfa02653d8faf3e426b527f555500604123161df396556355b1",
     "web/a2/compact-club-coat-host.js": "cfb9b374aa1e93ae32fdc92926315f8d3f1dbd40132765d69f248d235bceb942",
     "web/a2/compact-club-coat.js": "3bc601f733881acf29680ce62da8dea328b554be0c38284a697fb183c4ca949e",
-    "web/a2/diner-furnishing-host.js": "4878e54b34ad6eadc129ec285a95d44216e6a7b27363e425e536d27d071710fe",
+    "web/a2/diner-furnishing-host.js": "824c912aca0562e9d5db40b1a97d6d3d1c99021c9b2816ae69deb059c90ad6c6",
     "web/a2/diner-furnishings.js": "45dda5d7acadc8aee05bae4556589baf120c6854eaa1daa7abde2a39c42739c6",
     "web/a2/final-diner-tone.js": "81fbd231dc6b60f12f5a7a2daca16fab37adf7488c9344023b8b4ad3eac037cf",
     "web/a2/hotel-diner-window-shell.js": "322de40ad20c9e65a448ecfcd834d90d49ca23ef2a6ae66d8f3c864e32aa7143",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.86"
+  "version": "28.3.87"
 }
