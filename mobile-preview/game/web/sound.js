@@ -5,7 +5,7 @@
   var S = { muted: false };
   try { S.muted = localStorage.getItem('ccv-mute') === '1'; } catch (e) { /* storage blocked */ }
   var ctx = null, comp, master, sfx, music, musicLP, echoIn, noise, an, anBuf, amb = {};
-  var VOL = 0.8, musicOn = 0;
+  var VOL = 0.8, musicOn = 0, musicSuppressed = false;
 
   // ---------- small helpers ----------
   function now() { return ctx.currentTime; }
@@ -81,10 +81,14 @@
   }
 
   // ---------- per-frame levels ----------
+  S.setMusicSuppressed = function (value) {
+    musicSuppressed=!!value;
+    if(musicSuppressed){musicOn=0;if(ctx&&music){music.gain.cancelScheduledValues(now());music.gain.setValueAtTime(0,now());}}
+  };
   S.update = function (o) {
     if (!ctx) return;
     var t = now();
-    musicOn = o.music || 0;
+    musicOn = musicSuppressed ? 0 : (o.music || 0);
     music.gain.setTargetAtTime(musicOn, t, 0.3); musicLP.frequency.setTargetAtTime(o.lp || 16000, t, 0.3);
     ['river', 'wind', 'drone', 'traffic', 'hum', 'crowd', 'rain'].forEach(function (n) { amb[n].gain.setTargetAtTime(o[n] || 0, t, 0.6); });
     amb.engine.gain.setTargetAtTime(o.engine || 0, t, 0.15);

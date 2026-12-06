@@ -2350,22 +2350,31 @@
   }
   buildAvatar();
 
-  var djVolumeAt=0,djVolumeAvailable=false,djVolumeNotice=false;
+  var djVolumeAt=0,djVolumeNotice=false,djFallback=false,djGain=0,djArea='other';
+  var djNative=window.location.protocol==='quinplugin:'&&window.location.hostname==='conveyor-club';
+  function updateDjStatus(){
+    var core=window.ConveyorDjRotationCore;if(!core||!djNative)return;
+    try{
+      var state=JSON.parse(localStorage.getItem(core.VOLUME_STATUS_KEY)||'null'),fresh=state&&Number.isFinite(state.at)&&Math.abs(Date.now()-state.at)<4000;
+      djFallback=!!(fresh&&state.mode==='fallback');
+      if(fresh&&state.state==='unavailable'&&!djVolumeNotice){djVolumeNotice=true;toast('CLUB MIX VOLUME CONTROL UNAVAILABLE · '+String(state.reason||'').slice(0,90),5);}
+    }catch(_){djFallback=false;}
+    window.SND?.setMusicSuppressed?.(!djFallback||!!window.__CC_FM_ACTIVE__?.());
+  }
+  if(djNative){window.SND?.setMusicSuppressed?.(true);window.addEventListener('storage',function(e){if(e.key===window.ConveyorDjRotationCore?.VOLUME_STATUS_KEY)updateDjStatus();});}
+  function publishDjWorld(){
+    var core=window.ConveyorDjRotationCore,now=Date.now();if(!core||!djNative||now-djVolumeAt<250)return;
+    djVolumeAt=now;
+    try{
+      djArea=level===club?'club':level===lot?'lot':level===r006Host?.foyer?'foyer':'other';
+      djGain=core.zoneGain(djArea,me.x,me.z,djArea==='lot'&&dinerSheltered());
+      localStorage.setItem(core.WORLD_VOLUME_KEY,JSON.stringify({at:now,sound:!window.SND?.muted,radio:!!window.__CC_FM_ACTIVE__?.(),outside:djArea==='lot'||djArea==='other',gain:djGain}));
+      updateDjStatus();
+    }catch(_){djFallback=false;window.SND?.setMusicSuppressed?.(true);}
+  }
   function soundFrame() {
     if (!window.SND) return;
-    // The existing native footer and this game share the cartridge's origin/session.
-    // Pass only a bounded gain and playback flags; no audio or new player.
-    var djCore=window.ConveyorDjRotationCore,djNow=Date.now();
-    if(djCore&&window.__CC_NATIVE_DJ__?.()&&djNow-djVolumeAt>=250){
-      djVolumeAt=djNow;
-      try{
-        var djArea=level===club?'club':level===lot?'lot':level===r006Host?.foyer?'foyer':'other';
-        localStorage.setItem(djCore.WORLD_VOLUME_KEY,JSON.stringify({at:djNow,sound:!SND.muted,radio:!!window.__CC_FM_ACTIVE__?.(),outside:djArea==='lot'||djArea==='other',gain:djCore.zoneGain(djArea,me.x,me.z,djArea==='lot'&&dinerSheltered())}));
-        var djStatus=JSON.parse(localStorage.getItem(djCore.VOLUME_STATUS_KEY)||'null');
-        djVolumeAvailable=!!djStatus&&Number.isFinite(djStatus.at)&&Math.abs(djNow-djStatus.at)<4000&&djStatus.state==='available';
-        if(djStatus&&Math.abs(djNow-djStatus.at)<4000&&djStatus.state==='unavailable'&&!djVolumeNotice){djVolumeNotice=true;toast('CLUB MIX VOLUME CONTROL UNAVAILABLE',5);}
-      }catch(_){djVolumeAvailable=false;}
-    }
+    publishDjWorld();
     var o = { music: 0, lp: 16000 };
     if (level === club) {
       var dd = Math.hypot(me.x - 25.5, me.z - 12.5); o.music = 0.6 - Math.min(0.32, dd * 0.018); o.lp = 14000; o.crowd = 0.035;
@@ -2385,12 +2394,17 @@
     envSound(o);
     // Only the verified existing mix is the soundtrack in the new mode.
     // Keep every environmental and one-shot sound independent.
-    if(djVolumeAvailable)o.music=0;
+    if(djNative){
+      // Preserve the original synth as a fallback only, across the same audible area.
+      o.music=djFallback&&!window.__CC_FM_ACTIVE__?.()?djGain*.6:0;
+      o.lp=djArea==='club'?14000:djArea==='foyer'?420:300;
+    }
     SND.update(o);
   }
   var clock = new THREE.Clock(), lastBeat = -1;
   function loop() {
     var realDt = clock.getDelta(), dt = Math.min(realDt, 0.05), t = clock.elapsedTime;
+    publishDjWorld();
     if (window.BOOTH && BOOTH.active) { hideFocusIndicator(); BOOTH.frame(t, dt); gctx.drawImage(canvas, 0, 0, glow.width, glow.height); requestAnimationFrame(loop); return; }
     // Bartending is a self-contained arcade shift. Freeze walking and city simulation
     // while its overlay is open; the shift timer itself uses real elapsed time.

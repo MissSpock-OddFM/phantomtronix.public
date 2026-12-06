@@ -167,7 +167,7 @@
   // R191: volume only, through the existing official widget when it exposes
   // both volume methods. No alternate stream, EQ, or audio capture.
   const WORLD_VOLUME_KEY='ccv-dj-world-volume-r191';
-  const VOLUME_STATUS_KEY='ccv-dj-volume-status-r191';
+  const VOLUME_STATUS_KEY='ccv-dj-volume-status-r192';
   const clamp=v=>Math.max(0,Math.min(1,v));
   const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
   function zoneGain(area,x,z,diner=false){
@@ -182,7 +182,7 @@
       if(diner)return .14;
       // Distance from the hotel frontage; the bus spawn is roughly 18 units away.
       const dx=Math.max(4.0-x,0,x-32.0),dz=Math.max(-10.8-z,0,z-3.2);
-      return .14*smooth(1-Math.hypot(dx,dz)/26);
+      return Math.max(.03,.14*smooth(1-Math.hypot(dx,dz)/26));
     }
     return 0;
   }
@@ -199,6 +199,29 @@
     const delta=wanted-from;
     // Small steps on each 250ms polling cycle; enforce outdoor ceiling on exit.
     return Math.min(cap,Math.round((from+Math.max(-.10,Math.min(.07,delta)))*100)/100);
+  }
+  // The official wrapper may omit methods implemented by the widget itself.
+  // Use only the two volume operations on the same iframe, never inspect its DOM.
+  function createWidgetVolumeBridge(win,frame,timeout=1700){
+    const origin='https://player-widget.mixcloud.com';
+    let next=-1000000,closed=false;
+    const pending=new Map();
+    function receive(e){
+      if(closed||e.origin!==origin||e.source!==frame.contentWindow||typeof e.data!=='string')return;
+      let m;try{m=JSON.parse(e.data);}catch(_){return;}
+      if(m?.mixcloud!=='playerWidget'||m.type!=='methodResponse')return;
+      const p=pending.get(m.data?.methodId);if(!p)return;
+      pending.delete(m.data.methodId);clearTimeout(p.timer);p.resolve(m.data.value);
+    }
+    win.addEventListener('message',receive);
+    function call(name,args){return new Promise((resolve,reject)=>{
+      if(closed||!frame.contentWindow){reject(Error('VOLUME_BRIDGE_CLOSED'));return;}
+      const id=next--,timer=setTimeout(()=>{pending.delete(id);reject(Error('VOLUME_PROTOCOL_TIMEOUT'));},timeout);
+      pending.set(id,{resolve,reject,timer});
+      try{frame.contentWindow.postMessage(JSON.stringify({type:'method',data:{methodId:id,methodName:name,args}}),origin);}
+      catch(e){clearTimeout(timer);pending.delete(id);reject(e);}
+    });}
+    return {getVolume:()=>call('getVolume',[]),setVolume:v=>call('setVolume',[v]),dispose(){closed=true;win.removeEventListener('message',receive);for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('VOLUME_BRIDGE_CLOSED'));}pending.clear();}};
   }
   function createVolumeControl(widget,timeout=2000){
     let state='unknown',value=null,original=null,reason='';
@@ -223,5 +246,5 @@
     async function restore(){if(original===null||typeof widget.setVolume!=='function')return;try{await deadline(widget.setVolume(original));}catch(_){}}
     return Object.freeze({apply,restore,snapshot:()=>({state,value,reason})});
   }
-  return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
+  return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,createWidgetVolumeBridge,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
 });

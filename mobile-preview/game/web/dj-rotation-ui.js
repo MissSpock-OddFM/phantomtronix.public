@@ -1,44 +1,63 @@
-/* Native C.LINK footer, single official Mixcloud widget. No stream extraction. */
+/* Native C.LINK footer: original Mixcloud widget remains the sole primary soundtrack. */
 (function(win,doc){'use strict';
  const program=win.CONVEYOR_DJ_PROGRAM,core=win.ConveyorDjRotationCore;
  const dock=doc.getElementById('cc-dj-dock'),iframe=doc.getElementById('cc-dj-widget'),status=doc.getElementById('cc-dj-status'),permit=doc.getElementById('cc-dj-enable-audio');
  if(!program?.enabled||!core||!program.keys.length||!program.keys.every(core.validKey))return;
- let player=null,volume=null,loading=false,failed=false,closed=false,busy=false,desired={boot:false,inside:false},restored=false;
- function report(s){status.textContent=s.code.replace(/_/g,' ');permit.hidden=s.code!=='AUDIO_GESTURE_REQUIRED';}
+ let player=null,widget=null,volume=null,bridge=null,loading=false,failed=false,closed=false,busy=false,desired={boot:false,inside:false},restored=false,rawTried=false,mode='pending',reason='',playCode='IDLE';
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ function deadline(p,ms=2500){let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('DJ_TIMEOUT')),ms);})]).finally(()=>clearTimeout(t));}
  function world(){try{return core.readWorldVolume(win.localStorage.getItem(core.WORLD_VOLUME_KEY));}catch(_){return null;}}
- function announce(){if(!volume||!desired.boot)return;try{const s=volume.snapshot();win.localStorage.setItem(core.VOLUME_STATUS_KEY,JSON.stringify({at:Date.now(),state:s.state,reason:s.reason}));}catch(_){}}
+ function announce(next=mode,why=reason){mode=next;reason=why;const v=volume?.snapshot()||{state:'unknown',reason:''};try{win.localStorage.setItem(core.VOLUME_STATUS_KEY,JSON.stringify({at:Date.now(),state:v.state,reason:v.reason||reason,mode,playCode}));}catch(_){}}
+ function report(s){playCode=s.code;status.textContent=s.code.replace(/_/g,' ');permit.hidden=s.code!=='AUDIO_GESTURE_REQUIRED';if(s.code==='PLAYING')announce('mix','');else if(['STARTING','LOADING','ADVANCING'].includes(s.code))announce('pending','');}
  async function init(){if(player||loading||failed||closed||!desired.boot)return;loading=true;try{
   dock.hidden=false;iframe.src='https://www.mixcloud.com/widget/iframe/?feed='+encodeURIComponent(program.keys[0])+'&mini=0&hide_cover=0&hide_tracklist=1';
-  if(!win.Mixcloud?.PlayerWidget)await new Promise((resolve,reject)=>{const s=doc.createElement('script');s.src='https://widget.mixcloud.com/media/js/widgetApi.js';s.async=true;s.onload=resolve;s.onerror=reject;doc.head.appendChild(s);});
-  const widget=win.Mixcloud.PlayerWidget(iframe);await widget.ready;if(closed)return;
+  if(!win.Mixcloud?.PlayerWidget)await deadline(new Promise((resolve,reject)=>{const s=doc.createElement('script');s.src='https://widget.mixcloud.com/media/js/widgetApi.js';s.async=true;s.onload=resolve;s.onerror=reject;doc.head.appendChild(s);}),15000);
+  widget=win.Mixcloud.PlayerWidget(iframe);await deadline(widget.ready,15000);if(closed)return;
   player=core.create({keys:program.keys,widget,report});volume=core.createVolumeControl(widget);
- }catch(_){failed=true;status.textContent='DJ BROADCAST UNAVAILABLE';}finally{loading=false;}}
+ }catch(_){failed=true;status.textContent='DJ BROADCAST UNAVAILABLE';iframe.removeAttribute('src');announce('fallback','WIDGET_INIT_FAILED');}finally{loading=false;}}
+ async function applyVolume(w){
+   if(await volume.apply(w.gain,w.outside))return true;
+   if(!rawTried){rawTried=true;await volume.restore();bridge=core.createWidgetVolumeBridge(win,iframe);volume=core.createVolumeControl(bridge);return volume.apply(w.gain,w.outside);}
+   return false;
+ }
+ async function stopAndConfirm(next,why){
+   if(player)await deadline(player.leaveClub()).catch(()=>{});
+   if(!widget){announce(next,why);return;}
+   // Only enable synthesized music when Mixcloud is known to be paused.
+   try{if(await deadline(widget.getIsPaused())!==true){await deadline(widget.pause());if(await deadline(widget.getIsPaused())!==true)throw Error('PAUSE_UNCONFIRMED');}announce(next,why);}
+   catch(_){announce('pending','PAUSE_UNCONFIRMED');}
+ }
+ async function startMix(){
+   if(!player.snapshot().clubActive){const wasFallback=mode==='fallback';announce('pending','');if(wasFallback)await sleep(350);const latest=world();if(!desired.boot||(latest&&(!latest.sound||latest.radio||latest.gain<=0)))return;await deadline(player.enterClub(),12000);}
+   const state=player.snapshot().state;
+   if(state==='PLAYING'){announce('mix','');return;}
+   if(['AUDIO_GESTURE_REQUIRED','PLAYBACK_UNCONFIRMED','ROTATION_UNAVAILABLE','SHOW_UNAVAILABLE','ERROR_WAIT'].includes(state)){
+     try{if(await deadline(widget.getIsPaused())===true)announce('fallback',state);else announce('mix','');}catch(_){announce('pending',state);}
+   }else if(state==='PAUSED_BY_WIDGET')announce('pending','PAUSED_BY_USER');
+   else announce('pending','');
+ }
  async function reconcile(){if(busy||closed)return;busy=true;try{
-   await init();if(!player||closed)return;
-   const w=world();
-   if(!desired.boot){await player.leaveClub();return;}
-   if(w&&w.sound&&!w.radio){
-     if(await volume.apply(w.gain,w.outside)){
-       announce();
-       // Recheck the latest state after asynchronous volume confirmation.
-       const latest=world();if(!desired.boot||!latest||!latest.sound||latest.radio){await player.leaveClub();return;}
-       if(latest.outside&&volume.snapshot().value>.14){
-         if(!await volume.apply(latest.gain,true)){announce();await player.leaveClub();if(!restored){restored=true;await volume.restore();}return;}
-       }
-       await player.enterClub();return;
+   if(!desired.boot){if(player)await stopAndConfirm('pending','INACTIVE');return;}
+   await init();const w=world();
+   if(w&&(!w.sound||w.radio||w.gain<=0)){await stopAndConfirm('pending','OUTSIDE_AUDIO_AREA_OR_MUTED');return;}
+   if(failed){announce('fallback','WIDGET_INIT_FAILED');return;}
+   if(!player||closed){announce('pending','WIDGET_LOADING');return;}
+   if(w){
+     if(await applyVolume(w)){
+       const latest=world();if(!desired.boot||!latest||!latest.sound||latest.radio||latest.gain<=0){await stopAndConfirm('pending','OUTSIDE_AUDIO_AREA_OR_MUTED');return;}
+       if(latest.outside&&volume.snapshot().value>.14&&!await volume.apply(latest.gain,true)){await stopAndConfirm('fallback','VOLUME_UNAVAILABLE');return;}
+       await startMix();return;
      }
-     announce();
-     // Failed volume control: stop any new outdoor playback before restoring
-     // the original widget setting. Do not substitute any other audio source.
-     if(!restored){restored=true;await player.leaveClub();await volume.restore();}
+     // Failed attenuation is distinct from failed playback. Never play full volume outdoors.
+     if(!desired.inside||w.outside||w.gain<.99){await stopAndConfirm('fallback','VOLUME_UNAVAILABLE');return;}
+     if(!restored){restored=true;await volume.restore();}
+     await startMix();return;
    }
-   announce();
-   // Only the pre-existing indoor behavior remains if volume is unsupported.
-   if(desired.inside&&((w&&w.sound&&!w.radio&&volume.snapshot().state==='unavailable')||(!w&&volume.snapshot().state!=='available')))await player.enterClub();
-   else await player.leaveClub();
- }catch(_){if(player)await player.leaveClub().catch(()=>{});}finally{busy=false;}}
+   // Old host signal only: do not infer outdoor volume without fresh coordinates.
+   if(desired.inside)await startMix();else await stopAndConfirm('pending','WORLD_STATE_UNAVAILABLE');
+ }catch(_){await stopAndConfirm('fallback','DJ_OPERATION_FAILED');}finally{busy=false;}}
  win.__CLINK_DJ_STATE__=function(s){if(!s||!['boot','inside'].every(k=>typeof s[k]==='boolean'))return false;desired={boot:s.boot,inside:s.inside};void reconcile();return true;};
- permit.addEventListener('click',()=>{const w=world();if(player&&desired.boot&&w?.sound&&!w.radio&&(volume.snapshot().state==='available'||desired.inside))void player.enableAudioFromUserGesture();});
+ permit.addEventListener('click',()=>{const w=world();if(player&&desired.boot&&w?.sound&&!w.radio&&(volume.snapshot().state==='available'||desired.inside)){announce('pending','');void player.enableAudioFromUserGesture();}});
  const timer=win.setInterval(()=>void reconcile(),250);
- win.addEventListener('pagehide',()=>{closed=true;win.clearInterval(timer);if(player){void player.leaveClub();player.dispose();}});
+ win.addEventListener('pagehide',()=>{closed=true;win.clearInterval(timer);bridge?.dispose();if(player){void player.leaveClub();player.dispose();}});
 })(window,document);
