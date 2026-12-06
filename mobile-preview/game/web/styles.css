@@ -113,6 +113,13 @@ body[data-cc-map-size] {
 }
 body[data-cc-map-size="medium"] { --cc-map-width: calc(var(--cc-map-unit) * 1.5); }
 body[data-cc-map-size="large"] { --cc-map-width: calc(var(--cc-map-unit) * 2); }
+/* Expanded modes remain inside the cartridge viewport (not the host footer). */
+body[data-cc-map-size="extra-large"] {
+  --cc-map-width: min(calc(var(--cc-map-unit) * 3), calc((100vh - var(--cc-map-top) - var(--cc-map-clock-gap) - 16px) * 190 / 124), calc(100vw - 32px));
+}
+body[data-cc-map-size="extra-extra-large"] {
+  --cc-map-width: min(calc((100vh - var(--cc-map-top) - 3px) * 190 / 124), calc(100vw - 32px));
+}
 body[data-cc-map-size] #map { width: var(--cc-map-width); height: var(--cc-map-height); top: var(--cc-map-top); cursor: pointer; }
 body[data-cc-map-size] #map:focus-visible { outline: 2px solid #ffe03a; outline-offset: 2px; }
 body[data-cc-map-size] #where { top: calc(var(--cc-map-top) + var(--cc-map-height) + 6px); }
@@ -120,6 +127,12 @@ body[data-cc-map-size] #clock { top: calc(var(--cc-map-top) + var(--cc-map-heigh
 @media (max-width: 700px) {
   body[data-cc-map-size] { --cc-map-unit: min(112px, 27vw, 32vh); --cc-map-top: 8px; --cc-map-clock-gap: 36px; }
 }
+
+body[data-cc-map-size="extra-extra-large"] #map { background: rgba(0,0,0,.92); }
+body[data-cc-map-size="extra-extra-large"] #where,
+body[data-cc-map-size="extra-extra-large"] #clock { top:auto; right:20px; pointer-events:none; background:rgba(0,0,0,.82); padding:2px 4px; max-width:calc(var(--cc-map-width) - 16px); min-width:0; white-space:normal; }
+body[data-cc-map-size="extra-extra-large"] #where { bottom:25px; }
+body[data-cc-map-size="extra-extra-large"] #clock { bottom:8px; }
 
 /* Portable DJ on hosts without the native C.LINK footer. */
 #cc-portable-dj[hidden]{display:none!important}

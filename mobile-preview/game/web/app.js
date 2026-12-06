@@ -1743,14 +1743,14 @@
 
   // ---------- minimap (maze floors reveal only where you've been) ----------
   var map = document.getElementById('map'), mctx = map.getContext('2d');
-  // Three minimap sizes; clicking the map is independent of world movement.
-  var mapSizes = ['small', 'medium', 'large'], mapWidths = [190, 285, 380], mapSize = 0;
+  // Five minimap sizes; clicking the map is independent of world movement.
+  var mapSizes = ['small', 'medium', 'large', 'extra-large', 'extra-extra-large'], mapWidths = [190, 285, 380, 570, 1140], mapSize = 0;
   try { var savedMapSize = mapSizes.indexOf(localStorage.getItem('ccv-map-size')); if (savedMapSize >= 0) mapSize = savedMapSize; } catch (ignored) { }
   function applyMapSize() {
     var size = mapSizes[mapSize], width = mapWidths[mapSize];
     map.width = width; map.height = Math.round(width * 124 / 190);
     document.body.dataset.ccMapSize = size;
-    var label = 'Map: ' + size + '. Click to change size.';
+    var label = 'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
     map.setAttribute('aria-label', label); map.title = label;
   }
   function cycleMapSize() {

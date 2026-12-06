@@ -165,11 +165,28 @@ function install(api){
  wall(foyer,10.07,17.01,10.13,17.09,0,2.24,0x806c54,false);
  wall(foyer,10.07,15.42,10.13,17.09,2.15,.09,0x806c54,false);
  wall(foyer,10.03,16.72,10.11,16.86,1.04,.07,0xb19a71,false);
- sign(foyer.scene,'TEST ROOM',10.06,1.81,16.25,1.22,-Math.PI/2,'#d0bfa5');
+ sign(foyer.scene,'KEEP OUT',10.06,1.81,16.25,1.22,-Math.PI/2,'#b56b62');
+ // The existing street exit is a visual pair of panic-bar doors. Its
+ // original walk-through transition remains the sole egress mechanism.
+ wall(foyer,5.78,17.74,5.90,17.89,0,2.52,0x423e43,false);
+ wall(foyer,8.10,17.74,8.22,17.89,0,2.52,0x423e43,false);
+ wall(foyer,5.78,17.74,8.22,17.89,2.40,.12,0x423e43,false);
+ for(const [x0,x1] of [[5.91,6.98],[7.02,8.09]]){
+  wall(foyer,x0,17.79,x1,17.89,.015,2.36,0x25282b,false);
+  wall(foyer,x0+.10,17.72,x1-.10,17.79,.94,.085,0x99938c,false);
+  for(const x of [x0+.10,x1-.18])wall(foyer,x,17.70,x+.08,17.79,.90,.17,0x514b49,false);
+ }
+ wall(foyer,6.32,17.63,7.68,17.76,2.53,.39,0x2f1519,false);
+ wall(foyer,6.36,17.61,7.64,17.63,2.565,.32,0x9d1821,false);
+ const exitSign=sign(foyer.scene,'EXIT',7,2.725,17.595,1.17,Math.PI,'#fff0e8');
+ exitSign.name='street-exit-illuminated-sign';
+ // A small red halo confined to the sign; never changes the dark stair passage.
+ const halo=new T.Mesh(new T.PlaneGeometry(1.58,.57),new T.MeshBasicMaterial({color:0x9d1821,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}));
+ halo.position.set(7,2.725,17.77);halo.rotation.y=Math.PI;foyer.scene.add(halo);
  foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
- foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'TEST'},{x:11.35,z:11.7,text:'STAIRS'}];
+ foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
- foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,text:'F · ENTER TEST ROOM',once:true,act:()=>api.enter(studio,6,9.1,0)});
+ foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
  // Preserve the hotel's own R500 street-facing doorway, independent of the club.
  box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
  box(lot,14.65,3.40,17.35,3.52,0,2.85,0x28353b,false);
@@ -189,7 +206,7 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R162C-dark-stair-approach',lobby:null,foyer,studio,lot,club,
+  version:'R162D-doors-and-map',lobby:null,foyer,studio,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},
