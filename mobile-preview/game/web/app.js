@@ -1694,7 +1694,7 @@
         toast('POSTAL RECOVERY UNAVAILABLE: ' + rescue.reason,4);
     }
     if (k === 'b' && !e.repeat && curAct && (curAct.busTerminal || curAct.once)) { changeClothes(); return; }
-    if (k === 'f' && !(e.repeat && curAct && (curAct.busTerminal || curAct.once))) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
+    if (k === 'f' && !(e.repeat && curAct && (curAct.busTerminal || curAct.once || curAct.elevatorCall))) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
     if (k === '1' && inv.candle) { light = 'candle'; lightOn = true; updInv(); snd('click'); }
     if (k === '2' && inv.flashlight) { light = 'flashlight'; lightOn = true; updInv(); snd('click'); }
     if (k === 'l' && !e.repeat) {
@@ -2017,6 +2017,17 @@
     for (var i = 0; i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     curAct = null;
     level.interacts.forEach(function (it) { if (me.x > it.x0 && me.x < it.x1 && me.z > it.z0 && me.z < it.z1) curAct = it; });
+    // R163C: lift call stations belong to the continuous diner, not a portal.
+    if (level === lot && window.ConveyorA2ElevatorAlcove && !vehicleOn()) {
+      var lifts=window.ConveyorA2ElevatorAlcove;
+      lifts.frame(t);
+      var liftBay=lifts.target(me.x,me.z);
+      if (liftBay !== null && !curAct) curAct={
+        text:'F · CALL ELEVATOR',
+        elevatorCall:true,
+        act:function(){lifts.call(liftBay);snd('click');toast('ELEVATOR KEY REQUIRED.',3);}
+      };
+    }
     curAim = curAct ? null : (aimTarget() || popGreetTarget());
     promptEl.textContent = curAct ? curAct.text : (curAim ? curAim.text : ''); promptEl.classList.toggle('on', !!(curAct || curAim));
     if (!useBtn) useBtn = document.getElementById('t-use');

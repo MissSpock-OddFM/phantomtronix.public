@@ -1,11 +1,10 @@
-/* MISS SPOCK A2.004 — The Automaton Diner, two decorative elevator bays.
- * Independent late-1920s/1930s-inspired Art Deco prefab. No actual elevators,
- * lifts, controls, new scene, triggers, collision ownership or game logic.
- * Shared original Riverfront world. Never install unsigned preview.
+/* R163C — The Automaton Diner: Art Deco lift call stations and car indicators.
+ * Restricted access; no keys issued, no new destination or collision changes.
+ * Shared original Riverfront world.
  */
 (function(scope){
 'use strict';
-const ID='art-deco-elevator-alcove',VERSION='0.1.0';
+const ID='art-deco-elevator-alcove',VERSION='0.2.0';
 const DEFAULT_POSITION=Object.freeze({x:17,y:0,z:-3.2});
 const ENVELOPE=Object.freeze({width:4.13,depth:5.16,height:4.22});
 const BAY_CENTRES=Object.freeze([1.30,3.78]);
@@ -27,7 +26,7 @@ function create(THREE){
    emissiveIntensity:name==='light'?.7:0
   });
  }
- const boxes=[];
+ const boxes=[], controls=[];
  function box(role,x,z,w,d,bottom,height,mat,rot=0){
   if(![x,z,w,d,bottom,height,rot].every(Number.isFinite)||w<=0||d<=0||height<=0)
    fail('invalid box '+role);
@@ -62,8 +61,7 @@ function create(THREE){
  box('ceiling-inset',2,2.59,3.54,4.66,4.015,.022,'walnut');
  box('ceiling-chevron-a',2,2.59,2.68,.072,3.988,.03,'brass',Math.PI/7);
  box('ceiling-chevron-b',2,2.59,2.68,.072,3.988,.03,'brass',-Math.PI/7);
- // Two nonfunctional lifts, mounted on existing east partition at X~21.08.
- // Closed doors must never acquire .go, Interact, registration or elevator logic.
+ // Two restricted lift bays, mounted on the existing east partition.
  for(const [bay,centre] of BAY_CENTRES.entries()){
   const x=4.015;
   box('elevator-door-back',x,centre,.048,1.63,.11,2.78,'steel');
@@ -81,15 +79,30 @@ function create(THREE){
   box('bevelled-crown',x-.095,centre,.14,1.90,2.89,.17,'bronze');
   box('gold-crown',x-.124,centre,.11,1.72,3.04,.075,'brass');
   box('architrave-keystone',x-.17,centre,.10,.15,3.08,.32,'cream');
-  // Mechanical-era brass floor indicator: purely ornamental fan motif.
-  box('indicator-plaque',x-.144,centre,.09,.67,3.30,.36,'walnut');
-  for(let k=0;k<5;k++){
-   const t=(k-2)*.26;
-   box('indicator-fan-spoke',x-.2,centre+t*.5,.06,.035,3.47+Math.cos(t*2)*.09,.1,'brass');
+  // Independent self-lit status lamps remain readable in the dim diner.
+  // Use one material per lamp so the two cars can show different positions.
+  function lamp(role,z,y,w,h,off,on){
+   const mat=new THREE.MeshBasicMaterial({color:off});
+   const mesh=new THREE.Mesh(new THREE.BoxGeometry(.035,h,w),mat);
+   mesh.position.set(x-.255,y,z);mesh.name=role;root.add(mesh);
+   return {mesh,set(active){mat.color.setHex(active?on:off);}};
   }
-  box('indicator-light',x-.21,centre,.052,.12,3.36,.11,'light');
-  // Distinct names only: no script handles, buttons, or motion.
-  root.userData['ornamentalElevator'+(bay+1)]=true;
+  box('indicator-brass-frame',x-.17,centre,.10,1.08,3.21,.36,'brass');
+  box('indicator-black-face',x-.235,centre,.035,1.00,3.245,.29,'walnut');
+  const positions=Array.from({length:5},(_,i)=>lamp('car-position-'+(i+1),centre+(i-2)*.105,3.38,.074,.105,0x443c2e,0xffd66f));
+  function arrow(z,up){
+   const pixels=[[0,1],[-1,0],[0,0],[1,0], [0,-1],[0,-2]];
+   return pixels.map(([dx,dy])=>lamp(up?'direction-up':'direction-down',z+dx*.04,3.39+(up?dy:-dy)*.04,.034,.034,0x302a20,0xffd66f));
+  }
+  const up=arrow(centre-.39,true),down=arrow(centre+.39,false);
+  const panelZ=centre+(bay===0?-1.03:1.03);
+  box('call-station-brass-plate',x-.16,panelZ,.10,.27,1.06,.53,'brass');
+  box('call-station-dark-inset',x-.225,panelZ,.035,.21,1.10,.45,'walnut');
+  const button=lamp('call-button',panelZ,1.39,.115,.115,0x8e7440,0xffdf88);
+  const denied=lamp('key-required-lamp',panelZ,1.20,.115,.055,0x372321,0xff453c);
+  box('key-slot',x-.258,panelZ,.035,.025,1.12,.065,'steel');
+  controls.push({bay,centre,panelZ,positions,up,down,button,denied,pressedUntil:-1});
+  root.userData['restrictedElevator'+(bay+1)]=true;
  }
  // Wall pilasters and sconces create an intimate, NOT grand reception setting.
  for(const z of [.12,2.55,5.03]){
@@ -105,13 +118,41 @@ function create(THREE){
   const light=new THREE.PointLight(0xffd6a2,.85,8);
   light.position.set(2.7,3.2,2.6);light.name='warm-art-deco-alcove-light';root.add(light);
  }
+ // Car-position indicators simulate independent movement; no upper floors are
+ // constructed in this revision and no key is provisioned or accepted yet.
+ let now=0;
+ function frame(t){
+  if(!Number.isFinite(t))return;
+  now=t;
+  for(const c of controls){
+   const phase=Math.floor((t+c.bay*7.5)/2.8)%12;
+   const index=phase<5?phase:phase<7?4:phase<11?11-phase:0;
+   const movingUp=phase>0&&phase<5,movingDown=phase>6&&phase<11;
+   c.positions.forEach((p,i)=>p.set(i===index));
+   c.up.forEach(p=>p.set(movingUp));c.down.forEach(p=>p.set(movingDown));
+   const pressed=t<c.pressedUntil;
+   c.button.set(pressed);c.denied.set(pressed);
+  }
+ }
+ function target(localX,localZ){
+  if(localX<2.1||localX>3.97)return null;
+  const c=controls.find(c=>Math.abs(localZ-c.centre)<.97||Math.abs(localZ-c.panelZ)<.22);
+  return c?c.bay:null;
+ }
+ function call(bay){
+  const c=controls[bay];if(!c)return false;
+  c.pressedUntil=now+2.5;frame(now);
+  return false; // Key-controlled access remains locked until a future key system.
+ }
+ frame(0);
  const report=Object.freeze({
-  id:ID,version:VERSION,decorativeElevators:2,nonFunctional:true,
-  wallDecorOnly:true,hostCollisionRegistrations:0,hostTriggerRegistrations:0,
+  id:ID,version:VERSION,restrictedElevators:2,callStations:2,animatedIndicators:true,
+  accessRequiresKey:true,keysIssued:0,upperDestinationsImplemented:false,
+  hostCollisionRegistrations:0,hostTriggerRegistrations:0,
   oldReceptionLobbyUsed:false,windowCountOwned:0,
   pieces:boxes.length,worldSceneOnly:true
  });
- return {group:root,boxes:Object.freeze(boxes),report};
+ return {group:root,boxes:Object.freeze(boxes),report,frame,target,call};
 }
 const MODEL=Object.freeze({
  id:ID,version:VERSION,format:'procedural-threejs',
@@ -131,6 +172,13 @@ const MODEL=Object.freeze({
   return Object.freeze({
    id:ID,version:VERSION,group:made.group,
    boxes:made.boxes,report:made.report,
+   frame(t){if(connected)made.frame(t);},
+   target(x,z){
+    if(!connected)return null;
+    const dx=x-pos.x,dz=z-pos.z;
+    return made.target(Math.cos(yaw)*dx-Math.sin(yaw)*dz,Math.sin(yaw)*dx+Math.cos(yaw)*dz);
+   },
+   call(bay){return connected&&made.call(bay);},
    inspect(){
     return Object.freeze({
      ...made.report,attached:connected&&made.group.parent===scene,
