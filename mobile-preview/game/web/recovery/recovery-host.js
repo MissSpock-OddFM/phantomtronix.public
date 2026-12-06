@@ -260,10 +260,43 @@ function install(api){
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
  foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
- // Preserve the hotel's own R500 street-facing doorway, independent of the club.
- box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
+ // R163: Automaton Diner, two-sided Art Deco entrance. Preserve the
+ // exact old leaf anchor for the A2 adapter; hide the opaque surround.
+ const legacyDinerSurround=box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
+ legacyDinerSurround.visible=false;
  box(lot,14.65,3.40,17.35,3.52,0,2.85,0x28353b,false);
- sign(lot.scene,'HOTEL ENTRANCE',16,3.7,3.6,4);
+ const dinerPortal=new T.Group();dinerPortal.name='R163-AUTOMATON-DINER-PORTAL';lot.scene.add(dinerPortal);
+ function dinerPart(parent,name,x,y,z,w,h,d,color,glass=false){
+  const mat=new T.MeshBasicMaterial(glass?{color,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide}:{color});
+  const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.name=name;m.position.set(x,y,z);parent.add(m);return m;
+ }
+ // Frame only, not a solid rectangle. Both faces are finished. No colliders.
+ for(const x of [14.55,17.45]){
+  dinerPart(dinerPortal,'jamb',x,1.52,3.26,.20,3.04,.46,0x392c2b);
+  dinerPart(dinerPortal,'jamb-brass-inlay',x,1.52,3.50,.075,3.04,.025,0xd1a45e);
+  dinerPart(dinerPortal,'jamb-brass-inlay-interior',x,1.52,3.015,.075,3.04,.025,0xd1a45e);
+ }
+ dinerPart(dinerPortal,'door-lintel',16,3.02,3.26,3.12,.18,.46,0x392c2b);
+ dinerPart(dinerPortal,'lintel-brass',16,3.02,3.505,3.12,.065,.025,0xd1a45e);
+ dinerPart(dinerPortal,'lintel-brass-interior',16,3.02,3.015,3.12,.065,.025,0xd1a45e);
+ dinerPart(dinerPortal,'flush-threshold',16,.012,3.24,2.68,.024,.48,0xb18a50);
+ // Held-open glass double doors: preserve the existing unobstructed central
+ // walk-through trigger and its arrival/exit poses; no new gameplay gate.
+ for(const side of [-1,1]){
+  const leaf=new T.Group();leaf.name=side<0?'diner-open-left-door':'diner-open-right-door';
+  leaf.position.set(16+side*1.23,0,3.36);leaf.rotation.y=side*Math.PI*0.49;dinerPortal.add(leaf);
+  const dir=-side,w=1.16,c=dir*w/2;
+  dinerPart(leaf,'solid-kick-panel',c,.34,0,w,.64,.085,0x253d40);
+  dinerPart(leaf,'glass-pane',c,1.70,0,w-.12,1.98,.026,0x8ac0ba,true);
+  for(const u of [0,dir*w])dinerPart(leaf,'door-stile',u,1.43,0,.085,2.78,.11,0x9f793f);
+  for(const y of [.70,1.40,2.80])dinerPart(leaf,'door-rail',c,y,0,w,.075,.105,0xcba365);
+  for(const z of [-.09,.09])dinerPart(leaf,'door-pull',dir*.94,1.17,z,.075,.34,.075,0xf2cc83);
+ }
+ const dinerTheme={face:'#263d40',border:'#e4bb74',inner:'#9e7947',text:'#fff1d0',marquee:true};
+ venueSign(lot.scene,'THE AUTOMATON DINER',16,3.77,3.56,5.55,.76,0,dinerTheme).name='diner-exterior-marquee';
+ venueSign(lot.scene,'HOTEL ENTRANCE',16,3.25,3.56,2.95,.28,0,dinerTheme).name='diner-exterior-subtitle';
+ venueSign(lot.scene,'EXIT',16,3.77,2.96,3.6,.76,Math.PI,{face:'#842f32',border:'#ffca95',inner:'#c4755a',text:'#fff6dc',marquee:true}).name='diner-interior-exit';
+ venueSign(lot.scene,'HOTEL PARKING LOT',16,3.25,2.96,3.15,.28,Math.PI,dinerTheme).name='diner-interior-subtitle';
  const hotelAsset=hotel.mount(T,lot.scene,{position:{x:0,y:0,z:0},yaw:0});
  for(const b of hotelAsset.collisionLocal)
   lot.solids.push([b.minX,b.maxX,b.minZ,b.maxZ]);
