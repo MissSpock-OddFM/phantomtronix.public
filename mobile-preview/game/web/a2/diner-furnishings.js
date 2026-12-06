@@ -165,8 +165,7 @@ function create(THREE){
   box('booth-table-leg',2.42,z,.19,.19,.10,.69,'walnut2');
   box('booth-table-marble',2.42,z,2.37,.87,.79,.085,'marble');
   box('booth-table-edge',2.42,z,2.46,.94,.755,.035,'brass');
-  // Familiar 1930s menu stands: no interactive ordering at this stage.
-  box('booth-menu-stand',2.42,z,.18,.11,.88,.28,'brass');
+  // R175: keep tabletops clear for guest trays; no placeholder menu stands.
  }
  // Concealed service hatch on EXISTING rear wall. A shuttered architectural
  // service hatch, no new kitchen scene/door/gameplay, stays closed for now.
