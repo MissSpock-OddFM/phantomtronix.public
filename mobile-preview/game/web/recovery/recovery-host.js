@@ -116,24 +116,30 @@ function install(api){
  }
  // Original foyer perimeter and stair collision envelope, kept at the
  // original coordinates. The new walkable entrance occupies only its south end.
- wall(foyer,0,0,.22,18);wall(foyer,13.78,0,14,18);
+ wall(foyer,0,0,.22,18);
+ // The stair approach deliberately disappears into the black stairwell.
+ const stairBlack=0x08080a;
+ wall(foyer,13.78,0,14,18).visible=false; // retain the original collider
+ wall(foyer,13.78,0,14,15.25,0,3,stairBlack,false);
+ wall(foyer,13.78,15.25,14,18,0,3,0x17141b,false);
  wall(foyer,0,0,14,.22);wall(foyer,0,17.78,5.8,18);wall(foyer,8.2,17.78,14,18);
  box(foyer,.22,.22,9,18,-.16,.16,0x15121a,false,true);
- box(foyer,9,12,13.78,18,-.16,.16,0x17151c,false,true);
+ box(foyer,9,12,13.78,15.25,-.16,.16,stairBlack,false,true);
+ box(foyer,9,15.25,13.78,18,-.16,.16,0x17151c,false,true);
  for(const r of [[9,9.22,.22,12],[13.48,13.78,.22,12],[9.22,13.48,.22,.45]])foyer.solids.push(r);
  // R162B: give the visitor room to turn. A forward-left coat-check
  // is visible at arrival without requiring a 90-degree camera rotation.
  wall(foyer,3.38,13.22,3.60,17.78,0,3,0x211c23);
  wall(foyer,.22,13,4.0,13.22,0,3,0x211d25);
- wall(foyer,6.85,13,9.0,13.22,0,3,0x28232b);
+ wall(foyer,6.85,13,9.0,13.22,0,3,stairBlack);
  wall(foyer,4.0,13,6.85,13.22,0,.98,0x49352c);
  wall(foyer,4.0,13,6.85,13.22,2.13,.87,0x282128,false);
  wall(foyer,10.15,15.02,10.38,17.78,0,3,0x24212a);
- wall(foyer,10.15,15.02,13.78,15.25,0,3,0x2a252e);
+ wall(foyer,10.15,15.02,13.78,15.25,0,3,stairBlack);
  // The old fixed stairway envelope begins at z=12. The passage approaches
  // it through the 9.22..13.48 opening, without moving the stair model.
  wall(foyer,3.38,13.22,10.38,17.78,2.78,.13,0x16141a,false);
- wall(foyer,9.22,12,13.78,15.25,2.78,.13,0x16141a,false);
+ wall(foyer,9.22,12,13.78,15.25,2.78,.13,stairBlack,false);
  // Recessed window and warm counter: the opening is toward +Z, the player.
  wall(foyer,3.9,11.50,6.95,11.70,0,2.8,0x544035,false);
  wall(foyer,3.9,11.70,4.10,13,0,2.8,0x31272a,false);
@@ -150,14 +156,9 @@ function install(api){
   spill.rotation.x=-Math.PI/2;spill.position.set(5.42,.012+(2.8-d)*.003,z);foyer.scene.add(spill);
  }
  wall(foyer,3.60,13.25,3.66,17.73,.025,.13,0x42343a,false);
- wall(foyer,6.88,13.22,8.94,13.29,.025,.13,0x4b3b40,false);
  wall(foyer,10.09,15.26,10.15,17.72,.025,.13,0x423940,false);
- wall(foyer,10.40,14.96,13.73,15.02,.025,.13,0x4c3b40,false);
- // Two small low-lit guide lamps identify the bend, not the entire room.
- wall(foyer,8.65,13.22,8.91,13.31,1.82,.12,0x9a7750,false);
- wall(foyer,12.92,14.92,13.22,15.02,1.82,.12,0x9a7750,false);
- sign(foyer.scene,'STAIRS  →',7.94,2.08,13.25,1.62,0,'#b89a75');
- sign(foyer.scene,'CLUB ↓',11.35,2.25,14.96,1.55,Math.PI,'#a78d72');
+ // No illuminated guide lamps or signs at the dark bend: disorientation
+ // is intentional here. The map labels and physical routes stay intact.
  // Magic door on the right, with a readable frame and no new room geometry.
  wall(foyer,10.115,15.49,10.145,17.01,.04,2.13,0x3c3037,false);
  wall(foyer,10.07,15.42,10.13,15.50,0,2.24,0x806c54,false);
@@ -188,7 +189,7 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R162B-entrance-cartoon',lobby:null,foyer,studio,lot,club,
+  version:'R162C-dark-stair-approach',lobby:null,foyer,studio,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},

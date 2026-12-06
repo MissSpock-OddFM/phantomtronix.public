@@ -58,7 +58,7 @@
     "web/recovery/models/city-club-stairway/model.js": "d69c3314bb40cd03c5f22afa74c50201e364cfdb52dc26bbd935200e67c13b12",
     "web/recovery/models/city-club-stairway/navigation.js": "7d202a14745d8feab9115a26396df535ab2b3fa3bb44e894367eac559e58c5ae",
     "web/recovery/models/hotel-exterior/model.js": "de0282e55dc811c99619d62ebb4b2ce5257a8a4806b96942b6c7c329da9c604b",
-    "web/recovery/recovery-host.js": "2ca86a75a1a9ceca7fba0b93f22b9b50fd59c3fb289f31b18939abbd4ebb6890",
+    "web/recovery/recovery-host.js": "d2faeb086193f750f5f88f36e57f49033c798401044626e196df6318d2ff04fc",
     "web/render-core.js": "51e2fbe20f79d3c13f7f0d567ae1c4b0f6409f82590f1efcf124a31956b927a7",
     "web/resident-presence-core.js": "eb4abfbfbaba6a16870b6954e866f8d4bd7f8879e702b7d1bf0b1ddf82e8c3dc",
     "web/roof-models.js": "5b23c7ada1b35d430933ce3e03c52f29f9d90e129ecdaed2daf5ea433452f12d",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.52"
+  "version": "28.3.53"
 }
