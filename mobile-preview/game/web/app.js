@@ -1713,6 +1713,7 @@
   }
   addEventListener('keydown', function (e) {
     if (window.BOOTH && BOOTH.active) return;
+    if (mapEditor && !mapEditor.hidden) return;
     if (menuOpen) { menuKey(e); return; }
     var k = e.key.toLowerCase();
     if(k==='f'&&(dinerFDown||dinerSeat||curAct?.dinerSeat)){
@@ -1805,27 +1806,83 @@
 
   // ---------- minimap (maze floors reveal only where you've been) ----------
   var map = document.getElementById('map'), mctx = map.getContext('2d');
-  // Five minimap sizes; clicking the map is independent of world movement.
+  // R167: personal map annotations use world coordinates, never canvas pixels.
   var mapSizes = ['small', 'medium', 'large', 'extra-large', 'extra-extra-large'], mapWidths = [190, 285, 380, 570, 1140], mapSize = 0;
+  var mapPinKey='ccv-personal-map-pins-v1', mapPins=[], mapPinLimit=500, pinDraft=null;
+  function mapSceneKey(lv){return lv.name;}
+  function mapProjection(lv){var ms=Math.min(180/lv.W,116/lv.D);return {ms:ms,ox:5,oz:4-(lv.mz0||0)*ms};}
+  function mapPoint(lv,x,z){var p=mapProjection(lv);return {x:p.ox+x*p.ms,z:p.oz+z*p.ms};}
+  function mapWorld(lv,x,z){var p=mapProjection(lv);return {x:(x-p.ox)/p.ms,z:(z-p.oz)/p.ms};}
+  function pinInBounds(lv,p){var z0=lv.mz0||0;return Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=0&&p.x<=lv.W&&p.z>=z0&&p.z<=z0+lv.D;}
+  function cleanPinLabel(label){return typeof label==='string'?label.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,48):'';}
+  function loadMapPins(){try {var raw=JSON.parse(localStorage.getItem(mapPinKey)||'[]');if(Array.isArray(raw))mapPins=raw.filter(function(p){return p&&typeof p.scene==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&cleanPinLabel(p.label);}).slice(0,mapPinLimit).map(function(p){return {scene:p.scene,x:p.x,z:p.z,label:cleanPinLabel(p.label)};});}catch(ignored){}}
+  function saveMapPins(){try{localStorage.setItem(mapPinKey,JSON.stringify(mapPins));return true;}catch(ignored){return false;}}
+  function scenePins(lv){return mapPins.filter(function(p){return p.scene===mapSceneKey(lv)&&pinInBounds(lv,p);});}
+  loadMapPins();
+  var mapTools=document.createElement('div');mapTools.id='cc-map-tools';mapTools.hidden=true;
+  mapTools.innerHTML='<span id="cc-map-pin-hint" role="status">CLICK MAP TO PIN · CLICK PIN TO EDIT</span><button type="button" id="cc-map-small">SMALL MAP</button>';
+  document.body.appendChild(mapTools);
+  var mapEditor=document.createElement('form');mapEditor.id='cc-map-editor';mapEditor.hidden=true;mapEditor.setAttribute('aria-label','Personal map pin');
+  mapEditor.innerHTML='<label for="cc-map-pin-label" id="cc-map-editor-title">NEW MAP PIN</label><input id="cc-map-pin-label" maxlength="48" autocomplete="off" placeholder="Name this place" required><div><button type="submit">SAVE</button><button type="button" id="cc-map-delete">DELETE</button><button type="button" id="cc-map-cancel">CANCEL</button></div>';
+  document.body.appendChild(mapEditor);
+  var pinInput=mapEditor.querySelector('input'), pinDelete=mapEditor.querySelector('#cc-map-delete'), pinHint=mapTools.querySelector('#cc-map-pin-hint');
+  function pinStatus(text){pinHint.textContent=text||'CLICK MAP TO PIN · CLICK PIN TO EDIT';}
+  function closePinEditor(){pinDraft=null;mapEditor.hidden=true;pinInput.value='';}
+  function openPinEditor(existing,point){
+    if(!existing&&mapPins.length>=mapPinLimit){pinStatus('PIN LIMIT REACHED · DELETE AN OLD PIN');return;}
+    sharedCore.input.clear();dinerFDown=false;drag=false;vehicleCore.resetPointer();
+    pinDraft={existing:existing,scene:mapSceneKey(level),x:point.x,z:point.z};
+    mapEditor.querySelector('label').textContent=existing?'EDIT MAP PIN':'NEW MAP PIN';pinDelete.hidden=!existing;pinInput.value=existing?existing.label:'';mapEditor.hidden=false;pinInput.focus();pinInput.select();
+  }
+  function commitMapPin(){
+    if(!pinDraft||pinDraft.scene!==mapSceneKey(level)||mapSize!==4){closePinEditor();return;}
+    var label=cleanPinLabel(pinInput.value);if(!label){pinInput.focus();return;}
+    if(pinDraft.existing)pinDraft.existing.label=label;else mapPins.push({scene:pinDraft.scene,x:pinDraft.x,z:pinDraft.z,label:label});
+    var ok=saveMapPins();closePinEditor();pinStatus(ok?'PIN SAVED · CLICK MAP TO ADD MORE':'PIN SAVED FOR THIS SESSION ONLY');
+  }
+  mapEditor.addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();commitMapPin();});
+  pinDelete.addEventListener('click',function(){if(pinDraft&&pinDraft.existing&&pinDraft.scene===mapSceneKey(level)){mapPins=mapPins.filter(function(p){return p!==pinDraft.existing;});var ok=saveMapPins();closePinEditor();pinStatus(ok?'PIN DELETED':'DELETED FOR THIS SESSION ONLY');}});
+  mapEditor.querySelector('#cc-map-cancel').addEventListener('click',closePinEditor);
+  [mapEditor,mapTools].forEach(function(el){['keydown','keyup'].forEach(function(type){el.addEventListener(type,function(e){e.stopPropagation();if(type==='keydown'&&e.key==='Escape'){e.preventDefault();closePinEditor();map.blur();}});});});
   try { var savedMapSize = mapSizes.indexOf(localStorage.getItem('ccv-map-size')); if (savedMapSize >= 0) mapSize = savedMapSize; } catch (ignored) { }
   function applyMapSize() {
     var size = mapSizes[mapSize], width = mapWidths[mapSize];
     map.width = width; map.height = Math.round(width * 124 / 190);
     document.body.dataset.ccMapSize = size;
-    var label = 'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
-    map.setAttribute('aria-label', label); map.title = label;
+    var label = mapSize===4?'Full map. Click to place a pin, or select a pin to edit. Use Small Map to resize.':'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
+    map.setAttribute('aria-label', label); map.title = label;mapTools.hidden=mapSize!==4;closePinEditor();pinStatus();
   }
   function cycleMapSize() {
     mapSize = (mapSize + 1) % mapSizes.length; applyMapSize();
     try { localStorage.setItem('ccv-map-size', mapSizes[mapSize]); } catch (ignored) { }
   }
+  mapTools.querySelector('button').addEventListener('click',function(){cycleMapSize();map.blur();});
+  function mapClickPoint(e){var r=map.getBoundingClientRect(),style=getComputedStyle(map),l=parseFloat(style.borderLeftWidth)||0,t=parseFloat(style.borderTopWidth)||0,w=r.width-l-(parseFloat(style.borderRightWidth)||0),h=r.height-t-(parseFloat(style.borderBottomWidth)||0);if(w<=0||h<=0)return null;return {x:(e.clientX-r.left-l)*190/w,z:(e.clientY-r.top-t)*124/h,sx:w/190,sz:h/124};}
+  function pinLayout(g,lv){
+    var p=mapProjection(lv);g.font='bold 2.4px monospace';var placed=[];
+    return scenePins(lv).map(function(pin){var pt=mapPoint(lv,pin.x,pin.z),w=Math.min(75,g.measureText(pin.label).width)+2,h=4;
+      var options=[{x:pt.x+2,z:pt.z-5},{x:pt.x-w-2,z:pt.z-5},{x:pt.x+2,z:pt.z+1},{x:pt.x-w-2,z:pt.z+1}];
+      var boxes=options.map(function(r){return {x:Math.max(1,Math.min(189-w,r.x)),z:Math.max(1,Math.min(123-h,r.z)),w:w,h:h};});
+      var box=boxes.find(function(r){return !placed.some(function(o){return r.x<o.x+o.w&&r.x+r.w>o.x&&r.z<o.z+o.h&&r.z+r.h>o.z;});})||boxes[0];placed.push(box);return {pin:pin,pt:pt,box:box};});
+  }
+  function hitMapPin(pt){mctx.save();var layout=pinLayout(mctx,level);mctx.restore();var best=null,d=11;layout.forEach(function(a){var dx=(a.pt.x-pt.x)*pt.sx,dz=(a.pt.z-pt.z)*pt.sz;var dist=Math.hypot(dx,dz),marker=Math.hypot(dx,dz-1.6*pt.sz);dist=Math.min(dist,marker);if(dist<d){best=a.pin;d=dist;}});if(best)return best;for(var i=layout.length-1;i>=0;i--){var b=layout[i].box;if(pt.x>=b.x&&pt.x<=b.x+b.w&&pt.z>=b.z&&pt.z<=b.z+b.h)return layout[i].pin;}return null;}
   map.setAttribute('role', 'button'); map.tabIndex = 0;
-  map.addEventListener('click', function (e) { e.stopPropagation(); cycleMapSize(); if (e.detail) map.blur(); });
+  map.addEventListener('click', function (e) {
+    e.stopPropagation();if(mapSize!==4){cycleMapSize();if(e.detail)map.blur();return;}
+    if(!mapEditor.hidden)return;var pt=mapClickPoint(e);if(!pt)return;var hit=hitMapPin(pt),world=mapWorld(level,pt.x,pt.z);
+    if(hit)openPinEditor(hit,hit);else if(pinInBounds(level,world))openPinEditor(null,world);else pinStatus('CLICK INSIDE THE MAPPED AREA');map.blur();
+  });
   map.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.key !== 'Enter' && e.key !== ' ' && !(mapSize===4&&e.key==='Escape')) return;
     e.preventDefault(); e.stopPropagation(); if (!e.repeat) cycleMapSize();
   });
   map.addEventListener('keyup', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); } });
+  function drawPersonalPins(g){
+    if(pinDraft&&pinDraft.scene!==mapSceneKey(level))closePinEditor();
+    g.save();var full=mapSize===4;
+    if(full){pinLayout(g,level).forEach(function(a){var pt=a.pt,b=a.box;g.strokeStyle='#7edfff';g.lineWidth=.25;g.beginPath();g.moveTo(pt.x,pt.z);g.lineTo(b.x+b.w/2,b.z+b.h/2);g.stroke();g.fillStyle='rgba(8,19,27,.95)';g.fillRect(b.x,b.z,b.w,b.h);g.fillStyle='#b9f6ff';g.textAlign='left';g.textBaseline='middle';g.fillText(a.pin.label,b.x+1,b.z+b.h/2,b.w-2);});}
+    scenePins(level).forEach(function(pin){var pt=mapPoint(level,pin.x,pin.z),r=full?1.15:.9;g.fillStyle='#77dfff';g.strokeStyle='#10212a';g.lineWidth=.25;g.beginPath();g.moveTo(pt.x,pt.z);g.lineTo(pt.x-r,pt.z-r*1.6);g.lineTo(pt.x,pt.z-r*2.7);g.lineTo(pt.x+r,pt.z-r*1.6);g.closePath();g.fill();g.stroke();});g.restore();
+  }
   applyMapSize();
   function drawMap() {
     var g = mctx, ms = Math.min(180 / level.W, 116 / level.D), ox = 5, oz = 4;
@@ -1852,6 +1909,7 @@
     }
     if (level.atlasLabels) { g.fillStyle = "#ffe2a4"; g.font = "6px sans-serif"; g.textAlign = "center"; level.atlasLabels.forEach(function(mark){g.fillText(mark.text,ox+mark.x*ms,oz+mark.z*ms);}); g.textAlign = "start"; }
     jobMap(g, ox, oz, ms);
+    drawPersonalPins(g);
     g.fillStyle = '#ffe03a';
     var px = ox + me.x * ms, pz = oz + me.z * ms;
     g.beginPath(); g.moveTo(px - Math.sin(me.yaw) * 6, pz - Math.cos(me.yaw) * 6);
