@@ -17,6 +17,21 @@
       || typeof widget.getIsPaused !== 'function') throw Error('MIXCLOUD_OFFICIAL_WIDGET_REQUIRED');
     let index = -1, state = 'IDLE', busy = false, disposed = false, timer = null, confirm = null;
     let playsInRow = 0, failedLoads = 0, round = 0, clubActive = false;
+    // One supported seek per cartridge session, on the initial actual play event.
+    // Never retry a declined seek or change position on re-entry / FM resume.
+    let initialSeekAttempted = false;
+    async function initialSeek(seq) {
+      if(initialSeekAttempted || disposed || !clubActive || index!==0) return;
+      initialSeekAttempted=true;
+      if(typeof widget.getDuration!=='function' || typeof widget.seek!=='function')return;
+      try {
+        const duration=await widget.getDuration();
+        if(disposed || !clubActive || seq!==round || state!=='PLAYING' || !Number.isFinite(duration) || duration<60)return;
+        const min=15,max=Math.min(duration*.85,duration-30);
+        const offset=Math.floor(min+(max-min)*Math.random());
+        await widget.seek(offset); // false means provider refused; no retry or workaround
+      } catch (_) { /* continue normal playback if seek unavailable */ }
+    }
     function status(code, reason='') { if (disposed) return; state = code; report({code, reason, index, key:keys[index]||null}); }
     function cancelTimer(){ if(timer!==null) clearTimer(timer);timer=null; }
     function cancelConfirm(){ if(confirm!==null) clearTimer(confirm);confirm=null; }
@@ -29,7 +44,7 @@
           const paused=await widget.getIsPaused();
           if (!disposed && clubActive && seq===round && state!=='PLAYING') {
             if (paused === true) status('AUDIO_GESTURE_REQUIRED','Browser did not start audio automatically');
-            else if (paused === false) status('PLAYING','Official Mixcloud widget reports unpaused');
+            else if (paused === false) { status('PLAYING','Official Mixcloud widget reports unpaused'); void initialSeek(seq); }
             else status('PLAYBACK_UNCONFIRMED','Mixcloud did not report a definite playback state');
           }
         } catch (_) { if(!disposed && seq===round) status('PLAYBACK_UNCONFIRMED','Widget state unavailable'); }
@@ -67,7 +82,7 @@
     function onPlay(){
       if(disposed)return;
       if(!clubActive) {void widget.pause().catch(()=>{});status('OUTSIDE_CLUB');return;}
-      playsInRow++;failedLoads=0;cancelConfirm();status('PLAYING');
+      playsInRow++;failedLoads=0;cancelConfirm();status('PLAYING');void initialSeek(round);
     }
     function onPause(){ if(!disposed && state==='PLAYING') status('PAUSED_BY_WIDGET'); }
     function onEnded(){ if(disposed || !clubActive || busy || state==='LOADING' || index < 0) return;
