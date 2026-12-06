@@ -76,7 +76,7 @@
     "web/space-explorer-story-silent-tide.js": "a9671ec69110a3f241da64017c64eb2ea577c6dbbaed9be5c7dd25c706b313db",
     "web/street-instance-host.js": "b27bc725ad1353fec2fc315f7da9ca69065d41f298bb4fc1a77b5db68b9db49a",
     "web/street-models.js": "7cf7f259838c1022333681b1e349b7e1810ce76558110f96e6d1cfb1c8fe4fd2",
-    "web/styles.css": "d2f98cc7fac94707b98f43ce78688160dd18c70df29f17e8a08a6a59f6377b37",
+    "web/styles.css": "d814412ed2b08c0185931de1f69de19dcaaa5f28b92cd8d30b4407da12cf8420",
     "web/tapper.js": "bdd94ffa01dc386651ad6719a7162359d4852e73b71889bc1e9b67202837ff74",
     "web/three.min.js": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
     "web/traffic-core.js": "7aa903e21bbe289860945a39cbe58e204468cdfb3a7b31301f1c3acfb0ec883a",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.69"
+  "version": "28.3.70"
 }
