@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{}}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -152,9 +152,6 @@ function install({THREE:T,lot,hotel,furniture,notify}){
  for(let i=0;i<6;i++)box(fries,'fries',.06+i*.022,.11,-.06+(i%2)*.04,.022,.16,.022,'fries');
  cyl(soup,'soup bowl',-.12,.085,0,.14,.12,'cream');cyl(soup,'soup',-.12,.15,0,.123,.02,'soup');box(toastFood,'toast',.09,.075,0,.16,.055,.12,'bun');
  cyl(drink,'drink',.23,.105,.07,.062,.17,'white');box(drink,'straw',.24,.23,.07,.018,.12,.018,'red');for(let i=0;i<3;i++)box(drink,'sip-'+i,.23,.065+i*.042,.134,.065,.021,.009,'teal');
- const menuA=sign(root,'burger-order',['BURGER & FRIES','ORDER HERE'],11.14,1.46,-2.86,1.45,.61),menuB=sign(root,'soup-order',['SOUP & TOAST','ORDER HERE'],14.26,1.46,-2.86,1.45,.61);
- for(const x of [11.14,14.26])box(root,'menu-stand',x,1.2,-2.88,.12,.16,.12,'brass');
- sign(root,'pickup-sign',['PICK UP'],12.7,1.01,-1.98,1.25,.30);
  // Two actual waste/stack stations. Their approach faces point inward.
  const bins=[{x:9.25,z:-10.04,ry:0},{x:20.55,z:-8.5,ry:-Math.PI/2}];
  const stacks=[];
@@ -211,46 +208,75 @@ function install({THREE:T,lot,hotel,furniture,notify}){
   for(const [x,mat] of [[.06,'red'],[.19,'cream'],[.30,'teal']])cyl(g,'arcade push button',x,1.105,.44,.042,.035,mat);
   lot.solids.push([20.64-.60,20.64+.42,game.z-.455,game.z+.455]);
  }
- let phase='boot',order=null,route=[],after='',wait=0,clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0,prepTime=0;
- const parked=new Map();
+ // R180: independent staff jobs and player tray state; ready food is never treated as litter.
+ let phase='idle',order=null,route=[],after='',clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0;
+ let staff='boot',job=null,elapsed=0,orderSeq=0,round=false,holdUntil=0,cleanedCounter=0,cleanedTables=0;
+ const parked=new Map(),pending=[],slots=[{x:12.7,z:-2.38},{x:11.54,z:-2.63},{x:13.86,z:-2.63}],counterTrays=new Map();
  const pass=[12.7,-9.86],counter=[12.7,-3.18],kitchen=[16.2,-12.1],doorIn=[16.2,-11.35],doorOut=[16.2,-9.78];
- waitress.g.position.set(...[kitchen[0],0,kitchen[1]]);chef.g.position.set(12.7,0,-13.9);
+ waitress.g.position.set(kitchen[0],0,kitchen[1]);chef.g.position.set(12.7,0,-13.9);
  function move(points,next){route=points.map(p=>p.slice());after=next;}
- function state(p){phase=p;wait=0;}
- function goCounter(){move([[12.7,-7.7],counter],'ready-counter');}
- function goKitchen(){move([[12.7,-7.7],pass,doorOut,doorIn,kitchen],'kitchen-idle');}
- function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'idle');}
- goOut();
- function placeTray(x,y,z,ry=0){tray.position.set(x,y,z);tray.rotation.set(0,ry,0);}
+ function state(p){phase=p;}
+ function staffState(p){staff=p;elapsed=0;}
+ function place(model,x,y,z,ry=0){model.position.set(x,y,z);model.rotation.set(0,ry,0);}
+ function placeTray(x,y,z,ry=0){place(tray,x,y,z,ry);}
  function face(bot,x,z){bot.g.rotation.y=Math.atan2(x-bot.g.position.x,z-bot.g.position.z);}
- function request(kind){if(phase!=='idle')return false;order=kind;meal={kind,main:1,side:1,sips:3};renderMeal(tray,meal);consumed=0;prepTime=0;state('preparing');move([[12.7,-7.7],pass],'waiting-pass');notify('ORDER RECEIVED · THE KITCHEN IS PREPARING YOUR TRAY');return true;}
- function pickup(){if(phase!=='pickup')return false;state('carried');goKitchen();notify('TRAY COLLECTED · FIND A SEAT');return true;}
- function returnTray(i){if(phase!=='carried')return false;tray.visible=false;order=null;meal=null;tableSeat=null;state('returning');const count=Math.min(5,++returnCount[i]);if(stacks[i].children.length<count)box(stacks[i],'returned empty tray',0,.027+(count-1)*.045,0,.65,.045,.42,'burgundy');notify('TRASH DISPOSED · TRAY RETURNED');return true;}
- function frame(dt,active,camera,seat,thirdPose){clock+=dt;let walking=false;
-  if(route.length){let p=route[0],g=waitress.g.position,dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<=dt*1.65+.005){g.x=p[0];g.z=p[1];route.shift();if(!route.length){if(after==='idle'){if(phase!=='carried'&&phase!=='table')state('idle');waitress.g.rotation.y=0;}else if(after==='waiting-pass'){state('waiting-pass');waitress.g.rotation.y=Math.PI;}else if(after==='ready-counter'){state('pickup');waitress.g.rotation.y=0;placeTray(12.7,1.18,-2.38);notify('YOUR TRAY IS READY AT THE HORSESHOE');}else if(after==='kitchen-idle'){if(phase==='returning')goOut();}}}else{walking=true;face(waitress,p[0],p[1]);g.x+=dx/d*dt*1.65;g.z+=dz/d*dt*1.65;}}
+ function cloneMeal(m,name){const model=tray.clone(true);model.name=name;renderMeal(model,m);model.visible=true;root.add(model);return model;}
+ function freeSlot(){return slots.findIndex((_,i)=>!counterTrays.has(i)&&!(job?.type==='order'&&job.slot===i));}
+ function orderCount(){return pending.length+Number(job?.type==='order')+[...counterTrays.values()].filter(r=>r.type==='ready').length;}
+ function request(kind){if(!['burger','soup'].includes(kind)||orderCount()>=8)return false;const id=++orderSeq;pending.push({id,kind});holdUntil=clock+2.5;notify('WAITRESS · ORDER '+id+' RECEIVED. HAVE A SEAT; I’LL CALL YOU WHEN IT’S READY.');return id;}
+ function talk(){conversation({order:request,count:orderCount(),limit:8});}
+ function adopt(rec){meal={...rec.meal};order=meal.kind;consumed=Number(!meal.main&&!meal.side&&!meal.sips);renderMeal(tray,meal);tray.position.copy(rec.model.position);tray.rotation.copy(rec.model.rotation);root.remove(rec.model);tray.visible=false;state('carried');}
+ function pickup(i){const rec=counterTrays.get(i);if(phase!=='idle'||!rec||rec.locked)return false;adopt(rec);counterTrays.delete(i);notify(rec.type==='ready'?'WAITRESS · ENJOY YOUR MEAL!':'TRAY COLLECTED');return true;}
+ function drop(i){if(phase!=='carried'||counterTrays.has(i)||(job?.type==='order'&&job.slot===i))return false;const p=slots[i],model=cloneMeal(meal,'DINER COUNTER LEFT TRAY');place(model,p.x,1.18,p.z);counterTrays.set(i,{model,meal:{...meal},type:'dirty',since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
+ function stackTray(i){const count=Math.min(5,++returnCount[i]);if(stacks[i].children.length<count)box(stacks[i],'returned empty tray',0,.027+(count-1)*.045,0,.65,.045,.42,'burgundy');}
+ function returnTray(i){if(phase!=='carried')return false;tray.visible=false;order=null;meal=null;tableSeat=null;state('idle');stackTray(i);notify('TRASH DISPOSED · TRAY RETURNED');return true;}
+ // Staff navigate the same physical furniture inventory. A small grid is used only
+ // for cleaning trips, not the existing kitchen animation through the staff barrier.
+ function clear(x,z){return x>4.25&&x<21.15&&z>-10.55&&z<2.95&&!lot.solids.some(r=>x>r[0]-.24&&x<r[1]+.24&&z>r[2]-.24&&z<r[3]+.24);}
+ function pathTo(tx,tz){const g=waitress.g.position,step=.20,X=4.3,Z=-10.5,W=84,H=67,idx=(x,z)=>Math.round((x-X)/step)+W*Math.round((z-Z)/step),xy=k=>[X+(k%W)*step,Z+Math.floor(k/W)*step];
+  function near(x,z){let best=-1,dist=Infinity;for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=X+i*step,b=Z+j*step,d=Math.hypot(a-x,b-z);if(d<dist&&clear(a,b)){best=i+j*W;dist=d;}}return best;}
+  const start=near(g.x,g.z),end=near(tx,tz);if(start<0||end<0)return null;const prev=new Int32Array(W*H).fill(-2),q=[start];prev[start]=-1;
+  for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj,v=a+b*W;if(a<0||a>=W||b<0||b>=H||prev[v]!==-2||!clear(...xy(v)))continue;prev[v]=k;q.push(v);}}
+  if(prev[end]===-2)return null;const out=[];for(let k=end;k!==-1;k=prev[k])out.push(xy(k));return out.reverse();}
+ function walkTo(x,z,next){const points=pathTo(x,z);if(!points)return false;move(points,next);return true;}
+ function goHome(){if(walkTo(...counter,'home'))staffState('homeward');else staffState('home-blocked');}
+ function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'home');}goOut();
+ function dirtyTables(seat){return [...parked].filter(([id,r])=>id!==seat?.seat.id&&!r.locked&&clock-r.since>=8);}
+ function cleanCounter(i,r){const p=slots[i];if(!walkTo(p.x,-3.35,'clean-at'))return false;r.locked=true;job={type:'clean-counter',id:i,rec:r};staffState('clean-walk');return true;}
+ function cleanTable(id,r){const s=r.seat,g=r.group;const pt=g.id==='window-counter'?[s.x,.95]:[8.75,g.centreZ-10.8];if(!walkTo(...pt,'clean-at'))return false;r.locked=true;job={type:'clean-table',id,rec:r};staffState('clean-walk');return true;}
+ function schedule(seat){if(clock<holdUntil)return;
+  for(const [i,r] of counterTrays)if(r.type==='dirty'&&!r.locked&&clock-r.since>=6&&cleanCounter(i,r))return;
+  const slot=freeSlot();if(pending.length&&slot>=0){const req=pending.shift(),m={kind:req.kind,main:1,side:1,sips:3};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;job={type:'order',slot,id:req.id,meal:m,model,prep:0};staffState('preparing');move([[12.7,-7.7],pass],'waiting-pass');return;}
+  const dirty=dirtyTables(seat);if(!dirty.length){round=false;return;}
+  if(new Set(dirty.map(([,r])=>r.group.id)).size>=2||dirty.some(([,r])=>clock-r.since>=120))round=true;
+  if(round)for(const [id,r] of dirty)if(cleanTable(id,r))return;
+ }
+ function finishRoute(seat){if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
+  else if(after==='waiting-pass'){staffState('waiting-pass');waitress.g.rotation.y=Math.PI;}
+  else if(after==='ready-counter'){const p=slots[job.slot];place(job.model,p.x,1.18,p.z);counterTrays.set(job.slot,{model:job.model,meal:job.meal,type:'ready',id:job.id});notify('WAITRESS · ORDER '+job.id+' IS UP! COLLECT YOUR TRAY AT THE COUNTER.');ding();job=null;staffState('idle');holdUntil=clock+1.5;waitress.g.rotation.y=0;}
+  else if(after==='clean-at'){if(job.type==='clean-table'&&seat?.seat.id===job.id){job.rec.locked=false;job=null;goHome();return;}face(waitress,job.rec.model.position.x,job.rec.model.position.z);staffState('clean-pick');}
+  else if(after==='clean-bin'){root.remove(job.rec.model);stackTray(job.bin);const table=job.type==='clean-table';if(!table)cleanedCounter++;else cleanedTables++;job=null;
+   // Continue an established cleaning round from the bin, rather than walking
+   // back behind the horseshoe after each table. New counter mess or orders interrupt it.
+   if(table&&round&&!pending.length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
+ function frame(dt,active,camera,seat,thirdPose){clock+=dt;elapsed+=dt;let walking=false;
+  if(route.length){const p=route[0],g=waitress.g.position,dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<=dt*1.65+.005){g.x=p[0];g.z=p[1];route.shift();if(!route.length)finishRoute(seat);}else{walking=true;face(waitress,p[0],p[1]);g.x+=dx/d*dt*1.65;g.z+=dz/d*dt*1.65;}}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
-  doorAngle+=(nearDoor?1:-1)*dt*4;doorAngle=Math.max(0,Math.min(1,doorAngle));door.rotation.y=-doorAngle*Math.PI/2;
-  wait+=dt;
-  if(phase==='waiting-pass'&&prepTime>=4.2&&wait>.3){tray.visible=true;placeTray(12.7,1.24,-10.85);state('pass-ready');}
-  else if(phase==='pass-ready'&&wait>.85){state('delivering');goCounter();}
-  else if(phase==='returning'&&!route.length)goOut();
-  if(phase==='preparing'||phase==='waiting-pass'){
-   prepTime+=dt;
-   if(prepTime<1.6){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);chef.arms[0].rotation.x=-.8+Math.sin(clock*5)*.4;chef.arms[1].rotation.x=-.9;}
-   else if(prepTime<3.6){chef.g.rotation.y=0;chef.g.position.z=-13.9+(prepTime-1.6)*1.24;pose(chef,clock,true,true);tray.visible=true;placeTray(12.7,1.02,chef.g.position.z+.37);}
-   else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);tray.visible=true;const u=Math.min(1,(prepTime-3.6)/.6);placeTray(12.7,1.02+.22*u,-11.05+.20*u);}
-  }else if(phase==='pass-ready'){
-   // Move the tray across the actual pass into the waitress's reach.
-   placeTray(12.7,1.24-.22*Math.min(1,wait/.85),-10.85+.62*Math.min(1,wait/.85));pose(chef,clock,false,false);
-  }else{
-   const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;
-  }
-  pose(waitress,clock,walking,phase==='delivering');
-  if(phase==='delivering'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);placeTray(p.x,p.y,p.z,waitress.g.rotation.y);}
-  if(phase==='carried'){
-   tray.visible=false;
-   if(active&&!seat){const p=thirdPose||{x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y};const held=carryPose(p.x,p.z,p.yaw);if(held){placeTray(held.x,1.04,held.z,held.yaw);tray.visible=true;}}
-  }else if(phase==='table')tray.visible=true;
+  doorAngle=Math.max(0,Math.min(1,doorAngle+(nearDoor?1:-1)*dt*4));door.rotation.y=-doorAngle*Math.PI/2;
+  if(staff==='home-blocked'&&elapsed>3)goHome();
+  if(staff==='idle')schedule(seat);
+  if(job?.type==='order'&&['preparing','waiting-pass'].includes(staff)){job.prep+=dt;const t=job.prep;
+   if(t<6){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);chef.arms[0].rotation.x=-.8+Math.sin(clock*5)*.4;chef.arms[1].rotation.x=-.9;}
+   else if(t<8){chef.g.rotation.y=0;chef.g.position.z=-13.9+(t-6)*1.24;pose(chef,clock,true,true);job.model.visible=true;place(job.model,12.7,1.02,chef.g.position.z+.37);}
+   else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);job.model.visible=true;const u=Math.min(1,(t-8)/.6);place(job.model,12.7,1.02+.22*u,-11.05+.20*u);}
+   if(staff==='waiting-pass'&&t>=8.6&&elapsed>.3){staffState('pass-ready');place(job.model,12.7,1.24,-10.85);}
+  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){staffState('delivering');const p=slots[job.slot];move([[12.7,-7.7],[p.x,-3.35]],'ready-counter');}}
+  else{const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;}
+  if(staff==='clean-pick'&&elapsed>1){if(job.type==='clean-table'&&seat?.seat.id===job.id){job.rec.locked=false;job=null;goHome();}else{const i=0;if(walkTo(9.25,-8.8,'clean-bin')){job.bin=i;if(job.type==='clean-counter')counterTrays.delete(job.id);else parked.delete(job.id);staffState('clean-carry');}else{job.rec.locked=false;job=null;goHome();}}}
+  pose(waitress,clock,walking,staff==='delivering'||staff==='clean-carry');
+  if(staff==='clean-pick'){waitress.arms.forEach(a=>a.rotation.x=-1.05);}
+  if(staff==='delivering'||staff==='clean-carry'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);place(staff==='delivering'?job.model:job.rec.model,p.x,p.y,p.z,waitress.g.rotation.y);}
+  if(phase==='carried'){tray.visible=false;if(active&&!seat){const p=thirdPose||{x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y};const held=carryPose(p.x,p.z,p.yaw);if(held){placeTray(held.x,1.04,held.z,held.yaw);tray.visible=true;}}}else if(phase==='table')tray.visible=true;
  }
  // R174: level tray held in front of the player, never camera-pitched through furniture.
  // Conservative rectangular clearance uses the same collision inventory as walking.
@@ -265,18 +291,18 @@ function install({THREE:T,lot,hotel,furniture,notify}){
  function renderMeal(model,m){model.getObjectByName('meal-burger').visible=m.kind==='burger'&&!!m.main;model.getObjectByName('meal-fries').visible=m.kind==='burger'&&!!m.side;model.getObjectByName('meal-soup').visible=m.kind==='soup';model.getObjectByName('soup').visible=!!m.main;model.getObjectByName('meal-toast').visible=m.kind==='soup'&&!!m.side;for(let i=0;i<3;i++)model.getObjectByName('sip-'+i).visible=i<m.sips;}
  function canSeat(s){return phase!=='carried'||!parked.has(s.id);}
  function sit(seat){if(phase!=='carried'||!canSeat(seat.seat))return false;const s=seat.seat,w=seat.group.id==='window-counter',cz=seat.group.centreZ-10.8;placeTray(s.x,w?1.160:.900,w?2.625:cz+Math.sign(s.z-cz)*.218,s.yaw);tray.visible=true;tableSeat=s.id;state('table');return true;}
- function leave(seat){if(phase!=='table'||tableSeat!==seat.seat.id)return false;const model=tray.clone(true);model.name='DINER LEFT TRAY '+tableSeat;model.visible=true;root.add(model);parked.set(tableSeat,{model,meal:{...meal},seatId:tableSeat,seat:seat.seat,group:seat.group});tray.visible=false;meal=null;order=null;tableSeat=null;state('returning');return true;}
- function reclaim(id){const rec=parked.get(id);if(!rec||!['idle','returning'].includes(phase))return false;meal={...rec.meal};order=meal.kind;consumed=Number(!meal.main&&!meal.side&&!meal.sips);renderMeal(tray,meal);tray.position.copy(rec.model.position);tray.rotation.copy(rec.model.rotation);root.remove(rec.model);parked.delete(id);tray.visible=false;state('carried');notify('TRAY COLLECTED');return true;}
- function itemTargets(seat){const rec=phase==='table'&&tableSeat===seat.seat.id?{model:tray,meal}:parked.get(seat.seat.id);if(!rec)return [];const {model,meal:m}=rec;const out=[];
+ function leave(seat){if(phase!=='table'||tableSeat!==seat.seat.id)return false;const model=tray.clone(true);model.name='DINER LEFT TRAY '+tableSeat;model.visible=true;root.add(model);parked.set(tableSeat,{model,meal:{...meal},seatId:tableSeat,seat:seat.seat,group:seat.group,since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
+ function reclaim(id){const rec=parked.get(id);if(!rec||rec.locked||phase!=='idle')return false;meal={...rec.meal};order=meal.kind;consumed=Number(!meal.main&&!meal.side&&!meal.sips);renderMeal(tray,meal);tray.position.copy(rec.model.position);tray.rotation.copy(rec.model.rotation);root.remove(rec.model);parked.delete(id);tray.visible=false;state('carried');notify('TRAY COLLECTED');return true;}
+ function itemTargets(seat){const rec=phase==='table'&&tableSeat===seat.seat.id?{model:tray,meal}:parked.get(seat.seat.id);if(!rec||rec.locked)return [];const {model,meal:m}=rec;const out=[];
   function item(key,label,xyz){const p=new T.Vector3(...xyz).applyQuaternion(model.quaternion).add(model.position);out.push({text:'F · '+label,key:'diner-eat-'+key,aim:[[p.x,p.y,p.z]],act(){const current=phase==='table'&&tableSeat===seat.seat.id?meal:parked.get(seat.seat.id)?.meal;if(current!==m||!m[key])return false;m[key]--;renderMeal(model,m);if(model===tray)consumed=Number(!m.main&&!m.side&&!m.sips);return true;}});}
   if(m.main)item('main',m.kind==='burger'?'EAT BURGER':'EAT SOUP',[-.13,.16,0]);if(m.side)item('side',m.kind==='burger'?'EAT FRIES':'EAT TOAST',[.11,.12,-.045]);if(m.sips)item('sips','SIP DRINK ('+m.sips+' LEFT)',[.23,.20,.07]);return out;}
  function targets(x,z){const out=[];function add(text,key,aim,act,range=1.9){if(Math.hypot(x-aim[0],z-aim[2])<=range)out.push({text,key,aim:[aim],act});}
   // Only serve from the customer-facing outer side of the U, not behind it.
-  if(z>=-2.65&&z<=.2){if(phase==='idle'){add('F · ORDER BURGER & FRIES','diner-order-burger',[11.14,1.46,-2.86],()=>request('burger'),2.3);add('F · ORDER SOUP & TOAST','diner-order-soup',[14.26,1.46,-2.86],()=>request('soup'),2.3);}
-   if(phase==='pickup')add('F · COLLECT FOOD TRAY','diner-pickup',[12.7,1.23,-2.38],pickup,2.1);}
-  if(['idle','returning'].includes(phase))for(const [id,rec] of parked){const p=rec.model.position;const g=rec.group;const lx=x-4,lz=z+10.8;const approach=g.id==='window-counter'?lx>=1.6&&lx<=10.1&&lz>=10.55&&lz<=11.85:lx>=4.15&&lx<=6.05&&Math.abs(lz-g.centreZ)<1.40;if(approach)add('F · COLLECT TABLE TRAY','diner-reclaim-'+id,[p.x,p.y+.05,p.z],()=>reclaim(id),3.0);}
+  if(z>=-2.65&&z<=.2){const g=waitress.g.position;if(staff==='idle'&&g.z>-4)add('F · TALK TO WAITRESS','diner-talk',[g.x,1.28,g.z],talk,2.7);
+   slots.forEach((p,i)=>{const r=counterTrays.get(i);if(phase==='idle'&&r&&!r.locked)add(r.type==='ready'?'F · COLLECT ORDER '+r.id:'F · COLLECT COUNTER TRAY','diner-pickup-'+i,[p.x,1.25,p.z],()=>pickup(i),2.1);else if(phase==='carried'&&!r&&!(job?.type==='order'&&job.slot===i))add('F · LEAVE TRAY ON COUNTER','diner-drop-'+i,[p.x,1.10,p.z],()=>drop(i),2.1);});}
+  if(phase==='idle')for(const [id,rec] of parked){if(rec.locked)continue;const p=rec.model.position;const g=rec.group;const lx=x-4,lz=z+10.8;const approach=g.id==='window-counter'?lx>=1.6&&lx<=10.1&&lz>=10.55&&lz<=11.85:lx>=4.15&&lx<=6.05&&Math.abs(lz-g.centreZ)<1.40;if(approach)add('F · COLLECT TABLE TRAY','diner-reclaim-'+id,[p.x,p.y+.05,p.z],()=>reclaim(id),3.0);}
   if(phase==='carried')bins.forEach((b,i)=>{const dx=Math.sin(b.ry),dz=Math.cos(b.ry);if((x-b.x)*dx+(z-b.z)*dz>.25)add('F · EMPTY TRASH & RETURN TRAY','diner-return-'+i,[b.x+dx*.4,1.03,b.z+dz*.4],()=>returnTray(i),1.85);});return out;}
- function inspect(){return {phase,order,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ function inspect(){return {phase,order,staff,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
  return {root,frame,targets,inspect,allowsStep,carryPose,overlap,canSeat,sit,leave,itemTargets};
 }
 scope.ConveyorDinerService=Object.freeze({install});

@@ -218,3 +218,9 @@ body.cc-portable-dj-visible[data-cc-map-size="extra-extra-large"]{--cc-pin-botto
 
 /* R179: personal travel status, no enrollment UI. */
 #bm-personal-status[hidden]{display:none!important}#bm-personal-status{font-size:.78em;color:#e4b46c;padding:5px 0}
+
+/* R180: diner conversation, styled as an Art Deco menu instead of terminal chrome. */
+#diner-dialog{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:#120a0b88;box-sizing:border-box;pointer-events:auto;font:16px/1.35 Georgia,serif;color:#fff0d2}
+.diner-menu-card{box-sizing:border-box;width:min(560px,100%);max-height:100%;overflow:auto;background:#321f25;border:3px double #c7a36a;box-shadow:0 12px 40px #000b;padding:clamp(12px,3vw,26px)}
+#diner-title{font:bold clamp(18px,3vw,28px)/1.15 Georgia,serif;letter-spacing:.07em;color:#ffe0a2;text-align:center;border-bottom:1px solid #c7a36a;padding-bottom:12px}#diner-title small{display:block;font:12px monospace;letter-spacing:.18em;margin-top:8px;color:#c7a36a}
+#diner-dialogue{font-size:clamp(16px,2.4vw,22px);margin:16px 0}#diner-menu-choices{display:grid;gap:10px}#diner-dialog button{background:#502c38;color:#fff0d2;border:1px solid #c7a36a;padding:12px;font:inherit;cursor:pointer;text-align:left}#diner-dialog button:hover,#diner-dialog button:focus-visible{background:#754252;outline:2px solid #f5cd80}#diner-dialog button strong,#diner-dialog button span{display:block}#diner-dialog button span{font-size:13px;color:#e3cda9;margin-top:4px}#diner-order-status{font:13px monospace;color:#e3cda9}#diner-close{width:100%;text-align:center!important;font: bold 13px monospace!important}

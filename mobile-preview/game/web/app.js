@@ -1699,8 +1699,17 @@
     for(var target of movingTargets)offer(target,target.aim,target.key);
     return best;
   }
+  var dinerDialog=document.getElementById('diner-dialog'),dinerDialogue=document.getElementById('diner-dialogue'),dinerChoices=document.getElementById('diner-menu-choices'),dinerStatus=document.getElementById('diner-order-status'),dinerClose=document.getElementById('diner-close'),dinerConversation=null;
+  function dinerMenuOpen(){return !dinerDialog.hidden;}
+  function dinerSpeak(text){try{if(window.SND?.muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;var voice=speechSynthesis.getVoices().find(v=>v.localService&&/^en/i.test(v.lang));if(!voice)return;var u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.95;u.volume=.72;speechSynthesis.speak(u);}catch(_){}}
+  function openDinerMenu(ctx){if(menuOpen||dinerMenuOpen())return;dinerConversation=ctx;dinerDialog.hidden=false;dinerChoices.hidden=ctx.count>=ctx.limit;dinerDialogue.textContent=ctx.count>=ctx.limit?'I’m sorry, the kitchen is rather busy. Please collect your orders first.':'Hello, welcome to the Automaton Diner! What can I get for you?';dinerStatus.textContent=ctx.count+' ORDER(S) IN SERVICE';sharedCore.input.clear();drag=false;dinerSpeak(dinerDialogue.textContent);(dinerChoices.hidden?dinerClose:dinerChoices.querySelector('button')).focus();updateUsePrompt();}
+  function closeDinerMenu(){dinerDialog.hidden=true;dinerConversation=null;sharedCore.input.clear();canvas.focus({preventScroll:true});updateUsePrompt();}
+  function chooseDinerMeal(kind){if(!dinerConversation||dinerChoices.hidden)return;var n=dinerConversation.order(kind);if(!n){dinerDialogue.textContent='The kitchen is full. Please collect an order first.';return;}dinerChoices.hidden=true;dinerDialogue.textContent='Thank you! Have a seat. I’ll call you when order '+n+' is ready.';dinerStatus.textContent='ORDER '+n+' · ACCEPTED';dinerClose.focus();}
+  dinerChoices.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>chooseDinerMeal(b.dataset.meal)));dinerClose.addEventListener('click',closeDinerMenu);
+  function dinerMenuKey(e){var k=e.key.toLowerCase();if(k==='f'||k==='escape'){e.preventDefault();if(!e.repeat&&!dinerFDown){if(k==='f')dinerFDown=true;closeDinerMenu();}}else if(k==='1'||k==='2'){e.preventDefault();if(!e.repeat)chooseDinerMeal(k==='1'?'burger':'soup');}else if(k==='tab'){var b=[...dinerDialog.querySelectorAll('button')].filter(x=>!x.closest('[hidden]')),i=b.indexOf(document.activeElement);if((e.shiftKey&&i===0)||(!e.shiftKey&&i===b.length-1)){e.preventDefault();b[e.shiftKey?b.length-1:0].focus();}}else if(k!=='enter'&&k!==' ')e.preventDefault();}
+  function dinerAudible(){return level===lot&&me.x>4&&me.x<21.4&&me.z>-10.8&&me.z<3.2;}
   function updateUsePrompt(){
-    curAct=(menuOpen||personalOpen)?null:selectUseTarget();curAim=null;
+    curAct=(menuOpen||personalOpen||dinerMenuOpen())?null:selectUseTarget();curAim=null;
     promptEl.textContent=curAct?curAct.text:'';promptEl.classList.toggle('on',!!curAct);
     if(!useBtn)useBtn=document.getElementById('t-use');
     if(useBtn)useBtn.classList.toggle('lit',!!curAct);
@@ -1797,6 +1806,7 @@
   addEventListener('keydown', function (e) {
     if (window.BOOTH && BOOTH.active) return;
     if (mapEditor && !mapEditor.hidden) return;
+    if(dinerMenuOpen()){dinerMenuKey(e);return;}
     if (menuOpen) { menuKey(e); return; }
     var k = e.key.toLowerCase();
     if(k==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName||'')){e.preventDefault();if(!e.repeat&&!(window.ConveyorTapperUI&&ConveyorTapperUI.active()))openPersonal();return;}
@@ -1845,7 +1855,7 @@
   addEventListener('keyup', function (e) { if(e.key.toLowerCase()==='f')dinerFDown=false; sharedCore.input.release(e.key); });
   addEventListener('blur', function () { dinerFDown=false; sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
   var drag = false, lx = 0, ly = 0, liftPointerStart=null;
-  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen || personalOpen) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen || personalOpen || dinerMenuOpen()) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag) return;
     if(liftPointerStart&&Math.hypot(e.clientX-liftPointerStart.x,e.clientY-liftPointerStart.y)>5)liftPointerStart.moved=true;
@@ -2043,7 +2053,7 @@
   function resetMopedMotion(){ return vehicleCore.reset(); }
   function rideStep(dt){ return vehicleCore.step(dt); }
   function step(dt) {
-    if(personalOpen){moving=false;return;}
+    if(personalOpen||dinerMenuOpen()){moving=false;return;}
     if(dinerSeat){
       me.x=dinerSeat.seat.x;me.z=dinerSeat.seat.z;moving=false;me.bob=0;
       me.yaw+=((keys['a']||keys['q']||keys['arrowleft']?1:0)-(keys['d']||keys['e']||keys['arrowright']?1:0))*1.9*dt;
@@ -2335,7 +2345,7 @@
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
-    for (var i = 0; !personalOpen && !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
+    for (var i = 0; !personalOpen && !dinerMenuOpen() && !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     // Keep elevator mechanics independent of whether the player is looking at them.
     if(level===lot&&window.ConveyorA2ElevatorAlcove){
       window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
@@ -3538,7 +3548,7 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,notify:function(msg){if(level===lot&&me.x>4&&me.x<21.4&&me.z>-10.8&&me.z<3.2)toast(msg,3);}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,ding:function(){if(dinerAudible())snd('dinerDing');}});
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   setStyle('world', ST.world); setStyle('people', ST.people);
