@@ -625,7 +625,7 @@
   lot.triggers.push({ x0: 28.8, x1: 31.2, z0: -1, z1: 3.4, go: function () { enter(club, 32.1, 18.4, 0); } });
   lot.interacts.push({ x0: 19.4, x1: 24.6, z0: 14.0, z1: 18.0, aim:[[0,1.5,16]], aimDirection:true, text: 'F · TAKE A PHOTO OF THE RIVER', act: function () { requestPhoto('RIVERFRONT · CLUB PARKING LOT'); } });
   lot.interacts.push({ x0: 32.6, x1: 37.4, z0: 18.0, z1: 21.9, aim:busAim(35,19), text: 'F · FULL VIEW', busTerminal: true,
-    act: function () { busMenu('CLUB', [['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+    act: function () { busMenu('CLUB', transitOptions('CLUB')); } });
 
   // ======================= EDSEL YARD =======================
   withLevel(lot, function () {
@@ -698,7 +698,7 @@
   yard.triggers.push({ x0: YX + 16.9, x1: YX + 19.1, z0: -1, z1: 3.45, go: function () { var f = getFloor(1); enter(f, f.spawnUp[0], f.spawnUp[1], f.spawnUpYaw); } });
   yard.triggers.push({ x0: YX + 35.9, x1: YX + 38, z0: 4.4, z1: 6.4, go: function () { var g = getGraveyard(); enter(g, g.spawnUp[0], g.spawnUp[1], 0, seenGY ? null : 'THE PATH WINDS UP BEHIND THE PLANT TO THE OLD CEMETERY. GHOSTS DRIFT THROUGH THE HEDGES AND LIGHT DRIVES THEM BACK. RING THE THREE BELLS TO OPEN THE NORTH GATE.'); seenGY = true; } });
   yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, aim:busAim(YX+30,19), text: 'F · FULL VIEW', busTerminal: true,
-    act: function () { busMenu('EDSEL', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['THE BIG CITY', toCityByBus], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+    act: function () { busMenu('EDSEL', transitOptions('EDSEL')); } });
 
   // ======================= EDSEL PLANT FLOORS (maze) =======================
   var FLOORS = 5, floors = {};
@@ -1198,7 +1198,16 @@
     robot: makeRobot, toast: toast
   });
   window.ConveyorModules.provide('bar.host', barHost);
-  function barBusOptions() { return barHost.busOptions(); }
+  // R177: the public bus network and personal terminal share one destination directory.
+  function transitOptions(stop) {
+    var destinations=[
+      ['THE CONVEYOR CLUB',function(instant){return enter(lot,31.0,20.9,.08,'THE BUS DROPS YOU BACK AT THE CLUB.',instant===true);}],
+      ['EDSEL MOTOR WORKS',function(instant){return enter(lot,YX+26.5,20.9,.45,'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.',instant===true);}],
+      ['THE BIG CITY',toCityByBus],["LITTLE NAPOLEON'S",toPizzaByBus],['CITY POST OFFICE',toPostByBus]
+    ].concat(barHost.busOptions());
+    var excluded={'CLUB':'THE CONVEYOR CLUB','EDSEL':'EDSEL MOTOR WORKS','BIG CITY':'THE BIG CITY'}[stop];
+    return destinations.filter(function(o){return o[0]!==excluded;});
+  }
   // Segment 03: single world-site registry. Future local site scripts can register
   // new shops/doors/colliders without editing this engine or getCity().
   var worldSites = window.ConveyorWorldContent;
@@ -1311,9 +1320,9 @@
       });
     });
   }
-  function toPostByBus() { var c = getCity(); enter(c, 91, 110.4, PI, 'THE BUS STOPS BY THE CITY POST OFFICE ON BANK STREET. VISIT THE COUNTER TO SIGN UP FOR A MAIL ROUTE.'); seenCity = true; }
-  function toPizzaByBus() { var c = getCity(); var v = c.pizza.view; enter(c, v.x, v.z, v.yaw, "THE BUS DROPS YOU ACROSS THE STREET FROM LITTLE NAPOLEON'S, ON 1ST AVE. CROSS AT THE CROSSWALK ON THE WALK SIGNAL."); seenCity = true; }
-  function toCityByBus() { var c = getCity(); enter(c, 87.5, 203.0, PI / 2, 'THE BUS DROPS YOU IN THE BIG CITY, ON THE OLD TOWN EDGE. WATCH FOR TRAFFIC.'); seenCity = true; }
+  function toPostByBus(instant) { var c = getCity(); var arrived=enter(c, 91, 110.4, PI, 'THE BUS STOPS BY THE CITY POST OFFICE ON BANK STREET. VISIT THE COUNTER TO SIGN UP FOR A MAIL ROUTE.',instant===true); if(arrived!==false)seenCity=true; return arrived; }
+  function toPizzaByBus(instant) { var c = getCity(); var v = c.pizza.view; var arrived=enter(c, v.x, v.z, v.yaw, "THE BUS DROPS YOU ACROSS THE STREET FROM LITTLE NAPOLEON'S, ON 1ST AVE. CROSS AT THE CROSSWALK ON THE WALK SIGNAL.",instant===true); if(arrived!==false)seenCity=true; return arrived; }
+  function toCityByBus(instant) { var c = getCity(); var arrived=enter(c, 87.5, 203.0, PI / 2, 'THE BUS DROPS YOU IN THE BIG CITY, ON THE OLD TOWN EDGE. WATCH FOR TRAFFIC.',instant===true); if(arrived!==false)seenCity=true; return arrived; }
   function rectZ(p, x, y0, y1, z0, z1) { p.push(x, y0, z0, x, y0, z1, x, y0, z1, x, y1, z1, x, y1, z1, x, y1, z0, x, y1, z0, x, y0, z0); }
   function rectXZ(p, x0, z0, x1, z1, y) { p.push(x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0); }
   var HIDE2 = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -1587,7 +1596,7 @@
     lv.triggers.push({ x0: CITY_CEMETERY.left, x1: CITY_CEMETERY.right, z0: CITY_CEMETERY.triggerZ, z1: 231.7, go: function () { var g = getGraveyard(); enter(g, g.northX, g.northSpawnZ, PI); } });
     lv.triggers.push({ x0: 136, x1: 148, z0: 231.2, z1: D2 + 6, go: function () { enter(lot, 93, -24.5, PI); } });
     lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, aim:busAim(91,202.7), text: 'F · FULL VIEW', busTerminal: true,
-      act: function () { busMenu('BIG CITY', [['THE CONVEYOR CLUB', function () { enter(lot, 31.0, 20.9, 0.08, 'THE BUS DROPS YOU BACK AT THE CLUB.'); }], ['EDSEL MOTOR WORKS', function () { enter(lot, YX + 26.5, 20.9, 0.45, 'THE BUS DROPS YOU AT THE OLD EDSEL PLANT.'); }], ["LITTLE NAPOLEON'S", toPizzaByBus], ["CITY POST OFFICE", toPostByBus]].concat(barBusOptions())); } });
+      act: function () { busMenu('BIG CITY', transitOptions('BIG CITY')); } });
     lv.honkT = 0; lv.ticketT = 0; lv.inter = {};
     lv.carById = {}; lv.cars.forEach(function (c) { lv.carById[c.id] = c; });
     return lv;
@@ -1691,7 +1700,7 @@
     return best;
   }
   function updateUsePrompt(){
-    curAct=menuOpen?null:selectUseTarget();curAim=null;
+    curAct=(menuOpen||personalOpen)?null:selectUseTarget();curAim=null;
     promptEl.textContent=curAct?curAct.text:'';promptEl.classList.toggle('on',!!curAct);
     if(!useBtn)useBtn=document.getElementById('t-use');
     if(useBtn)useBtn.classList.toggle('lit',!!curAct);
@@ -1754,7 +1763,12 @@
   sharedCore.hud.register('inventory',updInv);
   sharedCore.hud.register('cash',updateCash);
   var seenFloor = {};
-  function enter(lv, x, z, yaw, msg) {
+  function enter(lv, x, z, yaw, msg, instant) {
+    if(instant===true){
+      if(!ownerAuthorized||personalTravelProblem())return false;
+      var landing=personalLanding(lv,x,z);if(!landing)return false;x=landing[0];z=landing[1];
+      msg='PERSONAL TERMINAL · ARRIVED';
+    }
     var previousLevel = level;
     clearDinerSeat();
     impactCore.reset(); // never carry airborne player motion across a bus/door
@@ -1785,6 +1799,7 @@
     if (mapEditor && !mapEditor.hidden) return;
     if (menuOpen) { menuKey(e); return; }
     var k = e.key.toLowerCase();
+    if(k==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName||'')){e.preventDefault();if(!e.repeat&&!(window.ConveyorTapperUI&&ConveyorTapperUI.active()))openPersonal();return;}
     if(k==='f'){
       e.preventDefault();
       if(e.repeat||dinerFDown)return;
@@ -1830,7 +1845,7 @@
   addEventListener('keyup', function (e) { if(e.key.toLowerCase()==='f')dinerFDown=false; sharedCore.input.release(e.key); });
   addEventListener('blur', function () { dinerFDown=false; sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
   var drag = false, lx = 0, ly = 0, liftPointerStart=null;
-  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen || personalOpen) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag) return;
     if(liftPointerStart&&Math.hypot(e.clientX-liftPointerStart.x,e.clientY-liftPointerStart.y)>5)liftPointerStart.moved=true;
@@ -1845,7 +1860,7 @@
   function endDrag() { drag = false; liftPointerStart=null; }
   canvas.addEventListener('pointerup', function(e){
     var lift=level===lot&&!vehicleOn()&&window.ConveyorA2ElevatorAlcove;
-    if(lift&&liftPointerStart&&!liftPointerStart.moved&&e.button===0&&!menuOpen&&!(window.BOOTH&&BOOTH.active)&&lift.inside(me.x,me.z)!==null){
+    if(lift&&liftPointerStart&&!liftPointerStart.moved&&e.button===0&&!menuOpen&&!personalOpen&&!(window.BOOTH&&BOOTH.active)&&lift.inside(me.x,me.z)!==null){
       var rect=canvas.getBoundingClientRect();
       if(rect.width>0&&rect.height>0){
         var ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
@@ -1858,7 +1873,7 @@
   // Mouse ride controls are active ONLY while mounted, and only over the game canvas.
   // Use mousedown/up (not pointerdown/up) so simultaneous left+right buttons work.
   canvas.addEventListener('mousedown', function (e) {
-    if (!vehicleOn() || menuOpen || (window.BOOTH && BOOTH.active)) return;
+    if (!vehicleOn() || menuOpen || personalOpen || (window.BOOTH && BOOTH.active)) return;
     if (!vehicleCore.pointerDown(e.button,e.clientX)) return;
     e.preventDefault();
   });
@@ -2028,6 +2043,7 @@
   function resetMopedMotion(){ return vehicleCore.reset(); }
   function rideStep(dt){ return vehicleCore.step(dt); }
   function step(dt) {
+    if(personalOpen){moving=false;return;}
     if(dinerSeat){
       me.x=dinerSeat.seat.x;me.z=dinerSeat.seat.z;moving=false;me.bob=0;
       me.yaw+=((keys['a']||keys['q']||keys['arrowleft']?1:0)-(keys['d']||keys['e']||keys['arrowright']?1:0))*1.9*dt;
@@ -2159,7 +2175,7 @@
     return {route:r.id,next:transitTime(next),following:transitTime(next+r.interval),interval:r.interval};
   }
   function updateTransitSchedule() {
-    if(!menuOpen)return;var m=Math.floor(curTod(0)*1440);if(m===busMinute)return;busMinute=m;
+    if(!menuOpen||personalOpen)return;var m=Math.floor(curTod(0)*1440);if(m===busMinute)return;busMinute=m;
     document.getElementById('bm-clock').textContent=transitTime(m)+' / LOCAL';
     Array.from(document.getElementById('bm-list').children).forEach(function(b,i){var t=transitSchedule(menuOpts[i][0],m);b.querySelector('.bm-times').textContent='R'+t.route+'  '+t.next+' / '+t.following;});
   }
@@ -2176,20 +2192,34 @@
       busAnimation=busEl.animate([{transform:'translate('+left+'px,'+top+'px) scale('+Math.min(1,sw/w)+','+Math.min(1,sh/h)+')'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
     }
   }
-  function busMenu(stop,opts) {
-    if(menuOpen)return;menuOpen=true;busClosing=false;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
-    document.getElementById('bm-stop').textContent=stop+' / SERVICE DIRECTORY';
-    transitBoard(document.getElementById('bm-network'),stop,true);
+  function busMenu(stop,opts,personal) {
+    if(menuOpen)return;menuOpen=true;personalOpen=personal===true;busClosing=false;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
+    document.getElementById('bm-stop').textContent=personalOpen?'PERSONAL TERMINAL / TELEPORT':stop+' / SERVICE DIRECTORY';
+    document.getElementById('bm-clock').textContent=personalOpen?'INSTANT TRAVEL':'';
+    document.getElementById('bm-legend').textContent=personalOpen?'DESTINATION / SELECT TO TELEPORT':'DESTINATION / NEXT TWO SCHEDULED DEPARTURES';
+    document.getElementById('bm-info').textContent=personalOpen?'PERSONAL TERMINAL · OWNER TRAVEL':'LOCAL TIME · SCHEMATIC SCHEDULE · SELECT TO RIDE';
+    document.getElementById('bm-close').textContent=personalOpen?'T / ESC · RETURN TO STREET':'F / ESC · RETURN TO STREET';
+    personalForm.hidden=true;personalInput.value='';personalStatus.textContent='';pendingPersonal=null;
+    transitBoard(document.getElementById('bm-network'),personalOpen?'PERSONAL':stop,true);
     var list=document.getElementById('bm-list');list.textContent='';
-    opts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';b.append(name,times);b.addEventListener('click',function(){if(busClosing||!menuOpen)return;closeMenu();o[1]();});list.appendChild(b);});
-    updateTransitSchedule();busEl.classList.remove('hidden');busZoom(stop);list.firstChild.focus({preventScroll:true});
+    opts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';times.textContent=personalOpen?'TELEPORT':'';b.append(name,times);b.addEventListener('click',function(){chooseBusDestination(i);});list.appendChild(b);});
+    updateTransitSchedule();busEl.classList.remove('hidden');if(!personalOpen)busZoom(stop);list.firstChild.focus({preventScroll:true});updateUsePrompt();
+  }
+  function chooseBusDestination(i){
+    if(busClosing||!menuOpen||!menuOpts[i])return;
+    var go=menuOpts[i][1];
+    if(!personalOpen){closeMenu();go();return;}
+    if(!ownerAuthorized){pendingPersonal=i;personalForm.hidden=false;personalStatus.textContent='OWNER CODE REQUIRED FOR TELEPORT';personalInput.focus({preventScroll:true});return;}
+    var reason=personalTravelProblem();if(reason){personalForm.hidden=false;personalInput.hidden=true;personalForm.querySelector('button').hidden=true;personalStatus.textContent=reason;return;}
+    if(go(true)===false){personalForm.hidden=false;personalInput.hidden=true;personalForm.querySelector('button').hidden=true;personalStatus.textContent='ARRIVAL POINT BLOCKED · TRY AGAIN';return;}
+    closeMenu();updateUsePrompt();
   }
   // Immediate teardown is still used for travel and non-dismissal transitions.
   function closeMenu() {
     var animation=busAnimation;busAnimation=null;busClosing=false;
     if(animation){animation.onfinish=null;animation.oncancel=null;animation.cancel();}
     if(busEl.getAnimations)busEl.getAnimations().forEach(function(a){a.cancel();});
-    menuOpen=false;menuOpts=[];busEl.classList.add('hidden');
+    menuOpen=false;personalOpen=false;pendingPersonal=null;personalForm.hidden=true;personalInput.value='';busEl.classList.add('hidden');
     busEl.querySelectorAll('button').forEach(function(b){b.disabled=false;});
     sharedCore.input.clear();canvas.focus&&canvas.focus({preventScroll:true});
   }
@@ -2224,6 +2254,8 @@
   function menuKey(e) {
     // F is a toggle for the transit terminal. Share the world F latch so
     // holding F through the opening or closing transition never toggles twice.
+    if(personalOpen&&e.key.toLowerCase()==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(!e.repeat)dismissBusMenu();return;}
+    if(personalOpen&&e.target===personalInput&&e.key!=='Escape'&&e.key!=='Tab')return;
     if (e.key.toLowerCase() === 'f') {
       e.preventDefault();
       if (e.repeat || dinerFDown) return;
@@ -2233,11 +2265,65 @@
     }
     if(busClosing){e.preventDefault();return;}
     var n = parseInt(e.key, 10);
-    if (n >= 1 && n <= menuOpts.length) { var go = menuOpts[n - 1][1]; closeMenu(); go(); }
+    if (n >= 1 && n <= menuOpts.length) { e.preventDefault();if(!e.repeat)chooseBusDestination(n-1); }
     else if (e.key === 'Escape') { e.preventDefault(); dismissBusMenu(); }
-    else if(e.key==='Tab') { var buttons=Array.from(busEl.querySelectorAll('button'));var i=buttons.indexOf(document.activeElement);if((!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();} }
+    else if(e.key==='Tab') { var buttons=Array.from(busEl.querySelectorAll('button,input')).filter(function(el){return !el.closest('[hidden]');});var i=buttons.indexOf(document.activeElement);if((!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();} }
   }
   document.getElementById('bm-close').addEventListener('click', dismissBusMenu);
+  // Personal terminal: local owner enrollment, not server/account authentication.
+  // Public assets contain only the digest of the private one-time activation code.
+  var personalOpen=false,ownerAuthorized=false,pendingPersonal=null;
+  var ownerDigest='793969126279e67ca64cee5d7908115d3f5a22df76235aa11d24346c838f973d',ownerKey='ccv-personal-terminal-owner-v1';
+  var personalForm=document.getElementById('bm-owner'),personalInput=document.getElementById('bm-owner-code'),personalStatus=document.getElementById('bm-owner-status');
+  // SHA-256 for the fixed 32-character ASCII enrollment code. The fallback
+  // handles non-secure local cartridge origins where WebCrypto is not exposed.
+  function localOwnerHash(code){
+    var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
+    function ro(v,n){return (v>>>n)|(v<<(32-n));}
+    for(var i=0;i<32;i++)w[i>>>2]|=code.charCodeAt(i)<<(24-8*(i%4));w[8]=0x80000000;w[15]=256;
+    for(i=16;i<64;i++){var x=w[i-15],y=w[i-2];w[i]=(w[i-16]+(ro(x,7)^ro(x,18)^(x>>>3))+w[i-7]+(ro(y,17)^ro(y,19)^(y>>>10)))>>>0;}
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(i=0;i<64;i++){var t1=(h+(ro(e,6)^ro(e,11)^ro(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((ro(a,2)^ro(a,13)^ro(a,22))+((a&b)^(a&c)^(b&c)))>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+    return [a,b,c,d,e,f,g,h].map(function(v,i){return ((v+H[i])>>>0).toString(16).padStart(8,'0');}).join('');
+  }
+  function checkOwner(code){return typeof code==='string'&&/^[a-f0-9]{32}$/.test(code)&&localOwnerHash(code)===ownerDigest;}
+  function personalTravelProblem(){
+    if(vehicleOn())return 'PARK OR DISMOUNT FIRST';
+    if(impactCore.active())return 'WAIT UNTIL YOU ARE BACK ON YOUR FEET';
+    if((JOB&&JOB.on)||(POST&&POST.active()))return 'FINISH YOUR ACTIVE WORK SHIFT FIRST';
+    if(dinerService&&dinerService.inspect().phase==='carried')return 'SET DOWN OR RETURN YOUR FOOD TRAY FIRST';
+    if(level.spaceExplorer)return 'EXIT THE SPACE EXPLORER FIRST';
+    return '';
+  }
+  function personalLanding(lv,x,z){
+    if(personalLandingClear(lv,x,z))return [x,z];
+    // Stay beside the existing arrival point, never jump across a street.
+    var sidewalk=lv===CITY&&Math.abs(x-nearest(CA,x))>=6&&Math.abs(z-nearest(CS,z))>=6;
+    var points=[];for(var ix=-6;ix<=6;ix++)for(var iz=-6;iz<=6;iz++){var dx=ix*.25,dz=iz*.25;if(dx*dx+dz*dz<=2.25)points.push([x+dx,z+dz,dx*dx+dz*dz]);}
+    points.sort(function(a,b){return a[2]-b[2];});
+    return points.find(function(p){return (!sidewalk||(Math.abs(p[0]-nearest(CA,p[0]))>=6.15&&Math.abs(p[1]-nearest(CS,p[1]))>=6.15))&&personalLandingClear(lv,p[0],p[1]);})||null;
+  }
+  function personalLandingClear(lv,x,z){
+    var r=.32;
+    if(lv.solids.some(function(s){return x>s[0]-r&&x<s[1]+r&&z>s[2]-r&&z<s[3]+r;}))return false;
+    if(lv.triggers.some(function(t){return x>t.x0-r&&x<t.x1+r&&z>t.z0-r&&z<t.z1+r;}))return false;
+    return !(lv.cars||[]).some(function(c){var p=c.g.position,diag=Math.abs(c.hx)>.3&&Math.abs(c.hz)>.3,alongX=Math.abs(c.hx)>Math.abs(c.hz),ex=diag?1.5:alongX?1.8:.95,ez=diag?1.5:alongX?.95:1.8;return Math.abs(x-p.x)<ex+r&&Math.abs(z-p.z)<ez+r;});
+  }
+  function openPersonal(){
+    if(menuOpen)return;
+    var saved=null;try{saved=localStorage.getItem(ownerKey);}catch(_){}
+    if(!ownerAuthorized)ownerAuthorized=checkOwner(saved);
+    personalInput.hidden=false;personalForm.querySelector('button').hidden=false;
+    busMenu('PERSONAL',transitOptions(),true);
+  }
+  personalForm.addEventListener('submit',function(e){
+    e.preventDefault();if(!personalOpen||ownerAuthorized)return;
+    var code=personalInput.value.trim().toLowerCase();personalInput.value='';
+    if(!checkOwner(code)){personalStatus.textContent='INVALID OWNER CODE';personalInput.focus();return;}
+    ownerAuthorized=true;try{localStorage.setItem(ownerKey,code);}catch(_){}
+    personalForm.hidden=true;var i=pendingPersonal;pendingPersonal=null;if(i!==null)chooseBusDestination(i);
+  });
   buildAvatar();
 
   function soundFrame() {
@@ -2273,7 +2359,7 @@
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
-    for (var i = 0; !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
+    for (var i = 0; !personalOpen && !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     // Keep elevator mechanics independent of whether the player is looking at them.
     if(level===lot&&window.ConveyorA2ElevatorAlcove){
       window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});

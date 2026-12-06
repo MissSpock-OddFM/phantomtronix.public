@@ -36,8 +36,8 @@
       finance.saves.write('bar', BAR_STATS); // legacy mirrored save; old cartridges can still read it
     }
     function barSchedule() { return tapper.daily(); }
-    function barBusOptions() { return BAR_SPOTS.map(function (v, i) { return [v.name, function () { toBarByBus(i); }]; }); }
-    function toBarByBus(i) { var b = BAR_SPOTS[i]; enter(getCity(), b.doorX, b.z, b.face > 0 ? -PI / 2 : PI / 2, 'THE BUS DROPS YOU AT ' + b.name + '. ASK THE BARTENDER IF THEY ARE HIRING TODAY.'); host.setSeenCity(true); }
+    function barBusOptions() { return BAR_SPOTS.map(function (v, i) { return [v.name, function (instant) { return toBarByBus(i,instant===true); }]; }); }
+    function toBarByBus(i,instant) { var b = BAR_SPOTS[i]; var arrived=enter(getCity(), b.doorX, b.z, b.face > 0 ? -PI / 2 : PI / 2, 'THE BUS DROPS YOU AT ' + b.name + '. ASK THE BARTENDER IF THEY ARE HIRING TODAY.',instant===true); if(arrived!==false)host.setSeenCity(true);return arrived; }
     function buildBarsOutside(lv) {
       withLevel(lv, function () {
         lv.bars = [];
