@@ -227,30 +227,39 @@
     });}
     return {negotiate,getVolume:()=>call('getVolume',[]),setVolume:v=>call('setVolume',[v]),snapshot:()=>({apiSeen,origin}),dispose(){closed=true;apiResolve?.();win.removeEventListener('message',receive);for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('VOLUME_BRIDGE_CLOSED'));}pending.clear();}};
   }
-  function createVolumeControl(widget,timeout=2000){
-    let state='unknown',value=null,original=null,reason='';
+  // R194: a paused widget can acknowledge a write without having an active
+  // media engine. Stage the gain before playback, then verify after playback.
+  // Readbacks are sampled over a bounded settling window, not a single race.
+  function createVolumeControl(widget,timeout=1800,wait=ms=>new Promise(r=>setTimeout(r,ms))){
+    let state='unknown',value=null,original=null,reason='',staged=null,requested=null,reads=[],lastResponse=null,originalRead=false;
     const deadline=p=>{let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('VOLUME_TIMEOUT')),timeout);})]).finally(()=>clearTimeout(t));};
-    async function read(){const v=await deadline(widget.getVolume());if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1)throw Error('INVALID_VOLUME_READBACK');return v;}
-    async function write(v){const response=await deadline(widget.setVolume(v));if(response===false)throw Error('VOLUME_REJECTED');const actual=await read();if(Math.abs(actual-v)>.021)throw Error('VOLUME_READBACK_MISMATCH');value=actual;return true;}
+    const safeValue=v=>typeof v==='number'&&Number.isFinite(v)?v:v===null?'null':typeof v==='undefined'?'undefined':typeof v==='boolean'?v:typeof v;
+    async function read(){const v=await deadline(widget.getVolume());reads.push(safeValue(v));if(reads.length>5)reads.shift();if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1)throw Error('INVALID_VOLUME_READBACK');return v;}
+    async function command(v){requested=v;const response=await deadline(widget.setVolume(v));lastResponse=safeValue(response);if(response===false)throw Error('VOLUME_REJECTED');}
+    async function remember(){if(originalRead)return;originalRead=true;try{original=await read();}catch(_){original=null;}}
+    function methods(){if(typeof widget.setVolume!=='function'||typeof widget.getVolume!=='function')throw Error('VOLUME_METHODS_NOT_EXPOSED');}
+    function targetGain(target,outside){return Math.round(Math.min(outside?.14:1,clamp(target))*100)/100;}
+    async function stage(target,outside=false){
+      try{methods();await remember();const v=targetGain(target,outside);await command(v);staged=v;state='staged';reason='';return true;}
+      catch(e){reason=String(e?.message||e).slice(0,90);return false;}
+    }
     async function apply(target,outside=false){
       if(state==='unavailable')return false;
       try{
-        if(state==='unknown'){
-          if(typeof widget.setVolume!=='function'||typeof widget.getVolume!=='function')throw Error('VOLUME_METHODS_NOT_EXPOSED');
-          // Some players have no readable initial gain until it has been set.
-          // Do not require that initial read before attempting a safe attenuation.
-          try{original=await read();}catch(_){original=null;}
-          await write(Math.round(Math.min(outside ? .14 : 1,clamp(target))*100)/100);
-          if(outside&&value>.140001)throw Error('OUTDOOR_VOLUME_CAP_NOT_CONFIRMED');
-          state='available';return true;
+        methods();await remember();const v=state==='available'?nextVolume(value,target,outside):targetGain(target,outside);
+        if(state==='available'&&Math.abs(v-value)<.004&&(!outside||value<=.140001))return true;
+        await command(v);reads=[];
+        for(const ms of [0,120,280,600]){
+          if(ms)await wait(ms);
+          let actual;try{actual=await read();}catch(e){if(String(e?.message)==='VOLUME_TIMEOUT')throw e;continue;}
+          // Strict outdoor ceiling, with tolerance only for ordinary rounding.
+          if(Math.abs(actual-v)<=.021&&(!outside||actual<=.140001)){value=actual;state='available';reason='';return true;}
         }
-        const v=nextVolume(value,target,outside);
-        if(Math.abs(v-value)<.004)return true;
-        await write(v);if(outside&&value>.140001)throw Error('OUTDOOR_VOLUME_CAP_NOT_CONFIRMED');return true;
+        throw Error('VOLUME_READBACK_MISMATCH');
       }catch(e){state='unavailable';reason=String(e?.message||e).slice(0,90);return false;}
     }
     async function restore(){if(typeof widget.setVolume!=='function')return;try{await deadline(widget.setVolume(original===null?1:original));}catch(_){}}
-    return Object.freeze({apply,restore,snapshot:()=>({state,value,reason})});
+    return Object.freeze({stage,apply,restore,recheck:()=>{if(state==='available')state='staged';},snapshot:()=>({state,value,reason,staged,requested,reads:[...reads],lastResponse})});
   }
   return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,createWidgetVolumeBridge,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
 });
