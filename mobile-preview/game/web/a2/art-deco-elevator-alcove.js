@@ -1,12 +1,18 @@
-/* R163D — Boardable Art Deco lifts. Access is checked only at cabin buttons.
+/* R163F — 23 floors and three basements; boardable Art Deco lifts. Access is checked only at cabin buttons.
  * No keys issued or upper-floor destinations constructed.
  * Shared original Riverfront world.
  */
 (function(scope){
 'use strict';
-const ID='art-deco-elevator-alcove',VERSION='0.3.0';
+const ID='art-deco-elevator-alcove',VERSION='0.4.1';
 const DEFAULT_POSITION=Object.freeze({x:17,y:0,z:-3.2});
 const ENVELOPE=Object.freeze({width:4.13,depth:5.16,height:4.22});
+const FLOORS=Object.freeze([-3,-2,-1,...Array.from({length:23},(_,i)=>i+1)]);
+const LOBBY=FLOORS.indexOf(1);
+const floorLabel=n=>n<0?'B'+(-n):String(n);
+const FONT={
+ '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],'3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],'6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111'],
+ B:['110','101','110','101','110'],K:['101','101','110','101','101'],E:['111','100','110','100','111'],Y:['101','101','010','010','010'],R:['110','101','110','101','101'],Q:['111','101','101','111','001'],U:['101','101','101','101','111'],I:['111','010','010','010','111'],D:['110','101','101','101','110'],' ':['000','000','000','000','000']};
 const BAY_CENTRES=Object.freeze([1.30,3.78]);
 const MATERIALS=Object.freeze({
  bronze:0x9b713d,brass:0xefc776,walnut:0x412923,
@@ -111,7 +117,32 @@ function create(THREE){
   }
   box('indicator-brass-frame',x-.17,centre,.10,1.08,3.21,.36,'brass');
   box('indicator-black-face',x-.235,centre,.035,1.00,3.245,.29,'walnut');
-  const positions=Array.from({length:5},(_,i)=>lamp('car-position-'+(i+1),centre+(i-2)*.105,3.38,.074,.105,0x443c2e,0xffd66f));
+  // World-space glyphs: no canvas, external textures, or HUD elements.
+  function lettering(role,text,z,y,pixel,px,color,dynamic=false){
+   if(!dynamic){
+    const shapes=[];
+    for(let c=0;c<text.length;c++)for(let row=0;row<5;row++)for(let col=0;col<3;col++){
+     if(FONT[text[c]][row][col]!=='1')continue;
+     const u=(4*c+col-(4*text.length-2)/2)*pixel,v=(2-row)*pixel,r=pixel*.43;
+     const shape=new THREE.Shape();shape.moveTo(u-r,v-r);shape.lineTo(u+r,v-r);shape.lineTo(u+r,v+r);shape.lineTo(u-r,v+r);shape.closePath();shapes.push(shape);
+    }
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shapes),new THREE.MeshBasicMaterial({color}));
+    mesh.name=role+'-engraved';mesh.position.set(px-.018,y,z);mesh.rotation.y=-Math.PI/2;root.add(mesh);return;
+   }
+   const chars=[];
+   for(let c=0;c<text.length;c++){
+    const grid=[];
+    for(let row=0;row<5;row++)for(let col=0;col<3;col++){
+     const on=FONT[text[c]][row][col]==='1';
+     if(!dynamic&&!on)continue;
+     const dot=lamp(role+'-'+c+'-'+row+'-'+col,z+(4*c+col-(4*text.length-2)/2)*pixel,y+(2-row)*pixel,pixel*.86,pixel*.86,0x302a20,color,px);
+     dot.set(on);grid.push({row,col,dot});
+    }
+    chars.push(grid);
+   }
+   return {set(value){value=value.padStart(chars.length,' ');chars.forEach((g,c)=>g.forEach(({row,col,dot})=>dot.set(FONT[value[c]][row][col]==='1')));}};
+  }
+  const positions=lettering('car-position-digit','  ',centre,3.38,.038,x-.275,0xffd66f,true);
   function arrow(z,up){
    const pixels=[[0,1],[-1,0],[0,0],[1,0],[0,-1],[0,-2]];
    return pixels.map(([dx,dy])=>lamp(up?'direction-up':'direction-down',z+dx*.04,3.39+(up?dy:-dy)*.04,.034,.034,0x302a20,0xffd66f));
@@ -123,26 +154,24 @@ function create(THREE){
   const button=lamp('call-button',panelZ,1.32,.115,.115,0x8e7440,0xffdf88);
   // A numbered, physical car panel. No key restriction on the lobby call.
   const panelX=3.88;
-  box('cabin-panel-brass-frame',panelX+.05,centre,.10,.70,.99,1.07,'brass');
-  box('cabin-panel-dark-face',panelX,centre,.04,.62,1.03,.99,'walnut');
+  box('cabin-panel-brass-frame',panelX+.05,centre,.10,.95,.77,1.66,'brass');
+  box('cabin-panel-dark-face',panelX,centre,.04,.89,.81,1.58,'walnut');
   const buttons=[];
-  const glyphs=['','bc','abdeg','abcdg','bcfg','acdfg'];
-  const segments={a:[0,.048,.052,.009],b:[.030,.025,.009,.045],c:[.030,-.025,.009,.045],d:[0,-.048,.052,.009],e:[-.030,-.025,.009,.045],f:[-.030,.025,.009,.045],g:[0,0,.052,.009]};
-  for(let n=1;n<=5;n++){
-   const z=centre+(n%2===1?-.145:.145),y=1.84-Math.floor((n-1)/2)*.20;
-   const light=lamp('cabin-floor-button-'+n,z,y,.184,.16,0x665238,0xd4a15b,panelX-.04);
-   for(const seg of glyphs[n]){const [dz,dy,w,h]=segments[seg];lamp('floor-digit-'+n+'-'+seg,z+dz,y+dy,w,h,0xffedc4,0xffedc4,panelX-.065);}
+  // Four columns, seven rows (top pair centered), basement levels at the bottom. Every floor has
+  // its own physical button and hit region; there is no 13th-floor omission.
+  for(const [i,n] of FLOORS.entries()){
+   const row=Math.floor(i/4), rowCount=Math.min(4,FLOORS.length-row*4);
+   const z=centre+((i%4)-(rowCount-1)/2)*.205,y=1.25+row*.166;
+   const light=lamp('cabin-floor-button-'+floorLabel(n),z,y,.182,.144,0x665238,0xd4a15b,panelX-.04);
+   lettering('floor-digit-'+floorLabel(n),floorLabel(n),z,y,.021,panelX-.067,0xffedc4);
    buttons.push({n,z,y,light});
   }
-  box('cabin-key-slot-rim',panelX-.035,centre-.125,.065,.13,1.11,.15,'brass');
-  const slot=lamp('cabin-key-slot',centre-.125,1.185,.028,.092,0x171719,0x171719,panelX-.078);
-  const denied=lamp('cabin-key-required-lamp',centre+.13,1.185,.15,.085,0x381c1c,0xff2929,panelX-.075);
-  // A small engraved key silhouette beside the lamp (all world geometry).
-  lamp('key-symbol-ring',centre-.19,1.34,.056,.055,0xe6d2a8,0xe6d2a8,panelX-.065);
-  lamp('key-symbol-stem',centre-.11,1.34,.112,.018,0xe6d2a8,0xe6d2a8,panelX-.065);
-  lamp('key-symbol-tooth',centre-.065,1.32,.016,.045,0xe6d2a8,0xe6d2a8,panelX-.065);
+  box('cabin-key-slot-rim',panelX-.035,centre-.125,.065,.13,.86,.15,'brass');
+  lamp('cabin-key-slot',centre-.125,.935,.028,.092,0x171719,0x171719,panelX-.078);
+  const denied=lamp('cabin-key-required-lamp',centre+.13,.935,.15,.085,0x381c1c,0xff2929,panelX-.075);
+  lettering('cabin-key-required-label','KEY REQUIRED',centre,1.105,.0175,panelX-.067,0xffedc4);
   controls.push({bay,centre,panelZ,positions,up,down,button,denied,buttons,leaves,panelX,
-   state:'idle',floor:bay?3:1.8,dir:bay?-1:1,open:0,wait:0,deniedUntil:-1,deniedAt:-1,pressed:0});
+   state:'idle',floor:bay?10:5.8,dir:bay?-1:1,open:0,wait:0,deniedUntil:-1,deniedAt:-1,pressed:0});
  }
  // Wall pilasters and sconces create an intimate, NOT grand reception setting.
  for(const z of [.12,2.55,5.03]){
@@ -176,13 +205,13 @@ function create(THREE){
   for(const c of controls){
    const occupied=doorwayOccupied(c,x,z);let direction=0;
    if(c.state==='idle'){
-    c.floor+=c.dir*dt*.48;
-    if(c.floor>=4){c.floor=4;c.dir=-1;}else if(c.floor<=0){c.floor=0;c.dir=1;}
+    c.floor+=c.dir*dt*1.35;
+    if(c.floor>=FLOORS.length-1){c.floor=FLOORS.length-1;c.dir=-1;}else if(c.floor<=0){c.floor=0;c.dir=1;}
     direction=c.dir;
    }else if(c.state==='called'){
-    if(c.floor>0){c.floor=Math.max(0,c.floor-dt*1.1);direction=-1;}
+    if(c.floor>LOBBY){c.floor=Math.max(LOBBY,c.floor-dt*2.7);direction=-1;}else if(c.floor<LOBBY){c.floor=Math.min(LOBBY,c.floor+dt*2.7);direction=1;}
     c.wait-=dt;
-    if(c.floor===0&&c.wait<=0){c.state='opening';if(onArrival)onArrival(c.bay);}
+    if(c.floor===LOBBY&&c.wait<=0){c.state='opening';if(onArrival)onArrival(c.bay);}
    }else if(c.state==='opening'){
     setDoor(c,c.open+dt/1.1);if(c.open===1){c.state='open';c.wait=5;}
    }else if(c.state==='open'){
@@ -191,7 +220,7 @@ function create(THREE){
    }else if(c.state==='closing'){
     if(occupied)c.state='opening';else{setDoor(c,c.open-dt/1.1);if(c.open===0){c.state='idle';c.dir=1;}}
    }
-   c.positions.forEach((p,i)=>p.set(i===Math.round(c.floor)));
+   const shown=floorLabel(FLOORS[Math.round(c.floor)]);if(c.shown!==shown){c.positions.set(shown);c.shown=shown;}
    c.up.forEach(p=>p.set(direction>0));c.down.forEach(p=>p.set(direction<0));
    c.button.set(c.state==='called'||c.state==='opening');
    const denied=now<c.deniedUntil;
@@ -220,11 +249,11 @@ function create(THREE){
   const bay=inside(x,z),c=controls[bay];if(bay===null||!c||direction.x<=.001)return null;
   const d=(c.panelX-.065-origin.x)/direction.x;if(d<0||d>3)return null;
   const y=origin.y+d*direction.y,hitZ=origin.z+d*direction.z;
-  const hit=c.buttons.find(b=>Math.abs(b.y-y)<.085&&Math.abs(b.z-hitZ)<.10);
+  const hit=c.buttons.find(b=>Math.abs(b.y-y)<.072&&Math.abs(b.z-hitZ)<.091);
   return hit?hit.n:null;
  }
  const report=Object.freeze({id:ID,version:VERSION,restrictedElevators:2,callStations:2,animatedIndicators:true,
-  boardableCabins:2,interiorFloorButtons:10,accessRequiresKey:true,keysIssued:0,upperDestinationsImplemented:false,
+  boardableCabins:2,interiorFloorButtons:2*FLOORS.length,floorsPerCar:FLOORS.length,floorLabels:Object.freeze(FLOORS.map(floorLabel)),accessRequiresKey:true,keysIssued:0,upperDestinationsImplemented:false,
   hostCollisionRegistrations:colliders.length,hostTriggerRegistrations:0,oldReceptionLobbyUsed:false,windowCountOwned:0,
   pieces:boxes.length,worldSceneOnly:true});
  frame(0);
@@ -234,7 +263,7 @@ function create(THREE){
 const MODEL=Object.freeze({
  id:ID,version:VERSION,format:'procedural-threejs',
  defaultPosition:DEFAULT_POSITION,envelope:ENVELOPE,
- elevatorBayCentres:BAY_CENTRES,
+ elevatorBayCentres:BAY_CENTRES,floors:FLOORS,
  collisionLocal:Object.freeze([]),triggersLocal:Object.freeze([]),
  create,
  mount(THREE,scene,opts={}){

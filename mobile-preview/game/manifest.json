@@ -6,7 +6,7 @@
   "enabled": true,
   "entry": "web/index.html",
   "files": {
-    "web/a2/art-deco-elevator-alcove.js": "f019c93b8e7172cb1b58e08e5ddccd3d90ebc7baa5905896d19c43a81b7f9a3d",
+    "web/a2/art-deco-elevator-alcove.js": "f69c66bb77c14d2cf38ec327c4be798229ca7e9bbd8da4e921e4e9971094c89b",
     "web/a2/compact-club-coat-host.js": "cfb9b374aa1e93ae32fdc92926315f8d3f1dbd40132765d69f248d235bceb942",
     "web/a2/compact-club-coat.js": "3bc601f733881acf29680ce62da8dea328b554be0c38284a697fb183c4ca949e",
     "web/a2/diner-furnishing-host.js": "e2740313404abde0c8922d831699671664042bf869d598b374ee0bea56f2c7f7",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.61"
+  "version": "28.3.62"
 }
