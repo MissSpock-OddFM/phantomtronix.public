@@ -1,0 +1,8 @@
+{
+  "schema": "clink.cartridge.companion-permissions.v1",
+  "cartridgeId": "conveyor-club",
+  "powers": [
+    "context"
+  ],
+  "reason": "Share current in-game location, position, movement, camera mode, world time and weather with the native companion. Read-only awareness."
+}

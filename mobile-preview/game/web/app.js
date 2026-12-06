@@ -3217,6 +3217,36 @@
   streetModelHost().finishDirect();
   updInv(); loop();
 
+  // R161H world-awareness publisher. Context only; no actions or provider calls.
+  (function startCompanionWorldAwareness(){
+    var bridge = window.clinkCompanion;
+    if (!bridge || bridge.version !== 1 || typeof bridge.setContext !== 'function') return;
+    var previous = null, stopped = false;
+    window.addEventListener('pagehide', function(){ stopped = true; }, {once:true});
+    function snapshot(){
+      var zone = level.zoneName ? level.zoneName(me.x, me.z) : level.name;
+      var terminal = level.interacts.some(function(it){return it.busTerminal === true && me.x > it.x0 && me.x < it.x1 && me.z > it.z0 && me.z < it.z1;});
+      var now = performance.now(), motion = 'unknown';
+      if(previous && previous.level===level && now>previous.t && now-previous.t<7000) motion = Math.hypot(me.x-previous.x, me.z-previous.z)>0.12 ? 'moving' : 'stationary';
+      previous = {level:level,x:me.x,z:me.z,t:now};
+      var minute = Math.floor(curTod(0)*1440)%1440;
+      var weather = ENV.weather==='auto' ? ENV.wAuto : ENV.weather;
+      return {schema:'clink.cartridge.world-awareness.v1',location:zone,level:level.name,
+        position:{x:+me.x.toFixed(2),z:+me.z.toFixed(2)},motion:motion,camera:view,
+        worldTime:String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'),
+        weather:['clear','rain','storm','fog','snow'].indexOf(weather)>=0?weather:'unknown',atTransitTerminal:terminal};
+    }
+    async function publish(){
+      if(stopped)return;
+      try {
+        var result=await bridge.setContext(snapshot());
+        if(!result || result.ok!==true){stopped=true;return;} // denial/failure: no retry or repeated consent
+      } catch(_){stopped=true;return;}
+      if(!stopped)setTimeout(publish,2500);
+    }
+    setTimeout(publish,1000);
+  })();
+
   window.CLUB = {
     massModelPlacements:function(){getCity();return streetModelHost().snapshot().concat(roofModelHost().snapshot()).concat(buildingModelHost().snapshot()).concat(siteModelHost().snapshot()).concat(interiorModelHost().snapshot()).concat(amusementHost.modelPlacements());},
     streetModelPlacements: function(){ getCity(); return streetModelHost().snapshot(); },

@@ -16,12 +16,13 @@
     "web/a2/reversible-facade-adapter.js": "39ea7ed152a085ba2d319a9c3aee51d762499ec553cff645d0780ec7e379bca0",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "e1fe83c707256b40a1c4e2a70180e16956cfd91742df50ec4ad8184a73a8ec3a",
-    "web/app.js": "250718ec4476a5a776a48790260db69501f7712f66a6be79fea1eeaf16b4f3b0",
+    "web/app.js": "47b538c2cb93d17570e17741f7e558ce47f653667b63a2645881ee319d11725e",
     "web/bar-host.js": "61ae382528e1578d955672eec5a5b09bda4e27b17835b0ad117a628105634c61",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
     "web/business-core.js": "382fbfe0a3fc2da268f77991d10f214ca5e8ba7bb9e5262e6323f32623b720d3",
     "web/charkit.js": "ebaf21883908534600c68cf1bfe6a13ae6115963c81427d0d8ff527f9652a33b",
+    "web/clink-companion-permissions.json": "9f4dbe9fdd32aa0040f2e01cda2bfd79c5a59abb1dc5fbd405db0bdf3eb972c3",
     "web/commercial-models.js": "2b1fa166e325caaaf00ad3011dfa4b9f3430b451c469679a6b6bd6b3781750ff",
     "web/detail-models.js": "ae79922c5ab3bc5bff2f412efbb04d5a3aab161359dbf362dae235e670a13bb9",
     "web/dj-footer.html": "45b28a345a9242634b18e5b91315ab2dfd55eed7d0dc8dbbf1699bfc0b8c3673",
@@ -86,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.49"
+  "version": "28.3.50"
 }
