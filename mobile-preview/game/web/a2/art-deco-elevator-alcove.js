@@ -74,6 +74,12 @@ function create(THREE){
  box('ceiling-inset',2,2.38,3.54,7.03,4.015,.022,'walnut');
  box('ceiling-chevron-a',2,2.59,2.68,.072,3.988,.03,'brass',Math.PI/7);
  box('ceiling-chevron-b',2,2.59,2.68,.072,3.988,.03,'brass',-Math.PI/7);
+ // R176: enclose the non-travelling shafts up to the existing room ceiling.
+ // These are overhead infills only; all sliding leaves, cabin ceilings and
+ // ground-level collision references remain exactly as before.
+ for(const z of [-1.28,6.04])box('shaft-side-upper-infill',(FRONT+BACK)/2,z,BACK-FRONT+.12,.12,2.91,1.46,'walnut');
+ box('shaft-rear-upper-infill',BACK,2.38,.12,7.44,2.91,1.46,'walnut');
+ box('shaft-front-upper-infill',FRONT-.09,2.38,.24,7.44,4.0,.37,'walnut');
  // Expand outward into the unused space and move the fronts forward.
  // The cabins are 2.70 units deep; the east party wall and nightclub stay untouched.
  for(const [a,b] of [[-1.28,.48],[2.12,2.96],[4.60,6.04]]){

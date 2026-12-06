@@ -164,6 +164,53 @@ function install({THREE:T,lot,hotel,furniture,notify}){
   const stack=new T.Group();g.add(stack);stack.position.y=1.13;stacks.push(stack);
   lot.solids.push([b.x-.39,b.x+.39,b.z-.42,b.z+.42]);
  });
+ // R176: three decorative, non-interactive arcade cabinets beside the east
+ // tray-return station. Their physical footprints participate in normal
+ // player and carried-tray collision checks. Fronts face the public aisle.
+ const arcade=new T.Group();arcade.name='AUTOMATON DINER — ARCADE NOOK';root.add(arcade);
+ const games=[{title:'NEON ORBIT',accent:0x45cad9,z:-7.35,style:0},{title:'ROBOT RALLY',accent:0xffbb54,z:-6.25,style:1},{title:'GHOST MAZE',accent:0xd779f2,z:-5.15,style:2}];
+ function arcadeArt(g,game){
+  const c=document.createElement('canvas');c.width=256;c.height=224;const ctx=c.getContext('2d');
+  const accent='#'+game.accent.toString(16).padStart(6,'0');
+  function px(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
+  px(0,0,256,224,'#070d1d');
+  ctx.fillStyle=accent;ctx.font='bold 17px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('HIGH SCORE 02300',128,16);
+  if(game.style===0){
+   for(let i=0;i<32;i++)px(12+(i*47)%232,30+(i*31)%155,2+(i%2),2,'#bccdd8');
+   for(let row=0;row<3;row++)for(let col=0;col<6;col++){const x=27+col*36,y=48+row*24;px(x,y,18,8,accent);px(x+4,y-4,10,16,accent);px(x+5,y+2,3,3,'#070d1d');px(x+11,y+2,3,3,'#070d1d');}
+   px(116,166,24,10,'#fff5b4');px(124,156,8,20,'#fff5b4');px(129,137,2,9,'#f3fcff');
+  }else if(game.style===1){
+   for(let i=0;i<10;i++){let y=39+i*14,w=24+i*20;px(128-w/2,y,w,14,'#323d49');px(128-w/2,y,4,14,accent);px(128+w/2-4,y,4,14,accent);if(i%2===0)px(126,y,4,8,'#faf1ba');}
+   px(109,155,38,23,'#e85443');px(117,148,22,10,'#d7eff2');for(const x of [105,145])px(x,164,6,13,'#030507');px(146,93,15,12,'#57d5cb');
+  }else{
+   for(let i=0;i<5;i++){let x=22+i*40;px(x,43,27,6,accent);px(x,70,6,30,accent);px(x+18,100,24,6,accent);px(x+12,130,6,36,accent);px(x,177,28,6,accent);}
+   for(let i=0;i<12;i++)px(24+i*18,61,3,3,'#ffecb6');for(let i=0;i<12;i++)px(24+i*18,117,3,3,'#ffecb6');
+   px(77,106,14,14,'#ffce57');px(87,111,5,4,'#070d1d');px(158,145,16,14,'#f47a9d');px(161,149,4,4,'#fff');px(168,149,4,4,'#fff');
+  }
+  ctx.fillStyle='#f9ebce';ctx.font='bold 14px monospace';ctx.fillText('ATTRACT MODE',128,205);
+  const screen=new T.Mesh(new T.PlaneGeometry(.59,.52),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));screen.name='static attract screen';screen.position.set(0,1.39,.353);g.add(screen);
+ }
+ for(const game of games){
+  const g=new T.Group();g.name='ARCADE — '+game.title;g.position.set(20.64,0,game.z);g.rotation.y=-Math.PI/2;arcade.add(g);
+  const trim=new T.MeshLambertMaterial({color:game.accent});const glow=new T.MeshBasicMaterial({color:game.accent});
+  box(g,'cabinet plinth',0,.055,0,.91,.11,.84,'black');
+  box(g,'lower cabinet',0,.53,0,.84,.92,.78,'black');
+  box(g,'upper CRT housing',0,1.48,-.045,.84,.99,.69,'dark');
+  for(const side of [-1,1]){
+   box(g,'painted side panel',side*.435,.98,-.015,.035,1.87,.80,trim);
+   box(g,'vertical colored trim',side*.395,1.46,.325,.035,.92,.045,glow);
+  }
+  box(g,'coin door',0,.53,.397,.30,.34,.026,'steel');box(g,'coin slot',0,.61,.416,.105,.025,.015,'black');box(g,'coin return',0,.47,.416,.105,.045,.015,'black');
+  box(g,'CRT bezel',0,1.39,.320,.70,.65,.062,'black');arcadeArt(g,game);
+  box(g,'marquee case',0,2.02,.025,.88,.25,.78,'black');
+  box(g,'marquee lower light',0,1.89,.426,.78,.024,.025,glow);
+  sign(g,'game title',[game.title],0,2.02,.421,.78,.19);
+  box(g,'control deck',0,1.02,.412,.84,.14,.35,trim);
+  box(g,'joystick base',-.23,1.105,.43,.12,.028,.12,'black');box(g,'joystick shaft',-.23,1.16,.43,.035,.10,.035,'steel');
+  const stick=new T.Mesh(new T.SphereGeometry(.052,10,8),mats.red);stick.position.set(-.23,1.22,.43);stick.name='joystick ball';g.add(stick);
+  for(const [x,mat] of [[.06,'red'],[.19,'cream'],[.30,'teal']])cyl(g,'arcade push button',x,1.105,.44,.042,.035,mat);
+  lot.solids.push([20.64-.60,20.64+.42,game.z-.455,game.z+.455]);
+ }
  let phase='boot',order=null,route=[],after='',wait=0,clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0,prepTime=0;
  const parked=new Map();
  const pass=[12.7,-9.86],counter=[12.7,-3.18],kitchen=[16.2,-12.1],doorIn=[16.2,-11.35],doorOut=[16.2,-9.78];
