@@ -1,7 +1,7 @@
 {
-  "tag": "v28.3.74",
-  "version": "28.3.74",
+  "tag": "v28.3.75",
+  "version": "28.3.75",
   "entry": "game/web/index.html",
-  "cartridge_sha256": "1e76354f985fe7f5b4e6770122c26f769629f6ea4adcd474f2d0cc7234cebea2",
+  "cartridge_sha256": "3dd4e093a7a9bdb3908c656f340a28df056b38430a7a4bab2e786bd52cb084ac",
   "browser_status": "entrypoint-found"
 }

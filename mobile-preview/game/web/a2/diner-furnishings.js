@@ -61,14 +61,14 @@ function createSeating(){
  const occupants=new Map();
  const world=s=>Object.freeze({...s,x:s.x+ORIGIN.x,z:s.z+ORIGIN.z});
  const groups=GROUPS.map(g=>Object.freeze({...g,seats:Object.freeze(g.seats.map(world))}));
- function target(x,z,yaw,scoreAim){
+ function target(x,z,yaw,scoreAim,canSeat){
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;
   if(lx<=.54||lx>=DIMENSIONS.width-.54||lz<=.54||lz>=DIMENSIONS.depth-.54)return null;
   let best=null,score=Infinity;
   for(const g of groups){
    // Only the open aisle side of furniture is an approach. Never reach through a wall/table.
    if(g.id==='window-counter'?(lx<1.6||lx>10.1||lz<10.55||lz>11.85):(lx<4.32||lx>5.85||Math.abs(lz-g.centreZ)>1.30))continue;
-   const ranked=g.seats.filter(s=>!occupants.has(s.id)).map(s=>({s,d:Math.hypot(s.x-x,s.z-z)})).sort((a,b)=>a.d-b.d);
+   const ranked=g.seats.filter(s=>!occupants.has(s.id)&&(!canSeat||canSeat(s))).map(s=>({s,d:Math.hypot(s.x-x,s.z-z)})).sort((a,b)=>a.d-b.d);
    if(!ranked.length)continue;
    const nearest=ranked[0],dx=nearest.s.x-x,dz=nearest.s.z-z;
    if(nearest.d<.01||nearest.d>3.1)continue;

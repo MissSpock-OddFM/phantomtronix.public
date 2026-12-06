@@ -1630,7 +1630,7 @@
   // 22 degrees from the view axis. Approach/range gates remain independent.
   var USE_DOT=Math.cos(22*Math.PI/180);
   function interactionEye(){
-    var y=1.5+Math.sin(me.bob)*.035+impactCore.height()*.52;
+    var y=dinerSeat?dinerSeat.seat.eye:1.5+Math.sin(me.bob)*.035+impactCore.height()*.52;
     return {x:me.x,y:y+window.ConveyorRecovery.groundHeight(level,me.x,me.z),z:me.z,
       fx:-Math.sin(me.yaw)*Math.cos(me.pitch),fy:Math.sin(me.pitch),fz:-Math.cos(me.yaw)*Math.cos(me.pitch)};
   }
@@ -1651,7 +1651,7 @@
   function insideApproach(it){return me.x>it.x0&&me.x<it.x1&&me.z>it.z0&&me.z<it.z1;}
   function selectUseTarget(){
     // These are actions on the player's current state, not objects in the world.
-    if(dinerSeat)return {text:'F · STAND UP',act:standDiner,key:'stand',dinerSeat:true};
+    if(dinerSeat){var seatedBest=null,seatedEye=interactionEye();if(dinerService)for(var item of dinerService.itemTargets(dinerSeat)){var score=bestAim(item.aim,seatedEye);if(score&&betterUse(score,seatedBest))seatedBest={...item,...score};}return seatedBest||{text:'F · STAND UP',act:standDiner,key:'stand',dinerSeat:true};}
     if(mopedOn())return {text:'F · GET OFF THE MOPED',act:dismountMoped,key:'dismount'};
     if(postalDriving())return {text:'F · PARK THE POSTAL VAN',act:postInteractVan,key:'park'};
     if(impactCore.active())return null;
@@ -1702,16 +1702,18 @@
   }
   function clearDinerSeat(){
     if(!dinerSeat)return;
+    if(dinerService)dinerService.leave(dinerSeat);
     dinerSeating.release(dinerSeat.seat.id,me);view=dinerSeat.previousView;dinerSeat=null;
     sharedCore.input.clear();moving=false;me.bob=0;curAct=null;curAim=null;
   }
   function dinerSeatTarget(){
-    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw,function(points){return bestAim(points,interactionEye());}):null;
+    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw,function(points){return bestAim(points,interactionEye());},function(s){return !dinerService||dinerService.canSeat(s);}):null;
   }
   function sitDiner(groupId){
     var hit=dinerSeatTarget();if(!hit||hit.group.id!==groupId||!dinerSeating.reserve(hit.seat.id,me))return;
     dinerSeat={seat:hit.seat,group:hit.group,entry:{x:me.x,z:me.z},previousView:view};
     me.x=hit.seat.x;me.z=hit.seat.z;me.yaw=hit.seat.yaw;me.pitch=0;me.bob=0;
+    if(dinerService)dinerService.sit(dinerSeat);
     sharedCore.input.clear();moving=false;view='first';curAct=null;curAim=null;
   }
   function standDiner(){
@@ -2042,8 +2044,8 @@
     var dx = -Math.sin(me.yaw) * f * sp, dz = -Math.cos(me.yaw) * f * sp;
     var cv = onConveyor(me.x, me.z);
     if (cv) { dx += cv.dx * cv.speed * dt; dz += cv.dz * cv.speed * dt; }
-    if (!inSolid(me.x + dx, me.z, 0.32) && !carAt(me.x + dx, me.z, 0.32)) me.x += dx;
-    if (!inSolid(me.x, me.z + dz, 0.32) && !carAt(me.x, me.z + dz, 0.32)) me.z += dz;
+    if (!inSolid(me.x + dx, me.z, 0.32) && !carAt(me.x + dx, me.z, 0.32) && (level!==lot||!dinerService||dinerService.allowsStep(me.x,me.z,me.x+dx,me.z,me.yaw))) me.x += dx;
+    if (!inSolid(me.x, me.z + dz, 0.32) && !carAt(me.x, me.z + dz, 0.32) && (level!==lot||!dinerService||dinerService.allowsStep(me.x,me.z,me.x,me.z+dz,me.yaw))) me.z += dz;
     moving = !!f;
     var pb = me.bob;
     if (f) me.bob += dt * (keys['shift'] ? 12 : 8);
@@ -2372,7 +2374,7 @@
     }
     camera.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);if(view==='third'&&avatar)avatar.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);
     camera.updateMatrixWorld();
-    if(dinerService)dinerService.frame(dt,level===lot,camera,dinerSeat,view==='third'&&!dinerSeat?me:null);
+    if(dinerService)dinerService.frame(dt,level===lot,camera,dinerSeat,me);
     if (level.scene.userData.sky) level.scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
     if (level.dark) updateDarkness(t);
     updateEnv(t, dt);
