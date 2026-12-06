@@ -52,6 +52,34 @@ function buildPlan(){
 }
 buildPlan();
 const COLLIDERS=Object.freeze(COLLISIONS),SEATS=Object.freeze(SEAT_POSITIONS);
+// R164: logical seats share the original furniture plan; no new geometry or colliders.
+const GROUPS=Object.freeze([
+ Object.freeze({id:'window-counter',label:'WINDOW COUNTER',seats:Object.freeze(SEATS.map((p,i)=>Object.freeze({id:'window-'+(i+1),x:p.x,z:p.z,yaw:Math.PI,eye:1.43})))}),
+ ...BOOTHS.map((z,i)=>Object.freeze({id:'booth-'+(i+1),label:'BOOTH',centreZ:z,seats:Object.freeze([-1,1].flatMap(side=>[1.65,3.15].map((x,j)=>Object.freeze({id:'booth-'+(i+1)+'-'+side+'-'+j,x,z:z+side*.81,yaw:side<0?Math.PI:0,eye:1.22}))))}))
+]);
+function createSeating(){
+ const occupants=new Map();
+ const world=s=>Object.freeze({...s,x:s.x+ORIGIN.x,z:s.z+ORIGIN.z});
+ const groups=GROUPS.map(g=>Object.freeze({...g,seats:Object.freeze(g.seats.map(world))}));
+ function target(x,z,yaw){
+  const lx=x-ORIGIN.x,lz=z-ORIGIN.z;
+  if(lx<=.54||lx>=DIMENSIONS.width-.54||lz<=.54||lz>=DIMENSIONS.depth-.54)return null;
+  let best=null,score=Infinity;
+  for(const g of groups){
+   // Only the open aisle side of furniture is an approach. Never reach through a wall/table.
+   if(g.id==='window-counter'?(lx<1.6||lx>10.1||lz<10.55||lz>11.85):(lx<4.32||lx>5.85||Math.abs(lz-g.centreZ)>1.30))continue;
+   const ranked=g.seats.filter(s=>!occupants.has(s.id)).map(s=>({s,d:Math.hypot(s.x-x,s.z-z)})).sort((a,b)=>a.d-b.d);
+   if(!ranked.length)continue;
+   const nearest=ranked[0],dx=nearest.s.x-x,dz=nearest.s.z-z;
+   if(nearest.d<.01||nearest.d>3.1||(-Math.sin(yaw)*dx-Math.cos(yaw)*dz)/nearest.d<.35)continue;
+   if(nearest.d<score){score=nearest.d;best={group:g,seat:nearest.s};}
+  }
+  return best;
+ }
+ function reserve(id,actor){if(!actor||occupants.has(id)||!groups.some(g=>g.seats.some(s=>s.id===id)))return false;occupants.set(id,actor);return true;}
+ function release(id,actor){if(!occupants.has(id)||occupants.get(id)!==actor)return false;occupants.delete(id);return true;}
+ return Object.freeze({groups:Object.freeze(groups),target,reserve,release});
+}
 function create(THREE){
  if(!THREE?.Group||!THREE?.Mesh||!THREE?.BoxGeometry||!THREE?.MeshLambertMaterial)
   fail('THREE mesh primitives missing');
@@ -162,7 +190,7 @@ const MODEL=Object.freeze({
  id:ID,version:VERSION,format:'procedural-threejs',
  origin:ORIGIN,dimensions:DIMENSIONS,boothCentres:BOOTHS,
  counter:Object.freeze({centerX:CX,centerZ:CZ,radius:R,segments:ARC_SEGMENTS,guestStools:0,windowStools:10}),
- seats:SEATS,collisionLocal:COLLIDERS,create,
+ seats:SEATS,collisionLocal:COLLIDERS,create,createSeating,
  mount(THREE,scene,opts={}){
   if(!scene||typeof scene.add!=='function'||typeof scene.remove!=='function')
    fail('original Riverfront host scene required');

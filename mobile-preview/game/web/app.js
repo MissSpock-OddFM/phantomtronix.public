@@ -1628,6 +1628,40 @@
   function snd(name) { var S = window.SND; if (S && S[name]) S[name].apply(S, Array.prototype.slice.call(arguments, 1)); }
   function panOf(x, z) { var dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d; }
   var keys = sharedCore.input.keys, curAct = null, curAim = null, useBtn = null;
+  // R164: the diner shares the outdoor level and ordinary interaction HUD.
+  var dinerSeating=null, dinerSeat=null, dinerFDown=false;
+  function dinerStandingClear(x,z){
+    return !inSolid(x,z,.32)&&!carAt(x,z,.32)&&!level.triggers.some(function(t){return x>t.x0-.32&&x<t.x1+.32&&z>t.z0-.32&&z<t.z1+.32;});
+  }
+  function clearDinerSeat(){
+    if(!dinerSeat)return;
+    dinerSeating.release(dinerSeat.seat.id,me);view=dinerSeat.previousView;dinerSeat=null;
+    sharedCore.input.clear();moving=false;me.bob=0;curAct=null;curAim=null;
+  }
+  function dinerSeatTarget(){
+    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw):null;
+  }
+  function sitDiner(groupId){
+    var hit=dinerSeatTarget();if(!hit||hit.group.id!==groupId||!dinerSeating.reserve(hit.seat.id,me))return;
+    dinerSeat={seat:hit.seat,group:hit.group,entry:{x:me.x,z:me.z},previousView:view};
+    me.x=hit.seat.x;me.z=hit.seat.z;me.yaw=hit.seat.yaw;me.pitch=0;me.bob=0;
+    sharedCore.input.clear();moving=false;view='first';curAct=null;curAim=null;
+  }
+  function standDiner(){
+    if(!dinerSeat)return;
+    var state=dinerSeat,origin=window.ConveyorModels.automatonDinerFurnishings.origin;
+    // Prefer the exact legal position from which the player sat. A local aisle fallback
+    // is only needed if a dynamic obstacle has since occupied that position.
+    var spots=[state.entry];
+    if(state.group.id==='window-counter'){
+      for(var dz of [11.65,11.45,11.25])for(var dx of [0,-.4,.4,-.8,.8])spots.push({x:state.seat.x+dx,z:origin.z+dz});
+    }else{
+      for(var x of [4.42,4.62,4.82,5.02])for(var off of [0,-.4,.4,-.8,.8])spots.push({x:origin.x+x,z:origin.z+state.group.centreZ+off});
+    }
+    var spot=spots.find(function(p){return dinerStandingClear(p.x,p.z);});
+    if(!spot)return; // remain safely seated rather than materialize inside an obstacle
+    clearDinerSeat();me.x=spot.x;me.z=spot.z;
+  }
   var whereEl = document.getElementById('where'), promptEl = document.getElementById('prompt'), toastEl = document.getElementById('toast');
   var invEl = document.getElementById('inv'), fadeEl = document.getElementById('fade');
   var toastTimer = 0, tickets = 0, tixEl = document.getElementById('tix');
@@ -1653,6 +1687,7 @@
   var seenFloor = {};
   function enter(lv, x, z, yaw, msg) {
     var previousLevel = level;
+    clearDinerSeat();
     impactCore.reset(); // never carry airborne player motion across a bus/door
     level = lv; solids = lv.solids;
     if (lv === GY && previousLevel !== lv) beginGraveyardVisit(lv);
@@ -1680,6 +1715,10 @@
     if (window.BOOTH && BOOTH.active) return;
     if (menuOpen) { menuKey(e); return; }
     var k = e.key.toLowerCase();
+    if(k==='f'&&(dinerFDown||dinerSeat||curAct?.dinerSeat)){
+      e.preventDefault();if(!e.repeat&&!dinerFDown){dinerFDown=true;if(dinerSeat)standDiner();else if(curAct?.dinerSeat)curAct.act();}return;
+    }
+    if(k==='v'&&dinerSeat){e.preventDefault();return;}
     // R163D: the numbered physical cabin panel owns number input only inside a car.
     var lift=level===lot&&!vehicleOn()&&window.ConveyorA2ElevatorAlcove;
     if(lift&&lift.inside(me.x,me.z)!==null&&/^[1-5]$/.test(k)){
@@ -1718,8 +1757,8 @@
       }
     }
   });
-  addEventListener('keyup', function (e) { sharedCore.input.release(e.key); });
-  addEventListener('blur', function () { sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
+  addEventListener('keyup', function (e) { if(e.key.toLowerCase()==='f')dinerFDown=false; sharedCore.input.release(e.key); });
+  addEventListener('blur', function () { dinerFDown=false; sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
   var drag = false, lx = 0, ly = 0, liftPointerStart=null;
   canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) {
@@ -1831,6 +1870,11 @@
   function resetMopedMotion(){ return vehicleCore.reset(); }
   function rideStep(dt){ return vehicleCore.step(dt); }
   function step(dt) {
+    if(dinerSeat){
+      me.x=dinerSeat.seat.x;me.z=dinerSeat.seat.z;moving=false;me.bob=0;
+      me.yaw+=((keys['a']||keys['q']||keys['arrowleft']?1:0)-(keys['d']||keys['e']||keys['arrowright']?1:0))*1.9*dt;
+      return;
+    }
     if (vehicleOn()) { rideStep(dt); return; }
     if (impactCore.step(dt)) { moving = false; return; } // airborne after car hit
     impactCore.safeHere(); // remember ground clear of moving vehicles
@@ -2037,7 +2081,7 @@
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
-    for (var i = 0; i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
+    for (var i = 0; !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     curAct = null;
     level.interacts.forEach(function (it) { if (me.x > it.x0 && me.x < it.x1 && me.z > it.z0 && me.z < it.z1) curAct = it; });
     // R163D: calls are unrestricted; only the physical cabin panel signals a key requirement.
@@ -2052,6 +2096,11 @@
         act:function(){if(lifts.target(me.x,me.z)===liftBay&&lifts.call(liftBay))snd('click');}
       };
       if(insideLift)curAct=null;
+    }
+    if(dinerSeat)curAct={text:'F · STAND UP',dinerSeat:true,act:standDiner};
+    else if(!curAct&&!insideLift){
+      var seatHit=dinerSeatTarget();
+      if(seatHit){let groupId=seatHit.group.id;curAct={text:'F · SIT AT '+seatHit.group.label,dinerSeat:true,act:function(){sitDiner(groupId);}};}
     }
     curAim = (curAct||insideLift) ? null : (aimTarget() || popGreetTarget());
     promptEl.textContent = curAct ? curAct.text : (curAim ? curAim.text : ''); promptEl.classList.toggle('on', !!(curAct || curAim));
@@ -2133,7 +2182,7 @@
       var c = level.cellOf(me.x, me.z), id = level.idx(c[0], c[1]); level.explored[id] = 1;
       level.DIRS.forEach(function (d) { if (level.open(c[0], c[1], d[0])) level.explored[level.idx(c[0] + d[1], c[1] + d[2])] = 1; });
     }
-    if (view === 'third' && avatar) {
+    if (!dinerSeat && view === 'third' && avatar) {
       avatar.visible = true; avatar.position.set(me.x, 0, me.z); avatar.rotation.y = me.yaw + PI;
       animateAvatar(t, dt);
       if (impactCore.active()) {
@@ -2147,7 +2196,7 @@
       camera.lookAt(me.x, ty, me.z);
     } else {
       if (avatar) avatar.visible = false;
-      camera.position.set(me.x, 1.5 + Math.sin(me.bob) * 0.035 + impactCore.height() * 0.52, me.z);
+      camera.position.set(me.x, dinerSeat ? dinerSeat.seat.eye : 1.5 + Math.sin(me.bob) * 0.035 + impactCore.height() * 0.52, me.z);
       camera.rotation.set(me.pitch, me.yaw, 0);
     }
     camera.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);if(view==='third'&&avatar)avatar.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);
@@ -3261,6 +3310,7 @@
   window.ConveyorA2ElevatorAlcove=window.ConveyorModels.artDecoElevatorAlcove.mount(THREE,lot.scene,{position:{x:17,y:0,z:-3.2},yaw:0,solids:lot.solids});
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
+  dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   setStyle('world', ST.world); setStyle('people', ST.people);
@@ -3379,7 +3429,7 @@
           humanLife.at(id,curTod(0)*24,humanCalendar.day()) : null }; },
     env: function () { return { sky: ENV.sky, weather: ENV.weather, tod: +(ENV.tod * 24).toFixed(2), wx: { rain: +WX.rain.toFixed(2), snow: +WX.snow.toFixed(2), fog: +WX.fog.toFixed(2), storm: +WX.storm.toFixed(2) }, day: +dayLight.toFixed(2) }; },
     life: function () { var L = level.life; return L ? { pig0: L.pigeons[0] ? [L.pigeons[0].ps[0].x, L.pigeons[0].ps[0].z] : null, cat0: L.cats[0] ? [L.cats[0].g.position.x, L.cats[0].g.position.z] : null, dog0p: L.dogs[0] ? [L.dogs[0].g.position.x, L.dogs[0].g.position.z] : null, flocks: L.flocks.length, pigeons: L.pigeons.reduce(function (n, f) { return n + f.ps.length; }, 0), cats: L.cats.length, dogs: L.dogs.length, dog0: L.dogs[0] ? [+L.dogs[0].g.position.x.toFixed(1), +L.dogs[0].g.position.z.toFixed(1)] : null, steam: L.steam.length, ferry: !!L.ferry, ferryX: L.ferry ? +L.ferry.x.toFixed(1) : null, plane: !!L.plane, flies: !!L.flies } : null; },
-    setPos: function (x, z, yaw, pitch) { me.x = x; me.z = z; me.yaw = yaw || 0; me.pitch = pitch || 0; },
+    setPos: function (x, z, yaw, pitch) { clearDinerSeat(); me.x = x; me.z = z; me.yaw = yaw || 0; me.pitch = pitch || 0; },
     key: function (k, v) { keys[k] = v; },
     pos: function () { return { x: me.x, z: me.z, yaw: me.yaw, view: view, level: level.name, light: lightOn ? light : 'off' }; },
     impact: function () { return impactCore.inspect(); },
@@ -3392,7 +3442,7 @@
     },
     ring: function (k) { if (level.bells) ringBell(level, level.bells[k]); },
     gy: function () { var l = level; return l.bells ? { bells: l.bells.map(function (b) { return [+b.x.toFixed(1), +b.z.toFixed(1), b.rung]; }), gates: l.gates.length, exitOpen: !!l.exitOpen, ghosts: l.ghosts.filter(function (g) { return g.g.visible; }).map(function (g) { return [+g.g.position.x.toFixed(1), +g.g.position.z.toFixed(1), +g.g.userData.mat.opacity.toFixed(2)]; }), check: l.check, solids: l.solids.length } : null; },
-    view: function (v) { view = v; },
+    view: function (v) { if(!dinerSeat)view = v; },
     setAvatar: function (spec) { avatarSpec = CharKit.sanitize(spec); buildAvatar(); },
     legal: function (x, z) { var P = sigPhase(clock.elapsedTime), c = crosswalkAt(x, z); return { cyc: +P.cyc.toFixed(1), ns: P.ns, ew: P.ew, crosswalk: c, legal: !!(c && walkOK(c.axis, c.S, P)) }; },
     city: function () { var l = level; if (!l.cars) return null; return { tickets: tickets, crossing: l.peds.filter(function (p) { return p.mode === 'cross'; }).length, waiting: l.peds.filter(function (p) { return p.mode === 'wait'; }).length, stopQ: Object.keys(l.inter).length, rtor: l.cars.filter(function (c) { return c.rtorT; }).length, braking: l.cars.filter(function (c) { return c.L.tail.color.getHex() === 0xff2b2b; }).length, cars: l.cars.length, moving: l.cars.filter(function (c) { return c.v > 0.5; }).length, peds: l.peds.length, solids: l.solids.length, sample: l.cars.slice(0, 3).map(function (c) { return [+c.g.position.x.toFixed(1), +c.g.position.z.toFixed(1), +c.v.toFixed(1)]; }) }; },
