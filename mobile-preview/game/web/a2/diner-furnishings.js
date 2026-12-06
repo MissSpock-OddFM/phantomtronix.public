@@ -135,9 +135,7 @@ function create(THREE){
   box('horseshoe-straight-brass-edge',x,4.18,.77,3.08,.98,.075,'brass');
   box('horseshoe-straight-marble-top',x,4.18,.80,3.10,1.045,.095,'marble');
  }
- // Art Deco workstation shelves, below sightline and safely inside U.
- box('interior-service-rail',CX,2.05,3.38,.20,.89,.045,'brass');
- box('service-shelf',CX,1.97,3.5,.42,.84,.07,'walnut2');
+ // R181: obsolete unsupported service shelf and rail removed.
  // Window bar: matching walnut, burgundy, brass and marble.
  box('window-counter-walnut',5.875,13.43,8.35,.54,.12,.87,'walnut');
  box('window-counter-burgundy',5.875,13.43,8.40,.58,.35,.60,'burgundy');

@@ -104,8 +104,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  rect(root,'hatch-above',h0,h1,2.77,4.45,z0,z1,rear.material);
  rect(root,'staff-door-header',d0,d1,2.65,4.45,z0,z1,rear.material);
  for(const m of furniture.group.children){if(['concealed-hatch-walnut-surround','concealed-hatch-recess','concealed-hatch-bronze-shutter','service-hatch-small-plaque'].includes(m.name))m.visible=false;
-  // The low inner shelf is shifted left to clear the staff's central aisle.
-  if(m.name==='interior-service-rail'||m.name==='service-shelf'){m.position.x=6.55;m.scale.x=.33;}}
+ }
  const hatchSill=box(root,'kitchen-pass-shelf',12.7,1.17,-10.85,3.04,.12,.8,'steel');
  for(const x of [h0,h1])box(root,'pass-brass-jamb',x,1.99,-10.54,.085,1.57,.14,'brass');
  box(root,'open-hatch-rolled-shutter',12.7,2.72,-10.48,3.15,.22,.22,'brass');
