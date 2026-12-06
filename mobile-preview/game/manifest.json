@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "39ea7ed152a085ba2d319a9c3aee51d762499ec553cff645d0780ec7e379bca0",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "e1fe83c707256b40a1c4e2a70180e16956cfd91742df50ec4ad8184a73a8ec3a",
-    "web/app.js": "47b538c2cb93d17570e17741f7e558ce47f653667b63a2645881ee319d11725e",
+    "web/app.js": "9336772f2aa9332c0c238273758af5bc603d67252f16bd3f6498586b5d8a7dce",
     "web/bar-host.js": "61ae382528e1578d955672eec5a5b09bda4e27b17835b0ad117a628105634c61",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -58,7 +58,7 @@
     "web/recovery/models/city-club-stairway/model.js": "d69c3314bb40cd03c5f22afa74c50201e364cfdb52dc26bbd935200e67c13b12",
     "web/recovery/models/city-club-stairway/navigation.js": "7d202a14745d8feab9115a26396df535ab2b3fa3bb44e894367eac559e58c5ae",
     "web/recovery/models/hotel-exterior/model.js": "de0282e55dc811c99619d62ebb4b2ce5257a8a4806b96942b6c7c329da9c604b",
-    "web/recovery/recovery-host.js": "5795283670c351a68435b9194891bd779b9fd3c1a69538b4b3edf85742994761",
+    "web/recovery/recovery-host.js": "6201087478857a8d111b5e8f4142e4e6b787a6454a6849429c46706c24205f65",
     "web/render-core.js": "51e2fbe20f79d3c13f7f0d567ae1c4b0f6409f82590f1efcf124a31956b927a7",
     "web/resident-presence-core.js": "eb4abfbfbaba6a16870b6954e866f8d4bd7f8879e702b7d1bf0b1ddf82e8c3dc",
     "web/roof-models.js": "5b23c7ada1b35d430933ce3e03c52f29f9d90e129ecdaed2daf5ea433452f12d",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.50"
+  "version": "28.3.51"
 }

@@ -1693,8 +1693,8 @@
       else if (rescue && !rescue.ok)
         toast('POSTAL RECOVERY UNAVAILABLE: ' + rescue.reason,4);
     }
-    if (k === 'b' && !e.repeat && curAct && curAct.busTerminal) { changeClothes(); return; }
-    if (k === 'f' && !(e.repeat && curAct && curAct.busTerminal)) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
+    if (k === 'b' && !e.repeat && curAct && (curAct.busTerminal || curAct.once)) { changeClothes(); return; }
+    if (k === 'f' && !(e.repeat && curAct && (curAct.busTerminal || curAct.once))) { if (curAct) curAct.act(); else if (curAim) curAim.act(); else smallLife(); }
     if (k === '1' && inv.candle) { light = 'candle'; lightOn = true; updInv(); snd('click'); }
     if (k === '2' && inv.flashlight) { light = 'flashlight'; lightOn = true; updInv(); snd('click'); }
     if (k === 'l' && !e.repeat) {
@@ -1788,6 +1788,7 @@
       (level.peds || []).forEach(function (w) { g.fillRect(ox + w.g.position.x * ms - 1, oz + w.g.position.z * ms - 1, 2, 2); });
       g.fillStyle = '#ffffff'; (level.cars || []).forEach(function (cr) { g.fillRect(ox + cr.g.position.x * ms - 1.5, oz + cr.g.position.z * ms - 1.5, 3, 3); });
     }
+    if (level.atlasLabels) { g.fillStyle = "#ffe2a4"; g.font = "6px sans-serif"; g.textAlign = "center"; level.atlasLabels.forEach(function(mark){g.fillText(mark.text,ox+mark.x*ms,oz+mark.z*ms);}); g.textAlign = "start"; }
     jobMap(g, ox, oz, ms);
     g.fillStyle = '#ffe03a';
     var px = ox + me.x * ms, pz = oz + me.z * ms;
@@ -2120,6 +2121,7 @@
     updateEnv(t, dt);
     U.uDay.value = level === GY ? dayLight : 0;
     if (level.ghosts) updateGraveyard(t, dt);
+    if (r006Host) r006Host.animate(level,t,me.x,me.z);
     draw(level.scene);
     if (snapReq) { snapReq = false; snapImg.getContext('2d').drawImage(canvas, 0, 0, snapImg.width, snapImg.height); showPhoto(); }
     updatePFX(t, dt);
@@ -3207,7 +3209,7 @@
   window.ConveyorA2ElevatorAlcove=window.ConveyorModels.artDecoElevatorAlcove.mount(THREE,lot.scene,{position:{x:17,y:0,z:-3.2},yaw:0});
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
-  window.ConveyorA2ClubCoatInstance=window.ConveyorA2CompactClubCoat.install({foyer:r006Host.foyer,THREE:THREE,club:club,lot:lot});
+  // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   setStyle('world', ST.world); setStyle('people', ST.people);
   document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));

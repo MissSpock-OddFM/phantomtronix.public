@@ -7,6 +7,79 @@
 'use strict';
 let active=null;
 function fail(reason){throw Error('RECOVERY006_HOST '+reason);}
+// Flat cutout actor layers use true world depth and face the viewer around Y.
+// This is an anonymous style sample, not Miss Flower's physical robot.
+function makeCartoonStudio(api,foyer,box,sign){
+ const T=api.THREE;
+ const lv=api.newLevel({name:'CARTOON STYLE · TEST ROOM',W:12,D:10,bounds:{x0:.25,x1:11.75,z0:.25,z1:9.75},fogNear:40,fogFar:75});
+ lv.scene.background=new T.Color(0x30293e);
+ const ink=0x292536;
+ function block(x0,z0,x1,z1,y,h,c,solid=false,outline=true){
+  const m=box(lv,x0,z0,x1,z1,y,h,c,solid,true);
+  if(outline){const edge=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:ink}));m.add(edge);}
+  return m;
+ }
+ block(0,0,12,10,-.18,.18,0xc0a086,false,false);
+ block(0,0,.20,10,0,3.6,0x548d89,true);block(11.8,0,12,10,0,3.6,0x548d89,true);
+ block(0,0,12,.20,0,3.6,0x678e95,true);block(0,9.8,12,10,0,3.6,0x698e95,true);
+ block(0,0,12,10,3.6,.15,0xe6c6a0,false,false);
+ for(const z of [.24,9.72])block(.2,z,11.8,z+.06,.03,.19,0x473d4d,false);
+ for(const x of [.21,11.73])block(x,.24,x+.06,9.72,.03,.19,0x473d4d,false);
+ // Flat broad colors, deliberately no wireframe or realistic textures.
+ block(3.0,2.4,9.0,7.8,.008,.026,0xd78b70,false);
+ block(3.2,2.6,8.8,7.6,.036,.012,0xf0c39a,false);
+ block(4.0,3.4,8.0,6.8,.05,.012,0xd78b70,false);
+ block(.75,1.15,3.4,2.5,0,.55,0xad5969,true);
+ block(.75,1.15,3.4,1.5,.55,.73,0xad5969,false);
+ block(.75,1.15,1.0,2.5,.55,.4,0xe79c89,false);block(3.15,1.15,3.4,2.5,.55,.4,0xe79c89,false);
+ block(1.65,3.0,2.75,3.8,0,.48,0x95654e,true);
+ block(1.48,2.85,2.92,3.95,.48,.14,0xf3cb8b,false);
+ block(8.7,1.1,11.1,2.2,0,1.05,0x9b6674,true);
+ block(8.56,.96,11.24,2.34,1.05,.14,0xe4b879,false);
+ block(9.75,1.37,10.65,1.96,1.19,.25,0x45495b,false);
+ block(10.0,1.39,10.4,1.94,1.44,.50,0x45495b,false);
+ // Framed wall art: vector sun, mountains and clean color fields.
+ block(3.4,.21,8.6,.30,1.42,1.72,0x3b3445,false);
+ const art=scope.document.createElement('canvas');art.width=640;art.height=220;
+ const a=art.getContext('2d');a.fillStyle='#edbd84';a.fillRect(0,0,640,220);
+ a.fillStyle='#d87567';a.beginPath();a.arc(455,70,44,0,Math.PI*2);a.fill();
+ a.fillStyle='#6b9b95';a.beginPath();a.moveTo(0,220);a.lineTo(140,46);a.lineTo(280,185);a.lineTo(385,90);a.lineTo(640,220);a.closePath();a.fill();
+ a.fillStyle='#465f70';a.beginPath();a.moveTo(0,220);a.lineTo(240,118);a.lineTo(410,210);a.lineTo(550,110);a.lineTo(640,220);a.closePath();a.fill();
+ const painting=new T.Mesh(new T.PlaneGeometry(4.95,1.47),new T.MeshBasicMaterial({map:new T.CanvasTexture(art)}));painting.position.set(6,2.28,.312);lv.scene.add(painting);
+ // Door back to exact entry position. F, never teleport just by passing.
+ block(5.08,9.70,6.92,9.77,0,2.36,0x7d555e,false);
+ block(5.02,9.65,5.10,9.77,0,2.44,0x3b3445,false);
+ block(6.90,9.65,6.98,9.77,0,2.44,0x3b3445,false);
+ sign(lv.scene,'BACK TO CLUB',6,2.62,9.61,1.72,Math.PI,'#f1d9a8');
+ lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,7.50,15.85,Math.PI/2)});
+ const actor=new T.Group();actor.position.set(6,0,4.0);lv.scene.add(actor);
+ function layer(w,h,draw){
+  const c=scope.document.createElement('canvas');c.width=256;c.height=256;
+  const g=c.getContext('2d');g.lineWidth=7;g.strokeStyle='#292536';g.lineJoin='round';g.lineCap='round';
+  draw(g);const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,alphaTest:.08,side:T.DoubleSide});
+  return new T.Mesh(new T.PlaneGeometry(w,h),mat);
+ }
+ function shape(g,fill,pts){g.fillStyle=fill;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fill();g.stroke();}
+ function oval(g,fill,x,y,rx,ry){g.fillStyle=fill;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fill();g.stroke();}
+ function add(parent,m,x,y,z){parent.add(m);m.position.set(x,y,z);return m;}
+ const body=add(actor,layer(.95,1.12,g=>{shape(g,'#d77b68',[[43,20],[213,20],[231,180],[181,224],[75,224],[25,180]]);shape(g,'#f4cf90',[[82,28],[128,83],[174,28],[153,120],[104,120]]);oval(g,'#493e53',128,166,21,21);}),0,.93,.02);
+ for(const x of [-.22,.22])add(actor,layer(.40,.85,g=>{shape(g,'#566878',[[80,12],[178,12],[173,172],[208,195],[208,232],[49,232],[49,202],[77,172]]);}),x,.38,0);
+ const armPivots=[];
+ for(const side of [-1,1]){
+  const pivot=add(actor,new T.Group(),side*.43,1.35,.025);armPivots.push(pivot);
+  add(pivot,layer(.40,.83,g=>{shape(g,'#d77b68',[[77,15],[179,15],[180,164],[157,186],[99,186],[76,164]]);oval(g,'#eed0a0',128,211,49,32);}),0,-.34,0);
+ }
+ const head=add(actor,new T.Group(),0,1.89,.04);
+ add(head,layer(1.12,1.10,g=>{oval(g,'#6ba5a0',128,122,103,91);oval(g,'#d9b680',22,123,17,37);oval(g,'#d9b680',234,123,17,37);shape(g,'#e7c89a',[[66,66],[190,66],[211,151],[175,194],[81,194],[45,151]]);shape(g,'#4e556a',[[52,65],[68,34],[176,26],[207,52],[208,75],[132,65],[52,92]]);g.beginPath();g.moveTo(110,166);g.quadraticCurveTo(128,179,148,166);g.stroke();}),0,0,.01);
+ const eyesOpen=add(head,layer(.63,.35,g=>{oval(g,'#fff1c8',65,125,44,64);oval(g,'#fff1c8',191,125,44,64);oval(g,'#364357',76,127,18,35);oval(g,'#364357',180,127,18,35);}),0,-.02,.04);
+ const eyesClosed=add(head,layer(.63,.35,g=>{g.beginPath();g.moveTo(27,128);g.quadraticCurveTo(65,148,103,128);g.moveTo(153,128);g.quadraticCurveTo(191,148,229,128);g.stroke();}),0,-.02,.05);eyesClosed.visible=false;
+ // Collision body and a small greeting interaction; never controls the human.
+ lv.solids.push([5.56,6.44,3.68,4.32]);let waveUntil=0,lastT=0;
+ lv.interacts.push({x0:4.65,x1:7.35,z0:4.32,z1:5.65,text:'F · GREET CARTOON HOST',act:()=>{waveUntil=lastT+2.6;}});
+ lv.animate=(t,x,z)=>{lastT=t;actor.rotation.y=Math.atan2(x-6,z-4);head.rotation.z=Math.sin(t*1.5)*.045;body.position.y=.93+Math.sin(t*2)*.018;const blink=(t%4.7)>4.55;eyesOpen.visible=!blink;eyesClosed.visible=blink;armPivots[0].rotation.z=.15+Math.sin(t*1.8)*.04;armPivots[1].rotation.z=t<waveUntil?1.95+Math.sin(t*12)*.35:-.15+Math.sin(t*1.8)*.04;};
+ lv.atlasLabels=[{x:6,z:9.2,text:'EXIT'},{x:6,z:4,text:'HOST'},{x:2,z:1.9,text:'SOFA'},{x:9.9,z:1.6,text:'DESK'}];
+ return lv;
+}
 function install(api){
  if(active)fail('already installed');
  if(!api||!api.THREE||!api.lot||!api.club||typeof api.newLevel!=='function'||
@@ -24,56 +97,64 @@ function install(api){
  const foyer=api.newLevel({name:'CONVEYOR CLUB · COAT CHECK & STAFF',W:14,D:18,
    bounds:{x0:0,x1:14,z0:0,z1:18},fogNear:30,fogFar:65});
  const stairAsset=stair.mount(T,foyer.scene,{document:scope.document});
- // R500 foyer shell and adjacent staff/coat-check facilities remain
- // host-owned interiors; R502/R503 stair geometry is a separate model.
- function box(lv,x0,z0,x1,z1,y,h,col,solid){
-  const m=new T.Mesh(new T.BoxGeometry(x1-x0,h,z1-z0),new T.MeshLambertMaterial({color:col}));
+ // R162: compact entrance, not a public staff-room lobby. Keep the stair
+ // prefab, navigation, original external doors, and street geometry intact.
+ function box(lv,x0,z0,x1,z1,y,h,col,solid,flat=false){
+  const mat=flat?new T.MeshBasicMaterial({color:col}):new T.MeshLambertMaterial({color:col});
+  const m=new T.Mesh(new T.BoxGeometry(x1-x0,h,z1-z0),mat);
   m.position.set((x0+x1)/2,y+h/2,(z0+z1)/2);lv.scene.add(m);
   if(solid)lv.solids.push([x0,x1,z0,z1]);return m;
  }
- function wall(lv,x0,z0,x1,z1){return box(lv,x0,z0,x1,z1,0,3.4,0x75634e,true);}
- wall(foyer,0,0,.22,18);wall(foyer,13.78,0,14,18);
- wall(foyer,0,0,14,.22);
- wall(foyer,0,17.78,5.8,18);
- wall(foyer,8.2,17.78,14,18);
- box(foyer,.22,.22,9,18,-.16,.16,0x101013,false);
- box(foyer,9,12,13.78,18,-.16,.16,0x101013,false);
- // Copy R500 original foyer's lightweight geometry, without importing
- // its monolithic game, R496/R497 street replacement, or old stair art.
- const partitions=[
-  [5,.22,5.2,2.2],[5,4.2,5.2,5.6],[.22,5.4,5.2,5.6],
-  [5,5.6,5.2,7],[5,9.2,5.2,10.8],[.22,10.6,5.2,10.8]
- ];
- for(const r of partitions)wall(foyer,...r);
- box(foyer,.7,1,3.1,1.8,0,.86,0x7a5135,true);
- box(foyer,.7,3.8,2.7,4.8,0,.9,0x513544,true);
- box(foyer,.7,6.3,3.5,7.2,0,1.05,0x8f6443,true);
- for(let j=0;j<7;j++)
-  box(foyer,.8+j*.48,9.65,1.02+j*.48,10.1,1.1,1.05,0x292e40,false);
- for(const r of [
-  [9,9.22,.22,12],[13.48,13.78,.22,12],
-  [9.22,13.48,.22,.45]
- ])foyer.solids.push(r);
- // The source R500 signs are decorative. Host scene transitions must not
- // depend on them, and do not write to the original game save data.
- function sign(scene,str,x,y,z,w){
+ function wall(lv,x0,z0,x1,z1,y=0,h=3.0,col=0x17141b,solid=true){return box(lv,x0,z0,x1,z1,y,h,col,solid,true);}
+ function sign(scene,str,x,y,z,w,rotation=0,color='#ffe2a4'){
   const c=scope.document.createElement('canvas');c.width=1024;c.height=128;
   const cx=c.getContext('2d');if(!cx)fail('missing 2D canvas');
   cx.clearRect(0,0,1024,128);cx.font='bold 54px sans-serif';
-  cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#ffe2a4';
-  cx.fillText(str,512,64);
-  const tx=new T.CanvasTexture(c);tx.needsUpdate=true;
-  const m=new T.Mesh(new T.PlaneGeometry(w,.48),
-   new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,transparent:true}));
-  m.position.set(x,y,z);scene.add(m);return m;
+  cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=color;cx.fillText(str,512,64);
+  const m=new T.Mesh(new T.PlaneGeometry(w,.33),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide,transparent:true,depthWrite:false}));
+  m.position.set(x,y,z);m.rotation.y=rotation;scene.add(m);return m;
  }
- for(const a of [
-  ['STAFF ROOM',3,2.6,3.1,3],
-  ['COAT CHECK',3,2.7,8.2,3.2],
-  ['STAIRS DOWN TO CLUB',11.3,2.9,12.8,4],
-  ['BASEMENT CLUB',11.3,-1.8,1.3,3],
-  ['EXIT TO RIVERFRONT',7,2.7,17,4]
- ])sign(foyer.scene,...a);
+ // Original foyer perimeter and stair collision envelope, kept at the
+ // original coordinates. The new walkable entrance occupies only its south end.
+ wall(foyer,0,0,.22,18);wall(foyer,13.78,0,14,18);
+ wall(foyer,0,0,14,.22);wall(foyer,0,17.78,5.8,18);wall(foyer,8.2,17.78,14,18);
+ box(foyer,.22,.22,9,18,-.16,.16,0x15121a,false,true);
+ box(foyer,9,12,13.78,18,-.16,.16,0x17151c,false,true);
+ for(const r of [[9,9.22,.22,12],[13.48,13.78,.22,12],[9.22,13.48,.22,.45]])foyer.solids.push(r);
+ // At the door, facing north: left is coat check, right is the test door;
+ // the narrow passage bends right around the door wall toward the stairs.
+ wall(foyer,5.55,13,5.78,15.10);wall(foyer,5.55,16.75,5.78,17.78);
+ wall(foyer,5.55,15.10,5.78,16.75,0,.99,0x34251e);
+ wall(foyer,5.55,15.10,5.78,16.75,2.00,1.0,0x1b171b,false);
+ wall(foyer,0.22,13,9.0,13.22);wall(foyer,8.42,14.7,8.65,17.78);
+ wall(foyer,8.42,14.7,13.78,14.92);
+ // Ceiling panels only over the entry and landing; no overlap with stair art.
+ wall(foyer,5.55,13.22,8.65,17.78,2.72,.13,0x100f14,false);
+ wall(foyer,8.65,12,13.78,14.92,2.72,.13,0x100f14,false);
+ // Window recess: a real opening above a small counter, not a public room.
+ wall(foyer,5.14,15.00,5.93,16.85,.94,.13,0x685044,false);
+ wall(foyer,3.8,14.0,4.0,17.6,0,2.7,0x4a3530,false);
+ wall(foyer,3.8,14.0,5.55,14.2,0,2.7,0x282025,false);
+ wall(foyer,3.8,17.4,5.55,17.6,0,2.7,0x282025,false);
+ wall(foyer,4.16,15.2,4.42,16.65,.85,1.0,0x40313a,false);
+ for(let j=0;j<5;j++)wall(foyer,4.42,15.24+j*.28,4.61,15.43+j*.28,.83,.94,j%2?0x513640:0x292a35,false);
+ wall(foyer,5.1,15.4,5.46,16.4,2.18,.09,0xb18a52,false);
+ sign(foyer.scene,'COAT CHECK',5.81,2.22,15.92,1.48,Math.PI/2,'#b99364');
+ // Hand-painted pool of warm light. No global lighting changes to stair graffiti.
+ const spill=new T.Mesh(new T.PlaneGeometry(1.35,1.70),new T.MeshBasicMaterial({color:0x292019,transparent:true,opacity:.8,depthWrite:false}));
+ spill.rotation.x=-Math.PI/2;spill.position.set(6.39,.012,15.93);foyer.scene.add(spill);
+ // Visible, closed staff/test door with an F interaction from the hallway.
+ wall(foyer,8.385,15.12,8.415,16.52,.04,2.13,0x3c3037,false);
+ wall(foyer,8.35,15.05,8.40,15.13,0,2.24,0x70604a,false);
+ wall(foyer,8.35,16.52,8.40,16.60,0,2.24,0x70604a,false);
+ wall(foyer,8.35,15.05,8.40,16.60,2.15,.09,0x70604a,false);
+ wall(foyer,8.31,16.22,8.39,16.36,1.04,.07,0xa18b61,false);
+ sign(foyer.scene,'TEST ROOM',8.34,1.81,15.82,1.15,-Math.PI/2,'#b6a58e');
+ sign(foyer.scene,'CLUB ↓',9.10,2.22,13.20,1.15,0,'#827469');
+ foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
+ foyer.atlasLabels=[{x:6.1,z:15.9,text:'COAT'},{x:8.0,z:16.5,text:'TEST'},{x:11.35,z:11.7,text:'STAIRS'}];
+ const studio=makeCartoonStudio(api,foyer,box,sign);
+ foyer.interacts.push({x0:7.18,x1:8.08,z0:15.03,z1:16.66,text:'F · ENTER TEST ROOM',once:true,act:()=>api.enter(studio,6,9.1,0)});
  // Preserve the hotel's own R500 street-facing doorway, independent of the club.
  box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
  box(lot,14.65,3.40,17.35,3.52,0,2.85,0x28353b,false);
@@ -93,9 +174,10 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R006-1.0-candidate',lobby:null,foyer,lot,club,
+  version:'R162-entrance-cartoon',lobby:null,foyer,studio,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
+  animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},
   inspect:function(){
    return {
     revision:'RECOVERY006',baseline:'v28.3.35',originalCityPreserved:true,
