@@ -66,7 +66,7 @@
        }else if(player.snapshot().state!=='PLAYING')await startMix();
        if(player.snapshot().state!=='PLAYING')return;
        const latest=world();if(!desired.boot||!latest||!latest.sound||latest.radio||latest.gain<=0){await stopAndConfirm('pending','OUTSIDE_AUDIO_AREA_OR_MUTED');return;}
-       if(await applyVolume(latest)){const current=world();if(!desired.boot||!current||!current.sound||current.radio||current.gain<=0){await stopAndConfirm('pending','OUTSIDE_AUDIO_AREA_OR_MUTED');return;}if(!current.outside||volume.snapshot().value<=.140001||await applyVolume(current)){announce('mix','');return;}}
+       if(await applyVolume(latest)){const current=world();if(!desired.boot||!current||!current.sound||current.radio||current.gain<=0){await stopAndConfirm('pending','OUTSIDE_AUDIO_AREA_OR_MUTED');return;}if(!current.outside||volume.snapshot().value<=core.OUTSIDE_GAIN_MAX+1e-6||await applyVolume(current)){announce('mix','');return;}}
      }
      // A real, playing-engine calibration failed. Retain the original synth
      // outside, and keep the original Mixcloud mix inside. No repeated probes.

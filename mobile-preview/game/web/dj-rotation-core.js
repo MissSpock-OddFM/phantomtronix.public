@@ -170,29 +170,40 @@
   const VOLUME_STATUS_KEY='ccv-dj-volume-status-r193';
   const clamp=v=>Math.max(0,Math.min(1,v));
   const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
-  function zoneGain(area,x,z,diner=false){
+  // R195: keep the successful R194 widget transport; only retune the
+  // spatial gain curve. Diner is a separate acoustic zone with one jukebox.
+  const OUTSIDE_GAIN_MAX=.50;
+  function zoneGain(area,x,z,diner=false,jukebox=null){
     if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
     if(area==='club')return 1;
     if(area==='foyer'){
       const approach=smooth(1-Math.hypot(x-11.3,z-12.5)/7);
       const descent=x>9.22?smooth((12-z)/10):0;
-      return .28+.10*approach+.48*descent;
+      return .55+.08*approach+.31*descent;
     }
     if(area==='lot'){
-      if(diner)return .14;
-      // Distance from the hotel frontage; the bus spawn is roughly 18 units away.
-      const dx=Math.max(4.0-x,0,x-32.0),dz=Math.max(-10.8-z,0,z-3.2);
-      return Math.max(.03,.14*smooth(1-Math.hypot(dx,dz)/26));
+      if(diner){
+        if(!jukebox||!Number.isFinite(jukebox.x)||!Number.isFinite(jukebox.z))return .12;
+        const distance=Math.hypot(x-jukebox.x,z-jukebox.z);
+        return .12+.38*smooth(1-Math.max(0,distance-1)/9);
+      }
+      // Distance from the hotel frontage. Peak outside within six units;
+      // the original bus spawn is 18.4 units from the front wall.
+      const dx=Math.max(4-x,0,x-40),dz=Math.max(-10.8-z,0,z-3.2);
+      const d=Math.hypot(dx,dz);
+      if(d<=6)return OUTSIDE_GAIN_MAX;
+      if(d<=18.4)return .03+.47*smooth((18.4-d)/12.4);
+      return .03*smooth((60-d)/41.6);
     }
     return 0;
   }
   function readWorldVolume(raw,now=Date.now()){
     try{const a=JSON.parse(raw);if(!a||!Number.isFinite(a.at)||a.at>now+1000||now-a.at>4000||typeof a.sound!=='boolean'||typeof a.radio!=='boolean'||typeof a.outside!=='boolean'||!Number.isFinite(a.gain)||a.gain<0||a.gain>1)return null;
-      return {sound:a.sound,radio:a.radio,outside:a.outside,gain:a.outside?Math.min(.14,a.gain):a.gain};
+      return {sound:a.sound,radio:a.radio,outside:a.outside,gain:a.outside?Math.min(OUTSIDE_GAIN_MAX,a.gain):a.gain};
     }catch(_){return null;}
   }
   function nextVolume(current,target,outside){
-    const cap=outside ? .14 : 1;
+    const cap=outside ? OUTSIDE_GAIN_MAX : 1;
     const wanted=Math.min(cap,clamp(target));
     if(!Number.isFinite(current))return wanted;
     const from=Math.min(cap,clamp(current));
@@ -238,7 +249,7 @@
     async function command(v){requested=v;const response=await deadline(widget.setVolume(v));lastResponse=safeValue(response);if(response===false)throw Error('VOLUME_REJECTED');}
     async function remember(){if(originalRead)return;originalRead=true;try{original=await read();}catch(_){original=null;}}
     function methods(){if(typeof widget.setVolume!=='function'||typeof widget.getVolume!=='function')throw Error('VOLUME_METHODS_NOT_EXPOSED');}
-    function targetGain(target,outside){return Math.round(Math.min(outside?.14:1,clamp(target))*100)/100;}
+    function targetGain(target,outside){return Math.round(Math.min(outside?OUTSIDE_GAIN_MAX:1,clamp(target))*100)/100;}
     async function stage(target,outside=false){
       try{methods();await remember();const v=targetGain(target,outside);await command(v);staged=v;state='staged';reason='';return true;}
       catch(e){reason=String(e?.message||e).slice(0,90);return false;}
@@ -247,13 +258,13 @@
       if(state==='unavailable')return false;
       try{
         methods();await remember();const v=state==='available'?nextVolume(value,target,outside):targetGain(target,outside);
-        if(state==='available'&&Math.abs(v-value)<.004&&(!outside||value<=.140001))return true;
+        if(state==='available'&&Math.abs(v-value)<.004&&(!outside||value<=OUTSIDE_GAIN_MAX+1e-6))return true;
         await command(v);reads=[];
         for(const ms of [0,120,280,600]){
           if(ms)await wait(ms);
           let actual;try{actual=await read();}catch(e){if(String(e?.message)==='VOLUME_TIMEOUT')throw e;continue;}
           // Strict outdoor ceiling, with tolerance only for ordinary rounding.
-          if(Math.abs(actual-v)<=.021&&(!outside||actual<=.140001)){value=actual;state='available';reason='';return true;}
+          if(Math.abs(actual-v)<=.021&&(!outside||actual<=OUTSIDE_GAIN_MAX+1e-6)){value=actual;state='available';reason='';return true;}
         }
         throw Error('VOLUME_READBACK_MISMATCH');
       }catch(e){state='unavailable';reason=String(e?.message||e).slice(0,90);return false;}
@@ -261,5 +272,5 @@
     async function restore(){if(typeof widget.setVolume!=='function')return;try{await deadline(widget.setVolume(original===null?1:original));}catch(_){}}
     return Object.freeze({stage,apply,restore,recheck:()=>{if(state==='available')state='staged';},snapshot:()=>({state,value,reason,staged,requested,reads:[...reads],lastResponse})});
   }
-  return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,createWidgetVolumeBridge,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
+  return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,createWidgetVolumeBridge,OUTSIDE_GAIN_MAX,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
 });

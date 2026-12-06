@@ -217,6 +217,34 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   for(const [x,mat] of [[.06,'red'],[.19,'cream'],[.30,'teal']])cyl(g,'arcade push button',x,1.105,.44,.042,.035,mat);
   lot.solids.push([20.64-.60,20.64+.42,game.z-.455,game.z+.455]);
  }
+ // R195: illuminated retro jukebox, beside the arcade nook, facing the
+ // public aisle from the rear wall. Keep both return stations in place.
+ // This is a physical sound anchor, not a second media player.
+ const jukebox=new T.Group();jukebox.name='AUTOMATON DINER — ODD FM JUKEBOX';
+ jukebox.position.set(19.50,0,-10.0);root.add(jukebox);
+ const jukeboxAudio=Object.freeze({x:jukebox.position.x,z:jukebox.position.z+.4});
+ const warmGlow=new T.MeshBasicMaterial({color:0xffcb76});
+ const roseGlow=new T.MeshBasicMaterial({color:0xee7593});
+ const cyanGlow=new T.MeshBasicMaterial({color:0x68d9d4});
+ function archShape(r,bottom,shoulder){const shape=new T.Shape();shape.moveTo(-r,bottom);shape.lineTo(r,bottom);shape.lineTo(r,shoulder);shape.absarc(0,shoulder,r,0,Math.PI,false);shape.lineTo(-r,bottom);shape.closePath();return shape;}
+ const body=new T.Mesh(new T.ExtrudeGeometry(archShape(.49,.12,1.51),{depth:.65,bevelEnabled:false,curveSegments:12}),mats.wood);body.position.z=-.33;body.name='rounded walnut jukebox cabinet';jukebox.add(body);
+ function archFace(name,r,bottom,shoulder,z,mat){const m=new T.Mesh(new T.ShapeGeometry(archShape(r,bottom,shoulder),12),mat);m.name=name;m.position.z=z;jukebox.add(m);return m;}
+ box(jukebox,'jukebox plinth',0,.06,0,1.02,.12,.76,'black');
+ archFace('rose illuminated outer arch',.472,.15,1.51,.326,roseGlow);
+ archFace('brass arch surround',.426,.20,1.51,.332,mats.brass);
+ archFace('warm illuminated inner arch',.389,.25,1.51,.338,warmGlow);
+ archFace('inset walnut front',.348,.29,1.51,.344,mats.wood);
+ archFace('upper record display',.305,1.23,1.51,.350,mats.dark);
+ // Record and stylized spindle seen behind the upper glass.
+ const record=new T.Mesh(new T.CircleGeometry(.21,24),mats.black);record.name='display record';record.position.set(0,1.55,.356);jukebox.add(record);
+ const recordLabel=new T.Mesh(new T.CircleGeometry(.067,16),roseGlow);recordLabel.position.set(0,1.55,.358);jukebox.add(recordLabel);
+ sign(jukebox,'jukebox identification',['ODD FM','JUKEBOX'],0,1.13,.377,.65,.30);
+ box(jukebox,'speaker grille backing',0,.62,.357,.59,.56,.026,'dark');
+ for(let i=0;i<9;i++)box(jukebox,'speaker grille brass slat',0,.38+i*.06,.378,.55,.018,.018,'brass');
+ for(const side of [-1,1])box(jukebox,'illuminated speaker side',side*.307,.61,.376,.025,.59,.022,cyanGlow);
+ box(jukebox,'coin slot plate',0,.925,.365,.13,.08,.026,'steel');
+ box(jukebox,'coin slot',0,.925,.383,.082,.018,.012,'black');
+ lot.solids.push([19.50-.51,19.50+.51,-10.0-.38,-10.0+.40]);
  // R180: independent staff jobs and player tray state; ready food is never treated as litter.
  let phase='idle',order=null,route=[],after='',clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0;
  let staff='boot',job=null,cooking=null,elapsed=0,orderSeq=0,round=false,holdUntil=0,cleanedCounter=0,cleanedTables=0;
@@ -461,7 +489,7 @@ let wasRain=false,nextGuest=0,admitted=0;
   }
  }
  function inspect(){return {cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
- return {root,frame,targets,talkTarget,inspect,allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
+ return {root,jukeboxAudio,frame,targets,talkTarget,inspect,allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
 })(typeof window!=='undefined'?window:globalThis);

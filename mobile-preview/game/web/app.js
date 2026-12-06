@@ -2367,7 +2367,7 @@
     djVolumeAt=now;
     try{
       djArea=level===club?'club':level===lot?'lot':level===r006Host?.foyer?'foyer':'other';
-      djGain=core.zoneGain(djArea,me.x,me.z,djArea==='lot'&&dinerSheltered());
+      djGain=core.zoneGain(djArea,me.x,me.z,djArea==='lot'&&dinerSheltered(),dinerService?.jukeboxAudio);
       localStorage.setItem(core.WORLD_VOLUME_KEY,JSON.stringify({at:now,sound:!window.SND?.muted,radio:!!window.__CC_FM_ACTIVE__?.(),outside:djArea==='lot'||djArea==='other',gain:djGain}));
       updateDjStatus();
     }catch(_){djFallback=false;window.SND?.setMusicSuppressed?.(true);}
