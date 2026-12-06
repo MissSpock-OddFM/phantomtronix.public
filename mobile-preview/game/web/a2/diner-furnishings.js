@@ -90,7 +90,7 @@ function createSeating(){
  }
  function reserve(id,actor){if(!actor||occupants.has(id)||!groups.some(g=>g.seats.some(s=>s.id===id)))return false;occupants.set(id,actor);return true;}
  function release(id,actor){if(!occupants.has(id)||occupants.get(id)!==actor)return false;occupants.delete(id);return true;}
- return Object.freeze({groups:Object.freeze(groups),target,reserve,release});
+ return Object.freeze({groups:Object.freeze(groups),target,reserve,release,occupied:id=>occupants.has(id)});
 }
 function create(THREE){
  if(!THREE?.Group||!THREE?.Mesh||!THREE?.BoxGeometry||!THREE?.MeshLambertMaterial)

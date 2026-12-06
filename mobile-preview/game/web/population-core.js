@@ -49,8 +49,8 @@
       if (r.kind === 'stranger') return h >= 7 && h < 23 ? 'city' : 'offstage';
       if (r.kind === 'monster') return night(h) ? 'graveyard' : 'monster-home';
       if (r.kind === 'service') return h >= 8 && h < 20 ? 'edsel-yard' : 'edsel-plant';
-      // Three staggered shifts. All ordinary bots stay within the club/Edsel district.
-      var phase = (h + (r.slot % 3) * 8) % 24;
+      // Individual staggered shifts keep the district populated throughout a real day.
+      var phase = (h + (r.slot % 24)) % 24;
       return phase < 9 ? 'club' : phase < 13 ? 'club-lot' :
         phase < 18 ? 'edsel-yard' : 'edsel-plant';
     }

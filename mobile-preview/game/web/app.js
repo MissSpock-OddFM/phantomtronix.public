@@ -63,8 +63,12 @@
           residentPresence.reconcile(humanLife.street(h,dayIndex,78),models.length) :
           residentPresence.reconcile([],models.length)) :
         population.select(rule[1],h,models.length,rule[2]);
+      // A visiting resident owns their original street mesh until they walk back out.
+      var visiting=group==='city-human'||group==='city-stranger'?new Set():new Set(popSlots['club-lot'].filter(g=>g.userData.dinerVisit).map(g=>g.userData.residentId));
+      var available=people.filter(r=>!r||!visiting.has(r.residentId||r.id));
       models.forEach(function (g,i) {
-        var resident = people[i] || null;
+        if(g.userData.dinerVisit)return;
+        var resident = available.shift() || null;
         g.userData = g.userData || {};
         g.userData.residentId = resident ? (resident.residentId || resident.id) : null;
         g.userData.npcActivity = isNamedCityHuman && resident ? resident.activity : null;
@@ -2335,7 +2339,7 @@
   }
   var clock = new THREE.Clock(), lastBeat = -1;
   function loop() {
-    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    var realDt = clock.getDelta(), dt = Math.min(realDt, 0.05), t = clock.elapsedTime;
     if (window.BOOTH && BOOTH.active) { BOOTH.frame(t, dt); gctx.drawImage(canvas, 0, 0, glow.width, glow.height); requestAnimationFrame(loop); return; }
     // Bartending is a self-contained arcade shift. Freeze walking and city simulation
     // while its overlay is open; the shift timer itself uses real elapsed time.
@@ -2353,7 +2357,7 @@
     updateUsePrompt();
 
     level.wanderers.forEach(function (w) {
-      if (!w.g.visible) return;
+      if (!w.g.visible || w.g.userData.dinerVisit) return;
       var p = w.g.position;
       if (w.wait > 0) { w.wait -= dt; }
       else {
@@ -2446,7 +2450,7 @@
     }
     camera.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);if(view==='third'&&avatar)avatar.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);
     camera.updateMatrixWorld();
-    if(dinerService)dinerService.frame(dt,level===lot,camera,dinerSeat,me);
+    if(dinerService)dinerService.frame(dt,level===lot,camera,dinerSeat,me,realDt);
     if (level.scene.userData.sky) level.scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
     if (level.dark) updateDarkness(t);
     updateEnv(t, dt);
@@ -2463,7 +2467,7 @@
   }
   // ======================= SKY, WEATHER AND STREET LIFE (outdoor levels: the riverfront lot and the Big City) =======================
   var SKYM = { auto: 1, day: 1, dusk: 1, night: 1 }, WXM = { auto: 1, clear: 1, rain: 1, storm: 1, fog: 1, snow: 1 };
-  var ENV = { sky: 'auto', weather: 'auto', tod: 18.0 / 24, dayLen: 1200, wAuto: 'clear', wTimer: 90 };
+  var ENV = { sky: 'auto', weather: 'auto', tod: 0, dayLen: 86400, wAuto: 'clear', wTimer: 90, offset:0 };
   function saveEnv() {
     try { localStorage.setItem('ccv-env', JSON.stringify({ sky: ENV.sky, weather: ENV.weather })); } catch (e) { /* storage blocked */ }
     document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));
@@ -2472,7 +2476,8 @@
   function outdoor(lv) { return lv === lot || (!!CITY && lv === CITY) || (!!GY && lv === GY); }
   function smooth(a, b, x) { var u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
   function curTod(dt) {
-    if (ENV.sky === 'auto') ENV.tod = (ENV.tod + dt / ENV.dayLen) % 1;
+    // Local wall-clock time, independent of GPU frame rate or game overlays.
+    var now=new Date(Date.now()+ENV.offset);ENV.tod=(now.getHours()*3600+now.getMinutes()*60+now.getSeconds()+now.getMilliseconds()/1000)/ENV.dayLen;
     return ENV.sky === 'day' ? 0.52 : ENV.sky === 'dusk' ? 0.762 : ENV.sky === 'night' ? 0.95 : ENV.tod;
   }
   function curWeather(dt) {
@@ -2775,7 +2780,11 @@
     var tg = { rain: w === 'rain' ? 1 : w === 'storm' ? 1.6 : 0, snow: w === 'snow' ? 1 : 0, fog: w === 'fog' ? 1 : w === 'storm' ? 0.35 : 0, storm: w === 'storm' ? 1 : 0 };
     var k = Math.min(1, dt * 0.35);
     Object.keys(WX).forEach(function (n) { WX[n] += ((wxOK ? tg[n] : 0) - WX[n]) * (wxOK ? k : 1); });
-    if(lv===lot&&r006Host?.dinerWeather)r006Host.dinerWeather.frame(dt,w==='rain'||w==='storm'||w==='snow'||w==='fog',me.x,me.z);
+    if(r006Host?.dinerWeather){
+      var bad=w==='rain'||w==='storm'||w==='snow'||w==='fog';
+      if(dinerService)dinerService.visitorsFrame(dt,w==='rain'||w==='storm',dinerSeat,lv===lot?me:null);
+      r006Host.dinerWeather.frame(dt,bad,lv===lot?me.x:Infinity,lv===lot?me.z:Infinity,dinerService?dinerService.doorGuests():[]);
+    }
     updateDetail(lv, t, dt);
     updateJob(t, dt);
     if (outside) updateSky(lv, tod, dt, t); else dayLight = 0;
@@ -3548,9 +3557,10 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,ding:function(){if(dinerAudible())snd('dinerDing');}});
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
+  humanCalendar.setHour(curTod(0)*24);
   setStyle('world', ST.world); setStyle('people', ST.people);
   document.body.dispatchEvent(new CustomEvent('ccv-env', { detail: { sky: ENV.sky, weather: ENV.weather } }));
   addEventListener('hashchange', function () { var h = hashStyle(); if (h) { setStyle('world', h[0]); setStyle('people', h[1]); } });
@@ -3600,7 +3610,7 @@
     setStyle: setStyle, styles: function () { return { world: ST.world, people: ST.people }; },
     styleStatus: function () { return { busy: !!(stylePending.world || stylePending.people), remaining: stylePendingCount(), error: styleLastError }; },
     setSky: setSky, setWeather: setWeather, setTime: function (h) {
-      ENV.sky = 'auto'; ENV.tod = (h % 24) / 24;
+      ENV.sky = 'auto'; var now=new Date(); ENV.offset=(((h%24+24)%24)*3600-(now.getHours()*3600+now.getMinutes()*60+now.getSeconds()+now.getMilliseconds()/1000))*1000;curTod(0);
       humanCalendar.setHour(((h % 24) + 24) % 24);
       saveEnv();
     },

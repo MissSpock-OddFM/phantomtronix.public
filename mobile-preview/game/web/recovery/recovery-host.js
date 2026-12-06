@@ -300,8 +300,9 @@ function install(api){
  const dinerWeather=Object.freeze({
   contains(x,z){return (x>=4&&x<=21.4&&z>=-10.8&&z<=3.2)||(x>=9&&x<=18&&z>=-15.8&&z<=-10.8);},
   sheltered(x,z){return x>=4.22&&x<=21.18&&z>=-10.58&&z<3.2;},
-  frame(dt,bad,x,z){
-   const near=Math.abs(x-16)<2.05&&Math.abs(z-3.36)<2.9;
+  frame(dt,bad,x,z,guests=[]){
+   const nearDoor=(a,b)=>Math.abs(a-16)<2.05&&Math.abs(b-3.36)<2.9;
+   const near=nearDoor(x,z)||guests.some(g=>nearDoor(g.x,g.z));
    const target=!bad||near?1:0;
    doorOpen=Math.max(0,Math.min(1,doorOpen+Math.sign(target-doorOpen)*Math.min(Math.abs(target-doorOpen),dt*2.5)));
    for(const {leaf,side} of dinerLeaves)leaf.rotation.y=side*Math.PI*.49*doorOpen;
