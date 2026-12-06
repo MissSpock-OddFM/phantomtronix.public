@@ -2350,8 +2350,22 @@
   }
   buildAvatar();
 
+  var djVolumeAt=0,djVolumeAvailable=false,djVolumeNotice=false;
   function soundFrame() {
     if (!window.SND) return;
+    // The existing native footer and this game share the cartridge's origin/session.
+    // Pass only a bounded gain and playback flags; no audio or new player.
+    var djCore=window.ConveyorDjRotationCore,djNow=Date.now();
+    if(djCore&&window.__CC_NATIVE_DJ__?.()&&djNow-djVolumeAt>=250){
+      djVolumeAt=djNow;
+      try{
+        var djArea=level===club?'club':level===lot?'lot':level===r006Host?.foyer?'foyer':'other';
+        localStorage.setItem(djCore.WORLD_VOLUME_KEY,JSON.stringify({at:djNow,sound:!SND.muted,radio:!!window.__CC_FM_ACTIVE__?.(),outside:djArea==='lot'||djArea==='other',gain:djCore.zoneGain(djArea,me.x,me.z,djArea==='lot'&&dinerSheltered())}));
+        var djStatus=JSON.parse(localStorage.getItem(djCore.VOLUME_STATUS_KEY)||'null');
+        djVolumeAvailable=!!djStatus&&Number.isFinite(djStatus.at)&&Math.abs(djNow-djStatus.at)<4000&&djStatus.state==='available';
+        if(djStatus&&Math.abs(djNow-djStatus.at)<4000&&djStatus.state==='unavailable'&&!djVolumeNotice){djVolumeNotice=true;toast('CLUB MIX VOLUME CONTROL UNAVAILABLE',5);}
+      }catch(_){djVolumeAvailable=false;}
+    }
     var o = { music: 0, lp: 16000 };
     if (level === club) {
       var dd = Math.hypot(me.x - 25.5, me.z - 12.5); o.music = 0.6 - Math.min(0.32, dd * 0.018); o.lp = 14000; o.crowd = 0.035;
@@ -2369,6 +2383,9 @@
       o.engine = 0.3 * Math.max(0, 1 - nd / 18); o.engineSpeed = nv;
     }
     envSound(o);
+    // Only the verified existing mix is the soundtrack in the new mode.
+    // Keep every environmental and one-shot sound independent.
+    if(djVolumeAvailable)o.music=0;
     SND.update(o);
   }
   var clock = new THREE.Clock(), lastBeat = -1;

@@ -164,5 +164,64 @@
       snapshot:()=>Object.freeze({index,key:keys[index]||null,state,loaded:keys.length,clubActive,
         playsObserved:playsInRow,disposed})});
   }
-  return Object.freeze({create,validKey});
+  // R191: volume only, through the existing official widget when it exposes
+  // both volume methods. No alternate stream, EQ, or audio capture.
+  const WORLD_VOLUME_KEY='ccv-dj-world-volume-r191';
+  const VOLUME_STATUS_KEY='ccv-dj-volume-status-r191';
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+  function zoneGain(area,x,z,diner=false){
+    if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
+    if(area==='club')return 1;
+    if(area==='foyer'){
+      const approach=smooth(1-Math.hypot(x-11.3,z-12.5)/7);
+      const descent=x>9.22?smooth((12-z)/10):0;
+      return .28+.10*approach+.48*descent;
+    }
+    if(area==='lot'){
+      if(diner)return .14;
+      // Distance from the hotel frontage; the bus spawn is roughly 18 units away.
+      const dx=Math.max(4.0-x,0,x-32.0),dz=Math.max(-10.8-z,0,z-3.2);
+      return .14*smooth(1-Math.hypot(dx,dz)/26);
+    }
+    return 0;
+  }
+  function readWorldVolume(raw,now=Date.now()){
+    try{const a=JSON.parse(raw);if(!a||!Number.isFinite(a.at)||a.at>now+1000||now-a.at>4000||typeof a.sound!=='boolean'||typeof a.radio!=='boolean'||typeof a.outside!=='boolean'||!Number.isFinite(a.gain)||a.gain<0||a.gain>1)return null;
+      return {sound:a.sound,radio:a.radio,outside:a.outside,gain:a.outside?Math.min(.14,a.gain):a.gain};
+    }catch(_){return null;}
+  }
+  function nextVolume(current,target,outside){
+    const cap=outside ? .14 : 1;
+    const wanted=Math.min(cap,clamp(target));
+    if(!Number.isFinite(current))return wanted;
+    const from=Math.min(cap,clamp(current));
+    const delta=wanted-from;
+    // Small steps on each 250ms polling cycle; enforce outdoor ceiling on exit.
+    return Math.min(cap,Math.round((from+Math.max(-.10,Math.min(.07,delta)))*100)/100);
+  }
+  function createVolumeControl(widget,timeout=2000){
+    let state='unknown',value=null,original=null,reason='';
+    const deadline=p=>{let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('VOLUME_TIMEOUT')),timeout);})]).finally(()=>clearTimeout(t));};
+    async function read(){const v=await deadline(widget.getVolume());if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1)throw Error('INVALID_VOLUME_READBACK');return v;}
+    async function write(v){const response=await deadline(widget.setVolume(v));if(response===false)throw Error('VOLUME_REJECTED');const actual=await read();if(Math.abs(actual-v)>.021)throw Error('VOLUME_READBACK_MISMATCH');value=actual;return true;}
+    async function apply(target,outside=false){
+      if(state==='unavailable')return false;
+      try{
+        if(state==='unknown'){
+          if(typeof widget.setVolume!=='function'||typeof widget.getVolume!=='function')throw Error('VOLUME_METHODS_NOT_EXPOSED');
+          original=await read();
+          await write(Math.round(Math.min(outside ? .14 : 1,clamp(target))*100)/100);
+          if(outside&&value>.140001)throw Error('OUTDOOR_VOLUME_CAP_NOT_CONFIRMED');
+          state='available';return true;
+        }
+        const v=nextVolume(value,target,outside);
+        if(Math.abs(v-value)<.004)return true;
+        await write(v);if(outside&&value>.140001)throw Error('OUTDOOR_VOLUME_CAP_NOT_CONFIRMED');return true;
+      }catch(e){state='unavailable';reason=String(e?.message||e).slice(0,90);return false;}
+    }
+    async function restore(){if(original===null||typeof widget.setVolume!=='function')return;try{await deadline(widget.setVolume(original));}catch(_){}}
+    return Object.freeze({apply,restore,snapshot:()=>({state,value,reason})});
+  }
+  return Object.freeze({create,validKey,zoneGain,readWorldVolume,nextVolume,createVolumeControl,WORLD_VOLUME_KEY,VOLUME_STATUS_KEY});
 });

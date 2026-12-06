@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "b38d17aba8d52232d2e37a515e15606f783f7dcef75e64bb5cd7ad2bc04631d2",
+    "web/app.js": "726948b3315790c085f575abad607cd0a03e6aa66c546973510f28a2b3690e0b",
     "web/bar-host.js": "cfc9a383e7af7769cc1a8f1ab4d98512e03c388c8075c368a9b55a37390a2445",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -27,8 +27,8 @@
     "web/detail-models.js": "7b2c092e0226f84a8aa5362ea89159f5bb3821f2abdb878f0a296860b65bd72e",
     "web/dj-footer.html": "45b28a345a9242634b18e5b91315ab2dfd55eed7d0dc8dbbf1699bfc0b8c3673",
     "web/dj-rotation-config.js": "35f13d3ac87dd31b72548b06590a6ac12590ec273fdd7ec779f03994ad67cd35",
-    "web/dj-rotation-core.js": "fa299f9b9282c60d7518b2f366cad357dd8add126c15eaeeb4cb456f165994cb",
-    "web/dj-rotation-ui.js": "9f8ace7ddd5bf26bdb20a81ca7e35c70e215ca50b8fa3087b0e5799bf9d8dc73",
+    "web/dj-rotation-core.js": "50017bf63b1738d5e97a9fd0e89cb1f4ac0d250390465dff418003a68abf26f5",
+    "web/dj-rotation-ui.js": "ee319a38405d591fbf3529251123a214ec03f0f46abafaba7c7dcb1d150719a0",
     "web/dj-rotation.css": "74992f587bb5f25f5b9745963a542caf735ce6c000770293bb369f92072b87b7",
     "web/dynamic-models.js": "64a9b60ead3548e4ac598bf970aff68b86474421beab4c5e0cffde70d9261d87",
     "web/factory-compat.css": "93728f27666a303a465a00a64ddfc149efb9bb98266a6923369f8ec18da9d752",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.91"
+  "version": "28.3.92"
 }
