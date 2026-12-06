@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "e5ff39b53ed9984e56b9c0f4a6cdb003b1ea5bc0ddc83f89555139d77d9b611a",
+    "web/app.js": "54d28d9c74a3650eb359e7d835639acb1d0414550ce8f3077c8e3b7b478e6f6d",
     "web/bar-host.js": "8ed3e04b5a5f07e7cb46e0f0be9eb0f6dd57c37eb31ca75cd81252e29262a0f4",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -37,7 +37,7 @@
     "web/fm-radio.js": "950fd4bb53c743f81a47f1c5789bda9a508612e28e9e150bad7e98014246a128",
     "web/human-life-core.js": "aca22ec19e8cf4414c38a2737c6cda2d37c2c76b5626c39a28af47402dc28a59",
     "web/impact-core.js": "39da2cd9c0f7d21edb6b6340873362017c2ed8d6d6a4285aba3a8ce5d27d667d",
-    "web/index.html": "3f613cae8006e6de8e785f6e8b34c7a9e907cab3f8a7e1d3bc920d7bd761d66b",
+    "web/index.html": "3dedc2c828cf795ed3b0f1291254562ba0f148cbe857a7f1983f560f3e9debc1",
     "web/inline-1.css": "d423b2dd24cdd1c6aaea7d7f8568618f17ed6ce9148f3699bd8c0b887fd5c794",
     "web/inline-1.js": "4befdd86597bf652236b2b25061acfce34c7793eda1a82aa95eb64841a2a9b98",
     "web/inline-2.js": "29a88ae05477190da5e1ef2ec7f0b81dd1c24432741fec9aa6d1712feddf6a4b",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.71"
+  "version": "28.3.72"
 }

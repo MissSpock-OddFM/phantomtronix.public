@@ -2195,6 +2195,16 @@
     });
   }
   function menuKey(e) {
+    // F is a toggle for the transit terminal. Share the world F latch so
+    // holding F through the opening or closing transition never toggles twice.
+    if (e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      if (e.repeat || dinerFDown) return;
+      dinerFDown = true;
+      closeMenu();
+      updateUsePrompt();
+      return;
+    }
     var n = parseInt(e.key, 10);
     if (n >= 1 && n <= menuOpts.length) { var go = menuOpts[n - 1][1]; closeMenu(); go(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
