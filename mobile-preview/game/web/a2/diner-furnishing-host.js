@@ -73,3 +73,146 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
  version:ID,install,inspect:()=>active?active.inspect():{attached:false}
 });
 })(typeof window!=='undefined'?window:globalThis);
+/* R173: same-scene staff-only diner service demonstration. */
+(function(scope){
+'use strict';
+function install({THREE:T,lot,hotel,furniture,notify}){
+ const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
+ const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
+ const floor=hotel.group.children.find(g=>g.userData.floor===1);
+ const block=floor.children.find(m=>m.geometry?.parameters?.width===36&&m.geometry?.parameters?.depth===21.2);
+ const rear=shell.children.find(m=>m.userData.role==='rear-wall');
+ if(!block||!rear||!furniture.group)throw Error('R173 kitchen baseline geometry mismatch');
+ const oldBarrier=lot.solids.find(c=>c[0]===4&&c[1]===40&&c[2]===-32&&c[3]===-10.8);
+ if(!oldBarrier)throw Error('R173 staff barrier missing');
+ const mats={};for(const [k,v] of Object.entries({wall:0x9a9280,tile:0xc2bdb0,steel:0x7d8c8e,dark:0x252d31,brass:0xb99655,burgundy:0x713245,wood:0x4a2d28,cream:0xffe6c1,teal:0x4d9b99,white:0xe9e9df,black:0x14191c,red:0xbf4330,bun:0xc78c43,lettuce:0x559d43,patty:0x69412d,fries:0xf0c262,soup:0x9a4525}))mats[k]=new T.MeshLambertMaterial({color:v});
+ const eyeMat=new T.MeshBasicMaterial({color:0xffdc80});
+ function box(parent,name,x,y,z,w,h,d,mat){const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof mat==='string'?mats[mat]:mat);m.name=name;m.position.set(x,y,z);parent.add(m);return m;}
+ function rect(parent,name,x0,x1,y0,y1,z0,z1,mat){return box(parent,name,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,mat);}
+ function sign(parent,name,lines,x,y,z,w,h,ry=0){const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.fillStyle='#322622';g.fillRect(0,0,512,256);g.strokeStyle='#c7a36a';g.lineWidth=7;g.strokeRect(7,7,498,242);g.fillStyle='#fff0ce';g.textAlign='center';g.textBaseline='middle';lines.forEach((s,i)=>{g.font='bold '+(lines.length===1?52:42)+'px monospace';g.fillText(s,256,256*(i+1)/(lines.length+1),475);});const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=ry;m.name=name;parent.add(m);return m;}
+ // Split only the hidden ground-floor backing volume. Keep the original
+ // hotel collider intact, so the kitchen is inaccessible even with the staff door open.
+ block.visible=false;
+ rect(floor,'hotel-backing-west',4,9,0,4.6,-32,-10.8,block.material);
+ rect(floor,'hotel-backing-east',18,40,0,4.6,-32,-10.8,block.material);
+ rect(floor,'hotel-backing-rear',9,18,0,4.6,-32,-15.8,block.material);
+ rear.visible=false;
+ // Existing hatch occupies x 11.18–14.22. Staff door to its right.
+ const h0=11.18,h1=14.22,d0=15.45,d1=16.95,z0=-10.8,z1=-10.58;
+ for(const [a,b] of [[4,h0],[h1,d0],[d1,21.4]])rect(root,'rear-wall-infill',a,b,0,4.45,z0,z1,rear.material);
+ rect(root,'hatch-below',h0,h1,0,1.22,z0,z1,rear.material);
+ rect(root,'hatch-above',h0,h1,2.77,4.45,z0,z1,rear.material);
+ rect(root,'staff-door-header',d0,d1,2.65,4.45,z0,z1,rear.material);
+ for(const m of furniture.group.children){if(['concealed-hatch-walnut-surround','concealed-hatch-recess','concealed-hatch-bronze-shutter','service-hatch-small-plaque'].includes(m.name))m.visible=false;
+  // The low inner shelf is shifted left to clear the staff's central aisle.
+  if(m.name==='interior-service-rail'||m.name==='service-shelf'){m.position.x=6.55;m.scale.x=.33;}}
+ const hatchSill=box(root,'kitchen-pass-shelf',12.7,1.17,-10.85,3.04,.12,.8,'steel');
+ for(const x of [h0,h1])box(root,'pass-brass-jamb',x,1.99,-10.54,.085,1.57,.14,'brass');
+ box(root,'open-hatch-rolled-shutter',12.7,2.72,-10.48,3.15,.22,.22,'brass');
+ sign(root,'kitchen-pass-sign',['KITCHEN · SERVICE PASS'],12.7,3.05,-10.46,3.6,.47);
+ for(const x of [d0,d1])box(root,'staff-door-jamb',x,1.32,-10.53,.1,2.64,.15,'brass');
+ const door=new T.Group();door.name='STAFF ONLY · SWING DOOR';door.position.set(d1,0,-10.7);root.add(door);
+ box(door,'staff-door-solid',-.75,1.32,0,1.47,2.60,.09,'wood');
+ box(door,'door-kickplate',-.75,.31,.06,1.40,.53,.025,'steel');
+ box(door,'door-pushplate',-1.30,1.23,.07,.17,.4,.03,'brass');
+ sign(door,'staff-only',['KITCHEN','STAFF ONLY'],-.75,1.94,.07,1.25,.62);
+ // Finished, lit room behind the real pass. No guest triggers, no separate level.
+ rect(root,'kitchen-floor',9,18,-.12,.01,-15.8,-10.8,'tile');
+ rect(root,'kitchen-ceiling',9,18,3.75,3.9,-15.8,-10.8,'wall');
+ rect(root,'kitchen-west-wall',9,9.12,0,3.75,-15.8,-10.8,'wall');
+ rect(root,'kitchen-east-wall',17.88,18,0,3.75,-15.8,-10.8,'wall');
+ rect(root,'kitchen-tile-back',9,18,0,3.75,-15.8,-15.68,'tile');
+ for(let x=9.4;x<18;x+=.6)box(root,'tile-grout-v',x,1.5,-15.61,.016,2.9,.015,'steel');
+ for(let y=.6;y<3.1;y+=.6)box(root,'tile-grout-h',13.5,y,-15.60,8.8,.015,.015,'steel');
+ function worktop(x,z,w,d){box(root,'kitchen-cabinet',x,.48,z,w,.96,d,'steel');box(root,'kitchen-worktop',x,1.02,z,w+.08,.12,d+.08,'dark');}
+ worktop(12.1,-15.05,4.8,1.05);worktop(9.7,-13.1,.85,3.4);worktop(17.25,-14.5,1.05,1.8);
+ for(let x=10.4;x<13.9;x+=1.05){box(root,'stove-burner',x,1.10,-14.99,.65,.065,.61,'black');box(root,'stove-dial',x,.78,-14.48,.16,.16,.055,'brass');}
+ box(root,'exhaust-hood',12.1,2.75,-15.0,4.85,.56,1.2,'steel');
+ box(root,'exhaust-duct',12.1,3.38,-15.04,1.15,.75,.9,'steel');
+ box(root,'fridge',17.1,1.35,-14.9,1.15,2.55,1.18,'steel');box(root,'fridge-handle',16.72,1.5,-14.28,.09,.62,.08,'black');
+ for(const x of [10.8,14.4,16.3]){const light=new T.PointLight(0xffe4c2,.72,8);light.position.set(x,3.35,-13.1);root.add(light);box(root,'kitchen-light',x,3.68,-13.1,1.7,.08,.28,new T.MeshBasicMaterial({color:0xfff0d7}));}
+ // Existing-style low-poly robots, with moving limbs and explicit uniforms.
+ function robot(name,color,chef){const g=new T.Group();g.name=name;root.add(g);let legs=[],arms=[];
+  for(const s of [-1,1]){const leg=new T.Group();leg.position.set(s*.13,.5,0);g.add(leg);box(leg,'leg',0,-.24,0,.15,.48,.15,'steel');box(leg,'foot',0,-.46,.06,.20,.10,.26,'dark');legs.push(leg);
+   const arm=new T.Group();arm.position.set(s*.32,1.02,0);g.add(arm);box(arm,'arm',0,-.22,0,.12,.44,.13,'white');box(arm,'hand',0,-.45,.025,.15,.13,.16,'steel');arms.push(arm);}
+  box(g,'chassis',0,.78,0,.50,.55,.32,color);box(g,'apron',0,.72,.177,.34,.52,.035,'cream');box(g,'head',0,1.25,0,.42,.31,.32,'white');
+  for(const x of [-.10,.10])box(g,'eyes',x,1.28,.169,.065,.06,.02,eyeMat);
+  box(g,'mouth grille',0,1.17,.169,.19,.035,.02,'dark');
+  if(chef){box(g,'chef hat band',0,1.46,0,.43,.13,.34,'white');box(g,'chef toque',0,1.63,0,.48,.24,.39,'cream');}
+  else{box(g,'waitress cap',0,1.47,0,.43,.14,.33,'burgundy');box(g,'cap trim',0,1.43,.17,.43,.045,.02,'cream');box(g,'name badge',.14,.91,.20,.17,.08,.02,'brass');}
+  return {g,legs,arms};}
+ const waitress=robot('DINER WAITRESS BOT','burgundy',false),chef=robot('DINER CHEF BOT','teal',true);
+ function pose(bot,t,walking,carry){bot.legs.forEach((m,i)=>m.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0);bot.arms.forEach((m,i)=>m.rotation.x=carry?-1.40:walking?Math.sin(t*9+i*Math.PI+Math.PI)*.22:0);}
+ // One physical tray per order, with distinguishable food models.
+ const tray=new T.Group();tray.name='DINER FOOD TRAY';root.add(tray);tray.visible=false;
+ box(tray,'tray-base',0,0,0,.66,.05,.43,'burgundy');for(const s of [-1,1]){box(tray,'tray-rim',s*.318,.035,0,.025,.045,.43,'brass');box(tray,'tray-rim',0,.035,s*.203,.66,.045,.025,'brass');}
+ const food=new T.Group();tray.add(food);const burger=new T.Group(),soup=new T.Group();food.add(burger,soup);
+ function cyl(p,name,x,y,z,r,h,mat){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),mats[mat]);m.name=name;m.position.set(x,y,z);p.add(m);return m;}
+ cyl(burger,'bottom bun',-.13,.055,0,.115,.06,'bun');cyl(burger,'patty',-.13,.105,0,.12,.04,'patty');cyl(burger,'lettuce',-.13,.14,0,.12,.025,'lettuce');cyl(burger,'top bun',-.13,.18,0,.115,.06,'bun');
+ for(let i=0;i<6;i++)box(burger,'fries',.06+i*.022,.11,-.06+(i%2)*.04,.022,.16,.022,'fries');
+ cyl(soup,'soup bowl',-.12,.085,0,.14,.12,'cream');cyl(soup,'soup',-.12,.15,0,.123,.02,'soup');box(soup,'toast',.09,.075,0,.16,.055,.12,'bun');
+ cyl(food,'drink',.23,.105,.07,.062,.17,'white');box(food,'straw',.24,.23,.07,.018,.12,.018,'red');
+ const menuA=sign(root,'burger-order',['BURGER & FRIES','ORDER HERE'],11.14,1.46,-2.86,1.45,.61),menuB=sign(root,'soup-order',['SOUP & TOAST','ORDER HERE'],14.26,1.46,-2.86,1.45,.61);
+ for(const x of [11.14,14.26])box(root,'menu-stand',x,1.2,-2.88,.12,.16,.12,'brass');
+ sign(root,'pickup-sign',['PICK UP'],12.7,1.01,-1.98,1.25,.30);
+ // Two actual waste/stack stations. Their approach faces point inward.
+ const bins=[{x:9.25,z:-10.04,ry:0},{x:20.55,z:-8.5,ry:-Math.PI/2}];
+ const stacks=[];
+ bins.forEach((b,i)=>{const g=new T.Group();g.position.set(b.x,0,b.z);g.rotation.y=b.ry;g.name='TRASH AND TRAY RETURN '+(i+1);root.add(g);
+  box(g,'waste cabinet lower',0,.32,0,.78,.64,.68,'wood');box(g,'burgundy front',0,.34,.351,.70,.58,.045,'burgundy');for(const side of [-1,1])box(g,'upper cabinet side',side*.325,.84,0,.13,.40,.68,'wood');box(g,'recessed bin back',0,.84,-.25,.53,.40,.06,'black');box(g,'bin opening sill',0,.66,.29,.55,.055,.12,'steel');box(g,'bin opening header',0,.99,.29,.55,.10,.12,'wood');box(g,'return shelf',0,1.08,0,.83,.09,.74,'steel');
+  sign(g,'return instructions',['TRASH','TRAYS ON TOP'],0,1.38,.36,.83,.48);
+  const stack=new T.Group();g.add(stack);stack.position.y=1.13;stacks.push(stack);
+  lot.solids.push([b.x-.39,b.x+.39,b.z-.42,b.z+.42]);
+ });
+ let phase='boot',order=null,route=[],after='',wait=0,clock=0,consumed=0,seatTime=0,returnCount=[0,0],doorAngle=0,prepTime=0;
+ const pass=[12.7,-9.86],counter=[12.7,-3.18],kitchen=[16.2,-12.1],doorIn=[16.2,-11.35],doorOut=[16.2,-9.78];
+ waitress.g.position.set(...[kitchen[0],0,kitchen[1]]);chef.g.position.set(12.7,0,-13.9);
+ function move(points,next){route=points.map(p=>p.slice());after=next;}
+ function state(p){phase=p;wait=0;}
+ function goCounter(){move([[12.7,-7.7],counter],'ready-counter');}
+ function goKitchen(){move([[12.7,-7.7],pass,doorOut,doorIn,kitchen],'kitchen-idle');}
+ function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'idle');}
+ goOut();
+ function placeTray(x,y,z,ry=0){tray.position.set(x,y,z);tray.rotation.set(0,ry,0);}
+ function face(bot,x,z){bot.g.rotation.y=Math.atan2(x-bot.g.position.x,z-bot.g.position.z);}
+ function request(kind){if(phase!=='idle')return false;order=kind;burger.visible=kind==='burger';soup.visible=kind==='soup';food.visible=true;seatTime=0;consumed=0;prepTime=0;state('preparing');move([[12.7,-7.7],pass],'waiting-pass');notify('ORDER RECEIVED · THE KITCHEN IS PREPARING YOUR TRAY');return true;}
+ function pickup(){if(phase!=='pickup')return false;state('carried');goKitchen();notify('TRAY COLLECTED · FIND A SEAT');return true;}
+ function returnTray(i){if(phase!=='carried')return false;tray.visible=false;order=null;state('returning');const count=Math.min(5,++returnCount[i]);if(stacks[i].children.length<count)box(stacks[i],'returned empty tray',0,.027+(count-1)*.045,0,.65,.045,.42,'burgundy');notify('TRASH DISPOSED · TRAY RETURNED');return true;}
+ function frame(dt,active,camera,seat,thirdPose){clock+=dt;let walking=false;
+  if(route.length){let p=route[0],g=waitress.g.position,dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<=dt*1.65+.005){g.x=p[0];g.z=p[1];route.shift();if(!route.length){if(after==='idle'){state('idle');waitress.g.rotation.y=0;}else if(after==='waiting-pass'){state('waiting-pass');waitress.g.rotation.y=Math.PI;}else if(after==='ready-counter'){state('pickup');waitress.g.rotation.y=0;placeTray(12.7,1.18,-2.38);notify('YOUR TRAY IS READY AT THE HORSESHOE');}else if(after==='kitchen-idle'){if(phase==='returning')goOut();}}}else{walking=true;face(waitress,p[0],p[1]);g.x+=dx/d*dt*1.65;g.z+=dz/d*dt*1.65;}}
+  const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
+  doorAngle+=(nearDoor?1:-1)*dt*4;doorAngle=Math.max(0,Math.min(1,doorAngle));door.rotation.y=-doorAngle*Math.PI/2;
+  wait+=dt;
+  if(phase==='waiting-pass'&&prepTime>=4.2&&wait>.3){tray.visible=true;placeTray(12.7,1.24,-10.85);state('pass-ready');}
+  else if(phase==='pass-ready'&&wait>.85){state('delivering');goCounter();}
+  else if(phase==='returning'&&!route.length)goOut();
+  if(phase==='preparing'||phase==='waiting-pass'){
+   prepTime+=dt;
+   if(prepTime<1.6){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);chef.arms[0].rotation.x=-.8+Math.sin(clock*5)*.4;chef.arms[1].rotation.x=-.9;}
+   else if(prepTime<3.6){chef.g.rotation.y=0;chef.g.position.z=-13.9+(prepTime-1.6)*1.24;pose(chef,clock,true,true);tray.visible=true;placeTray(12.7,1.02,chef.g.position.z+.37);}
+   else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);tray.visible=true;const u=Math.min(1,(prepTime-3.6)/.6);placeTray(12.7,1.02+.22*u,-11.05+.20*u);}
+  }else if(phase==='pass-ready'){
+   // Move the tray across the actual pass into the waitress's reach.
+   placeTray(12.7,1.24-.22*Math.min(1,wait/.85),-10.85+.62*Math.min(1,wait/.85));pose(chef,clock,false,false);
+  }else{
+   const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;
+  }
+  pose(waitress,clock,walking,phase==='delivering');
+  if(phase==='delivering'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);placeTray(p.x,p.y,p.z,waitress.g.rotation.y);}
+  if(phase==='carried'){
+   tray.visible=active;
+   if(active&&seat){const s=seat.seat;const isWindow=seat.group.id==='window-counter';const z=isWindow?2.54:s.z+(seat.group.centreZ-10.8-s.z)*.82;placeTray(s.x,isWindow?1.18:.91,z);seatTime+=dt;if(seatTime>5){food.visible=false;consumed=1;}}
+   else if(active&&thirdPose){placeTray(thirdPose.x-Math.sin(thirdPose.yaw)*.65,1.04,thirdPose.z-Math.cos(thirdPose.yaw)*.65,thirdPose.yaw+Math.PI);}
+   else if(active&&camera){const p=new T.Vector3(.23,-.46,-.91).applyQuaternion(camera.quaternion).add(camera.position);tray.position.copy(p);tray.quaternion.copy(camera.quaternion);}
+  }
+ }
+ function targets(x,z){const out=[];function add(text,key,aim,act,range=1.9){if(Math.hypot(x-aim[0],z-aim[2])<=range)out.push({text,key,aim:[aim],act});}
+  // Only serve from the customer-facing outer side of the U, not behind it.
+  if(z>=-2.65&&z<=.2){if(phase==='idle'){add('F · ORDER BURGER & FRIES','diner-order-burger',[11.14,1.46,-2.86],()=>request('burger'),2.3);add('F · ORDER SOUP & TOAST','diner-order-soup',[14.26,1.46,-2.86],()=>request('soup'),2.3);}
+   if(phase==='pickup')add('F · COLLECT FOOD TRAY','diner-pickup',[12.7,1.23,-2.38],pickup,2.1);}
+  if(phase==='carried')bins.forEach((b,i)=>{const dx=Math.sin(b.ry),dz=Math.cos(b.ry);if((x-b.x)*dx+(z-b.z)*dz>.25)add('F · EMPTY TRASH & RETURN TRAY','diner-return-'+i,[b.x+dx*.4,1.03,b.z+dz*.4],()=>returnTray(i),1.85);});return out;}
+ function inspect(){return {phase,order,route:route.length,doorAngle,consumed,returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ return {root,frame,targets,inspect};
+}
+scope.ConveyorDinerService=Object.freeze({install});
+})(typeof window!=='undefined'?window:globalThis);

@@ -1625,7 +1625,7 @@
   function panOf(x, z) { var dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d; }
   var keys = sharedCore.input.keys, curAct = null, curAim = null, useBtn = null;
   // R164: the diner shares the outdoor level and ordinary interaction HUD.
-  var dinerSeating=null, dinerSeat=null, dinerFDown=false;
+  var dinerSeating=null, dinerSeat=null, dinerFDown=false, dinerService=null;
   // R170: one center-of-view interaction policy for static and moving objects.
   // 22 degrees from the view axis. Approach/range gates remain independent.
   var USE_DOT=Math.cos(22*Math.PI/180);
@@ -1685,6 +1685,7 @@
     }
     var hit=dinerSeatTarget();
     if(hit){let id=hit.group.id;offer({text:'F · SIT AT '+hit.group.label,dinerSeat:true,act:function(){sitDiner(id);}},null,'seat-'+id,hit.aimScore);}
+    if(level===lot&&dinerService&&!vehicleOn())for(var serviceTarget of dinerService.targets(me.x,me.z))offer(serviceTarget,serviceTarget.aim,serviceTarget.key);
     var movingTargets=aimTargets(eye).concat(popGreetTargets());
     for(var target of movingTargets)offer(target,target.aim,target.key);
     return best;
@@ -2371,6 +2372,7 @@
     }
     camera.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);if(view==='third'&&avatar)avatar.position.y+=window.ConveyorRecovery.groundHeight(level,me.x,me.z);
     camera.updateMatrixWorld();
+    if(dinerService)dinerService.frame(dt,level===lot,camera,dinerSeat,view==='third'&&!dinerSeat?me:null);
     if (level.scene.userData.sky) level.scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
     if (level.dark) updateDarkness(t);
     updateEnv(t, dt);
@@ -3472,6 +3474,7 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,notify:function(msg){if(level===lot&&me.x>4&&me.x<21.4&&me.z>-10.8&&me.z<3.2)toast(msg,3);}});
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   setStyle('world', ST.world); setStyle('people', ST.people);

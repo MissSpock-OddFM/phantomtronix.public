@@ -298,7 +298,7 @@ function install(api){
  const weatherBarrier=[14.65,17.35,3.30,3.42];
  let doorOpen=1, barrierActive=false;
  const dinerWeather=Object.freeze({
-  contains(x,z){return x>=4&&x<=21.4&&z>=-10.8&&z<=3.2;},
+  contains(x,z){return (x>=4&&x<=21.4&&z>=-10.8&&z<=3.2)||(x>=9&&x<=18&&z>=-15.8&&z<=-10.8);},
   sheltered(x,z){return x>=4.22&&x<=21.18&&z>=-10.58&&z<3.2;},
   frame(dt,bad,x,z){
    const near=Math.abs(x-16)<2.05&&Math.abs(z-3.36)<2.9;
