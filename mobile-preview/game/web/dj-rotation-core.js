@@ -187,13 +187,10 @@
         const distance=Math.hypot(x-jukebox.x,z-jukebox.z);
         return .12+.38*smooth(1-Math.max(0,distance-1)/9);
       }
-      // Distance from the hotel frontage. Peak outside within six units;
-      // the original bus spawn is 18.4 units from the front wall.
-      const dx=Math.max(4-x,0,x-40),dz=Math.max(-10.8-z,0,z-3.2);
-      const d=Math.hypot(dx,dz);
-      if(d<=6)return OUTSIDE_GAIN_MAX;
-      if(d<=18.4)return .03+.47*smooth((18.4-d)/12.4);
-      return .03*smooth((60-d)/41.6);
+      // R196: half of the exact R194 outdoor curve, not half of full volume.
+      // The separate R195 diner/jukebox gain and shared lot transport cap stay intact.
+      const dx=Math.max(4.0-x,0,x-32.0),dz=Math.max(-10.8-z,0,z-3.2);
+      return .5*Math.max(.03,.14*smooth(1-Math.hypot(dx,dz)/26));
     }
     return 0;
   }

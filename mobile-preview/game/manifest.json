@@ -27,7 +27,7 @@
     "web/detail-models.js": "7b2c092e0226f84a8aa5362ea89159f5bb3821f2abdb878f0a296860b65bd72e",
     "web/dj-footer.html": "45b28a345a9242634b18e5b91315ab2dfd55eed7d0dc8dbbf1699bfc0b8c3673",
     "web/dj-rotation-config.js": "35f13d3ac87dd31b72548b06590a6ac12590ec273fdd7ec779f03994ad67cd35",
-    "web/dj-rotation-core.js": "d475cba67721e12a11d6f17de75ef8efa4f48b5300b8822c8486b6278a7eaf1b",
+    "web/dj-rotation-core.js": "07cafb9004c45dab3102208469ab569deb7d931ee05c647b0b275c524801cd69",
     "web/dj-rotation-ui.js": "8ca794888337434f512ac7d43111822a55c6f4866f908e8c444ed165140cd1d5",
     "web/dj-rotation.css": "69e4bb8037cba59f0d6b34c8f192249fe6e89d61808dd654a403b4081b05a61b",
     "web/dynamic-models.js": "64a9b60ead3548e4ac598bf970aff68b86474421beab4c5e0cffde70d9261d87",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.96"
+  "version": "28.3.97"
 }
