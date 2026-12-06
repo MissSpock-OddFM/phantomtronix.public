@@ -4,7 +4,7 @@
  */
 (function(scope){
 'use strict';
-const ID='art-deco-elevator-alcove',VERSION='0.5.0';
+const ID='art-deco-elevator-alcove',VERSION='0.5.2';
 const DEFAULT_POSITION=Object.freeze({x:17,y:0,z:-3.2});
 const ENVELOPE=Object.freeze({width:4.13,depth:7.40,height:4.22});
 const FLOORS=Object.freeze([-3,-2,-1,...Array.from({length:23},(_,i)=>i+1)]);
@@ -34,6 +34,10 @@ function create(THREE){
  }
  const boxes=[], controls=[], colliders=[];
  const FRONT=1.35, BACK=4.05;
+ // The wall opening is 1.64 wide. Each opaque leaf meets at the centre
+ // with a .01 overlapping centre seam and extends into its jamb;
+ // it retracts fully into the side pocket.
+ const LEAF_WIDTH=.85, LEAF_HALF=LEAF_WIDTH/2, LEAF_TRAVEL=.85;
  const CABIN_BOUNDS=[[-1.28,2.21],[2.87,6.04]];
  function collider(x0,x1,z0,z1){const r=[x0,x1,z0,z1];colliders.push(r);return r;}
  function box(role,x,z,w,d,bottom,height,mat,rot=0){
@@ -81,17 +85,21 @@ function create(THREE){
   const leaves=[];
   // The door leaves and ribs slide together into the side pockets.
   for(const side of [-1,1]){
-   const offset=side*.365,parts=[];
-   parts.push(box('elevator-sliding-leaf',x-.042,centre+offset,.055,.73,.11,2.72,'steel'));
+   const offset=side*.42,parts=[];
+   // Thicker solid leaves retain the original visible front face.
+   parts.push(box('elevator-sliding-leaf',x+(side>0?.004:0),centre+offset,.14,LEAF_WIDTH,.012,2.918,'steel'));
    for(const rib of [-.24,.24])parts.push(box('vertical-bronze-rib',x-.078,centre+offset+rib,.028,.022,.20,2.43,'bronze'));
    const base=parts.map(m=>m.position.z);
-   const rect=collider(x-.085,x+.025,centre+offset-.365,centre+offset+.365);
+   const rect=collider(x-.085,x+.078,centre+offset-LEAF_HALF,centre+offset+LEAF_HALF);
    leaves.push({side,parts,base,rect,offset});
   }
   for(const side of [-1,1]){
    const z=centre+side*.82;
    box('recessed-jamb',x-.065,z,.095,.09,0,3.21,'burgundy');
    box('stepped-brass-jamb',x-.105,z,.07,.049,.025,3.17,'brass');
+   // Solid overlapping pocket returns block grazing-angle views behind the trim.
+   box('door-return',x+.05,z,.28,.22,0,2.94,'walnut');
+   collider(x-.09,x+.19,z-.11,z+.11);
    // Solid cabin sides align with the interior of the jambs.
    const wall=side<0?lo:hi;
    box('cabin-side-wall',(x+BACK)/2,wall,BACK-x,.12,0,2.91,'walnut');
@@ -102,14 +110,15 @@ function create(THREE){
   collider(BACK-.06,BACK+.06,lo-.06,hi+.06);
   box('cabin-floor',(x+BACK)/2,mid,BACK-x,span,.018,.022,'marble');
   box('cabin-ceiling',(x+BACK)/2,mid,BACK-x,span+.12,2.91,.10,'cream');
-  box('cabin-ceiling-light',(x+BACK)/2,mid,.75,1.22,2.86,.035,'light');
+  const cabinCeilingLight=box('cabin-ceiling-light',(x+BACK)/2,mid,.75,1.22,2.86,.035,'light');
   const cabinLight=new THREE.PointLight(0xffdfae,1.1,3.5);
   cabinLight.position.set(2.9,2.64,mid);root.add(cabinLight);
   box('cabin-rear-brass-rail',BACK-.09,mid,.04,span-.22,.93,.055,'brass');
   box('bevelled-crown',x-.095,centre,.14,1.90,2.89,.17,'bronze');
   box('gold-crown',x-.124,centre,.11,1.72,3.04,.075,'brass');
   box('architrave-keystone',x-.17,centre,.10,.15,3.08,.32,'cream');
-  box('lift-header-infill',x+.10,centre,.24,1.64,3.22,.78,'walnut');
+  // Solid continuous header behind the existing decorative crown and indicator.
+  box('lift-header-infill',x+.08,centre,.28,1.68,2.85,1.15,'walnut');
   function lamp(role,z,y,w,h,off,on,px=x-.255){
    const mat=new THREE.MeshBasicMaterial({color:off});
    const mesh=new THREE.Mesh(new THREE.BoxGeometry(.035,h,w),mat);
@@ -154,7 +163,7 @@ function create(THREE){
   box('call-station-dark-inset',x-.225,panelZ,.035,.21,1.18,.28,'walnut');
   const button=lamp('call-button',panelZ,1.32,.115,.115,0x8e7440,0xffdf88);
   // A numbered, physical car panel. No key restriction on the lobby call.
-  const panelX=3.88;
+  const panelX=3.88, panelStart=root.children.length;
   box('cabin-panel-brass-frame',panelX+.05,centre,.10,.95,.77,1.66,'brass');
   box('cabin-panel-dark-face',panelX,centre,.04,.89,.81,1.58,'walnut');
   const buttons=[];
@@ -171,7 +180,11 @@ function create(THREE){
   lamp('cabin-key-slot',centre-.125,.935,.028,.092,0x171719,0x171719,panelX-.078);
   const denied=lamp('cabin-key-required-lamp',centre+.13,.935,.15,.085,0x381c1c,0xff2929,panelX-.075);
   lettering('cabin-key-required-label','KEY REQUIRED',centre,1.105,.0175,panelX-.067,0xffedc4);
-  controls.push({bay,centre,lo,hi,panelZ,positions,up,down,button,denied,buttons,leaves,panelX,
+  // A closed car is visually inaccessible. Keep the actual opaque geometry and
+  // additionally suppress illuminated cabin details until its own doors move.
+  const cabinDetails=[cabinLight,cabinCeilingLight,...root.children.slice(panelStart)];
+  cabinDetails.forEach(m=>{m.visible=false;});
+  controls.push({bay,centre,lo,hi,panelZ,positions,up,down,button,denied,buttons,leaves,panelX,cabinDetails,
    state:'idle',floor:bay?10:5.8,dir:bay?-1:1,open:0,wait:0,deniedUntil:-1,deniedAt:-1,pressed:0});
  }
  // Wall pilasters and sconces create an intimate, NOT grand reception setting.
@@ -195,9 +208,10 @@ function create(THREE){
  function doorwayOccupied(c,x,z){return (x>FRONT-.48&&x<=FRONT+.10&&Math.abs(z-c.centre)<1.02)||(x>FRONT+.10&&x<BACK+.12&&z>c.lo-.06&&z<c.hi+.06);}
  function setDoor(c,amount){
   c.open=Math.max(0,Math.min(1,amount));
-  for(const leaf of c.leaves){const dz=leaf.side*.75*c.open;
+  c.cabinDetails.forEach(m=>{m.visible=c.open>0;});
+  for(const leaf of c.leaves){const dz=leaf.side*LEAF_TRAVEL*c.open;
    leaf.parts.forEach((m,i)=>{m.position.z=leaf.base[i]+dz;});
-   leaf.rect[2]=c.centre+leaf.offset-.365+dz;leaf.rect[3]=c.centre+leaf.offset+.365+dz;
+   leaf.rect[2]=c.centre+leaf.offset-LEAF_HALF+dz;leaf.rect[3]=c.centre+leaf.offset+LEAF_HALF+dz;
   }
  }
  function frame(t,x=Infinity,z=Infinity,onArrival){
