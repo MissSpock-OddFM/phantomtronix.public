@@ -266,12 +266,16 @@ function create(THREE){
   c.pressed=n;c.deniedAt=now;c.deniedUntil=now+3;c.denied.set(true);
   c.buttons.forEach(b=>b.light.set(b.n===n));return true;
  }
- function rayButton(x,z,origin,direction){
+ function rayButton(x,z,origin,direction,detail=false){
   const bay=inside(x,z),c=controls[bay];if(bay===null||!c||direction.x<=.001)return null;
   const d=(c.panelX-.065-origin.x)/direction.x;if(d<0||d>5)return null;
   const y=origin.y+d*direction.y,hitZ=origin.z+d*direction.z;
   const hit=c.buttons.find(b=>Math.abs(b.y-y)<.072&&Math.abs(b.z-hitZ)<.091);
-  return hit?hit.n:null;
+  if(!hit)return null;
+  if(!detail)return hit.n;
+  const dx=c.panelX-.065-origin.x,dy=hit.y-origin.y,dz=hit.z-origin.z,distance=Math.hypot(dx,dy,dz);
+  return {n:hit.n,distance,dot:(dx*direction.x+dy*direction.y+dz*direction.z)/distance,
+    focusStrength:Math.max(0,1-Math.max(Math.abs(hit.y-y)/.072,Math.abs(hit.z-hitZ)/.091))};
  }
  const report=Object.freeze({id:ID,version:VERSION,restrictedElevators:2,callStations:2,animatedIndicators:true,
   boardableCabins:2,interiorFloorButtons:2*FLOORS.length,floorsPerCar:FLOORS.length,floorLabels:Object.freeze(FLOORS.map(floorLabel)),accessRequiresKey:true,keysIssued:0,upperDestinationsImplemented:false,
@@ -311,7 +315,7 @@ const MODEL=Object.freeze({
    inside(x,z){return connected?made.inside(...local(x,z)):null;},
    call(bay){return connected&&made.call(bay);},
    press(x,z,n){return connected&&made.press(...local(x,z),n);},
-   rayButton(x,z,origin,direction){if(!connected)return null;const p=local(origin.x,origin.z);const d=local(direction.x+pos.x,direction.z+pos.z);return made.rayButton(...local(x,z),{x:p[0],y:origin.y-pos.y,z:p[1]},{x:d[0],y:direction.y,z:d[1]});},
+   rayButton(x,z,origin,direction,detail=false){if(!connected)return null;const p=local(origin.x,origin.z);const d=local(direction.x+pos.x,direction.z+pos.z);return made.rayButton(...local(x,z),{x:p[0],y:origin.y-pos.y,z:p[1]},{x:d[0],y:direction.y,z:d[1]},detail);},
    state(){return made.state();},
    inspect(){
     return Object.freeze({

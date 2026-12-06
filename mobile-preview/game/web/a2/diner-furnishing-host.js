@@ -85,7 +85,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  if(!block||!rear||!furniture.group)throw Error('R173 kitchen baseline geometry mismatch');
  const oldBarrier=lot.solids.find(c=>c[0]===4&&c[1]===40&&c[2]===-32&&c[3]===-10.8);
  if(!oldBarrier)throw Error('R173 staff barrier missing');
- const mats={};for(const [k,v] of Object.entries({wall:0x9a9280,tile:0xc2bdb0,steel:0x7d8c8e,dark:0x252d31,brass:0xb99655,burgundy:0x713245,wood:0x4a2d28,cream:0xffe6c1,teal:0x4d9b99,white:0xe9e9df,black:0x14191c,red:0xbf4330,bun:0xc78c43,lettuce:0x559d43,patty:0x69412d,fries:0xf0c262,soup:0x9a4525}))mats[k]=new T.MeshLambertMaterial({color:v});
+ const mats={};for(const [k,v] of Object.entries({wall:0x9a9280,tile:0xa8a497,steel:0x7d8c8e,dark:0x252d31,brass:0xb99655,burgundy:0x713245,wood:0x4a2d28,cream:0xffe6c1,teal:0x4d9b99,white:0xe9e9df,black:0x14191c,red:0xbf4330,bun:0xc78c43,lettuce:0x559d43,patty:0x69412d,fries:0xf0c262,soup:0x9a4525}))mats[k]=new T.MeshLambertMaterial({color:v});
  const eyeMat=new T.MeshBasicMaterial({color:0xffdc80});
  function box(parent,name,x,y,z,w,h,d,mat){const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof mat==='string'?mats[mat]:mat);m.name=name;m.position.set(x,y,z);parent.add(m);return m;}
  function rect(parent,name,x0,x1,y0,y1,z0,z1,mat){return box(parent,name,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,mat);}
@@ -129,7 +129,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  box(root,'exhaust-hood',12.1,2.75,-15.0,4.85,.56,1.2,'steel');
  box(root,'exhaust-duct',12.1,3.38,-15.04,1.15,.75,.9,'steel');
  box(root,'fridge',17.1,1.35,-14.9,1.15,2.55,1.18,'steel');box(root,'fridge-handle',16.72,1.5,-14.28,.09,.62,.08,'black');
- for(const x of [10.8,14.4,16.3]){const light=new T.PointLight(0xffe4c2,.72,8);light.position.set(x,3.35,-13.1);root.add(light);box(root,'kitchen-light',x,3.68,-13.1,1.7,.08,.28,new T.MeshBasicMaterial({color:0xfff0d7}));}
+ for(const x of [10.8,14.4,16.3]){const light=new T.PointLight(0xffe4c2,.24,5.5);light.name='kitchen-task-light';light.position.set(x,3.35,-13.1);root.add(light);box(root,'kitchen-light',x,3.68,-13.1,1.7,.08,.28,new T.MeshBasicMaterial({color:0xb8aa91}));}
  // Existing-style low-poly robots, with moving limbs and explicit uniforms.
  function robot(name,color,chef){const g=new T.Group();g.name=name;root.add(g);let legs=[],arms=[];
   for(const s of [-1,1]){const leg=new T.Group();leg.position.set(s*.13,.5,0);g.add(leg);box(leg,'leg',0,-.24,0,.15,.48,.15,'steel');box(leg,'foot',0,-.46,.06,.20,.10,.26,'dark');legs.push(leg);
@@ -286,14 +286,25 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function drop(i){if(phase!=='carried'||counterTrays.has(i)||reservedSlot(i))return false;const p=slots[i],model=cloneMeal(meal,'DINER COUNTER LEFT TRAY');place(model,p.x,p.returnOnly?1.165:1.18,p.z,p.ry||0);counterTrays.set(i,{model,meal:{...meal},type:'dirty',since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
  function stackTray(i){const count=Math.min(5,++returnCount[i]);if(stacks[i].children.length<count)box(stacks[i],'returned empty tray',0,.027+(count-1)*.045,0,.65,.045,.42,'burgundy');}
  function returnTray(i){if(phase!=='carried')return false;tray.visible=false;order=null;meal=null;tableSeat=null;state('idle');stackTray(i);notify('TRASH DISPOSED · TRAY RETURNED');return true;}
- // Staff navigate the same physical furniture inventory. A small grid is used only
- // for cleaning trips, not the existing kitchen animation through the staff barrier.
+ // Staff route planning uses a clearance corridor rather than walking each grid cell.
  function clear(x,z){return x>4.25&&x<21.15&&z>-10.55&&z<2.95&&!lot.solids.some(r=>x>r[0]-.24&&x<r[1]+.24&&z>r[2]-.24&&z<r[3]+.24);}
- function pathTo(tx,tz){const g=waitress.g.position,step=.20,X=4.3,Z=-10.5,W=84,H=67,idx=(x,z)=>Math.round((x-X)/step)+W*Math.round((z-Z)/step),xy=k=>[X+(k%W)*step,Z+Math.floor(k/W)*step];
-  function near(x,z){let best=-1,dist=Infinity;for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=X+i*step,b=Z+j*step,d=Math.hypot(a-x,b-z);if(d<dist&&clear(a,b)){best=i+j*W;dist=d;}}return best;}
-  const start=near(g.x,g.z),end=near(tx,tz);if(start<0||end<0)return null;const prev=new Int32Array(W*H).fill(-2),q=[start];prev[start]=-1;
-  for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj,v=a+b*W;if(a<0||a>=W||b<0||b>=H||prev[v]!==-2||!clear(...xy(v)))continue;prev[v]=k;q.push(v);}}
-  if(prev[end]===-2)return null;const out=[];for(let k=end;k!==-1;k=prev[k])out.push(xy(k));return out.reverse();}
+ function staffSegment(a,b){if(!clear(...a)||!clear(...b))return false;
+  // Slab intersection with the expanded furniture footprints: never shortcut through a solid.
+  for(const r of lot.solids){let lo=0,hi=1;for(let i=0;i<2;i++){const d=b[i]-a[i],mn=r[i*2]-.24,mx=r[i*2+1]+.24;if(Math.abs(d)<1e-9){if(a[i]<mn||a[i]>mx){lo=2;break;}}else{let t0=(mn-a[i])/d,t1=(mx-a[i])/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)break;}}if(lo<=hi)return false;}return true;}
+ function staffSmooth(from,path){const reduced=[from];for(let i=0;i<path.length;){let j=path.length-1;while(j>i&&!staffSegment(reduced.at(-1),path[j]))j--;if(!staffSegment(reduced.at(-1),path[j]))return null;reduced.push(path[j]);i=j+1;}
+  // Round corners only when the complete curved polyline stays in the clear corridor.
+  const out=[from];for(let i=1;i<reduced.length-1;i++){const a=reduced[i-1],b=reduced[i],c=reduced[i+1],d1=Math.hypot(b[0]-a[0],b[1]-a[1]),d2=Math.hypot(c[0]-b[0],c[1]-b[1]);let rounded=false;
+   if(d1>.001&&d2>.001)for(const radius of [.55,.32,.16]){const r=Math.min(radius,d1*.4,d2*.4),u=b.map((v,k)=>v+(a[k]-v)*r/d1),v=b.map((x,k)=>x+(c[k]-x)*r/d2),curve=[u];for(let k=1;k<=8;k++){const t=k/8;curve.push(u.map((x,j)=>(1-t)**2*x+2*t*(1-t)*b[j]+t*t*v[j]));}if(curve.every((pt,j)=>staffSegment(j?curve[j-1]:out.at(-1),pt))&&staffSegment(v,c)){out.push(...curve);rounded=true;break;}}
+   if(!rounded)out.push(b);}
+  out.push(reduced.at(-1));return out.slice(1).filter((p,i,arr)=>Math.hypot(p[0]-(i?arr[i-1]:from)[0],p[1]-(i?arr[i-1]:from)[1])>1e-6);}
+ function pathTo(tx,tz){const g=waitress.g.position,from=[g.x,g.z],to=[tx,tz],step=.20,X=4.3,Z=-10.5,W=84,H=67,N=W*H,xy=k=>[X+(k%W)*step,Z+Math.floor(k/W)*step],grid=new Int8Array(N);
+  if(staffSegment(from,to))return [to];
+  function valid(k){if(!grid[k])grid[k]=clear(...xy(k))?1:-1;return grid[k]===1;}
+  function near(p,exact){let best=-1,dist=Infinity;for(let k=0;k<N;k++){const a=xy(k),d=Math.hypot(a[0]-p[0],a[1]-p[1]);if(d<dist&&valid(k)&&(!exact||staffSegment(p,a))){best=k;dist=d;}}return best;}
+  const start=near(from,true),end=near(to,clear(...to));if(start<0||end<0)return null;
+  const prev=new Int32Array(N).fill(-2),q=[start];prev[start]=-1;
+  for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const a=i+di,b=j+dj,v=a+b*W;if(a<0||a>=W||b<0||b>=H||prev[v]!==-2||!valid(v)||!staffSegment(xy(k),xy(v)))continue;prev[v]=k;q.push(v);}}
+  if(prev[end]===-2)return null;const out=[];for(let k=end;k!==-1;k=prev[k])out.push(xy(k));out.reverse();if(clear(...to))out.push(to);return staffSmooth(from,out);}
  function walkTo(x,z,next){const points=pathTo(x,z);if(!points)return false;move(points,next);return true;}
  function goHome(){if(walkTo(...counter,'home'))staffState('homeward');else staffState('home-blocked');}
  function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'home');}goOut();
@@ -325,7 +336,9 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
  function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);if(active)socialFrame(seat);let walking=false;
-  if(route.length){const p=route[0],g=waitress.g.position,dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<=dt*1.65+.005){g.x=p[0];g.z=p[1];route.shift();if(!route.length)finishRoute(seat);}else{walking=true;face(waitress,p[0],p[1]);g.x+=dx/d*dt*1.65;g.z+=dz/d*dt*1.65;}}
+  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget);heading=Math.atan2(dx,dz);walking=true;g.x+=dx/d*step;g.z+=dz/d*step;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
+   if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
+   if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
   doorAngle=Math.max(0,Math.min(1,doorAngle+(nearDoor?1:-1)*dt*4));door.rotation.y=-doorAngle*Math.PI/2;
   if(staff==='home-blocked'&&elapsed>3)goHome();
@@ -352,7 +365,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    else if(t<182){chef.g.rotation.y=0;chef.g.position.z=-13.9+(t-180)*1.24;pose(chef,clock,true,true);preparing.model.visible=true;place(preparing.model,12.7,1.02,chef.g.position.z+.37);}
    else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);preparing.model.visible=true;const u=Math.min(1,(t-182)/.6);place(preparing.model,12.7,1.02+.22*u,-11.05+.20*u);}
    if(preparing===job&&staff==='waiting-pass'&&t>=182.6&&elapsed>.3){staffState('pass-ready');place(preparing.model,12.7,1.24,-10.85);}
-  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){staffState('delivering');const p=slots[job.slot];move([[12.7,-7.7],[p.x,-3.35]],'ready-counter');}}
+  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){staffState('delivering');const p=slots[job.slot];move(pathTo(p.x,-3.35)||[[12.7,-7.7],[p.x,-3.35]],'ready-counter');}}
   else{const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;}
   if(staff==='cat-shoo'&&elapsed>2){if(catVisit){const p=catVisit.cat.g.position,path=guestPath([p.x,p.z],[16,6.1]);if(path){catVisit.route=path;catVisit.phase='exit';}}broom.visible=false;job=null;goHome();}
   if(staff==='clean-pick'&&elapsed>1){if(job.type==='clean-table'&&(seat?.seat.id===job.id||seating?.occupied(job.id))){job.rec.locked=false;job=null;goHome();}else{const i=0;if(walkTo(9.25,-8.8,'clean-bin')){job.bin=i;if(job.type==='clean-counter')counterTrays.delete(job.id);else parked.delete(job.id);staffState('clean-carry');}else{job.rec.locked=false;job=null;goHome();}}}

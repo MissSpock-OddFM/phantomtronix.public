@@ -16,6 +16,10 @@ canvas { display: block; }
   color: #ffe03a; letter-spacing: 2px; text-shadow: 0 0 8px #ffe03a; border: 1px solid #ffe03a; background: rgba(0,0,0,.75);
   padding: 8px 14px; display: none; z-index: 6; white-space: nowrap; }
 #prompt.on { display: block; }
+/* R187: a single unobtrusive aiming point. The world materials never change. */
+#cc-focus-indicator{position:fixed;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#edf5f2;box-shadow:0 0 0 1px rgba(0,0,0,.85);opacity:.38;z-index:4;pointer-events:none;transition:opacity 65ms linear}
+#cc-focus-indicator[data-target]{background:#ffe03a;box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 var(--cc-focus-glow,0px) #ffe03a}
+#cc-focus-indicator[hidden],body.booth #cc-focus-indicator,body[data-cc-map-size="extra-extra-large"] #cc-focus-indicator{display:none!important}
 #toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 32px));
   font: bold 14px/1.45 "Courier New", monospace; color: #b9f6ff; letter-spacing: 1px; text-align: center; text-shadow: 0 0 6px #4fc3f7;
   background: rgba(0,0,0,.7); border: 1px solid #4fc3f7; padding: 8px 14px; opacity: 0; transition: opacity .4s; z-index: 6; pointer-events: none; }

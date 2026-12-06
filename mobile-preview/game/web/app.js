@@ -1639,7 +1639,35 @@
   var dinerSeating=null, dinerSeat=null, dinerFDown=false, dinerService=null;
   // R170: one center-of-view interaction policy for static and moving objects.
   // 22 degrees from the view axis. Approach/range gates remain independent.
-  var USE_DOT=Math.cos(22*Math.PI/180);
+  var USE_ANGLE=22*Math.PI/180,USE_DOT=Math.cos(USE_ANGLE);
+  // R187: the indicator reflects the actual selected F target, never a separate pick list.
+  var focusIndicator=document.getElementById('cc-focus-indicator'),focusProjection=new THREE.Vector3();
+  function focusStrength(target){
+    if(!target||!Number.isFinite(target.dot))return null;
+    if(Number.isFinite(target.focusStrength))return Math.max(0,Math.min(1,target.focusStrength));
+    // Angle rather than dot-product fraction gives a perceptually even falloff.
+    return Math.max(0,Math.min(1,1-Math.acos(Math.max(-1,Math.min(1,target.dot)))/USE_ANGLE));
+  }
+  function hideFocusIndicator(){if(focusIndicator)focusIndicator.hidden=true;}
+  function updateFocusIndicator(target){
+    if(!focusIndicator)return;
+    if(menuOpen||personalOpen||dinerMenuOpen()||mapSize===4||impactCore.active()||
+      (window.BOOTH&&BOOTH.active)||(window.ConveyorTapperUI&&ConveyorTapperUI.active())||
+      !document.getElementById('start').hidden){hideFocusIndicator();return;}
+    var strength=focusStrength(target),left=50,top=50;
+    // In third person, the camera looks at the avatar, not down the player's aim axis.
+    // Project the same player-eye ray instead of implying that the camera centre is the target.
+    if(view==='third'&&!dinerSeat){
+      var e=interactionEye(),d=target&&Number.isFinite(target.distance)?target.distance:3.2;
+      focusProjection.set(e.x+e.fx*d,e.y+e.fy*d,e.z+e.fz*d).project(camera);
+      if(!Number.isFinite(focusProjection.x)||Math.abs(focusProjection.x)>.98||Math.abs(focusProjection.y)>.98||focusProjection.z< -1||focusProjection.z>1){hideFocusIndicator();return;}
+      left=(focusProjection.x+1)*50;top=(1-focusProjection.y)*50;
+    }
+    focusIndicator.hidden=false;focusIndicator.style.left=left+'%';focusIndicator.style.top=top+'%';
+    focusIndicator.toggleAttribute('data-target',strength!==null);
+    focusIndicator.style.opacity=(strength===null?.38:.38+.62*strength).toFixed(3);
+    focusIndicator.style.setProperty('--cc-focus-glow',((strength||0)*8).toFixed(2)+'px');
+  }
   function interactionEye(){
     var y=dinerSeat?dinerSeat.seat.eye:1.5+Math.sin(me.bob)*.035+impactCore.height()*.52;
     return {x:me.x,y:y+window.ConveyorRecovery.groundHeight(level,me.x,me.z),z:me.z,
@@ -1667,14 +1695,15 @@
     if(postalDriving())return {text:'F · PARK THE POSTAL VAN',act:postInteractVan,key:'park'};
     if(impactCore.active())return null;
     var eye=interactionEye(),best=null;
-    if(level===lot&&dinerService&&!vehicleOn()){var surface=dinerService.surfaceIntent(eye,me.x,me.z);if(surface)return surface.target;}
+    if(level===lot&&dinerService&&!vehicleOn()){var surface=dinerService.surfaceIntent(eye,me.x,me.z);if(surface)return surface.target?{...surface.target,...bestAim(surface.target.aim,eye)}:null;}
     function offer(it,points,key,score){
       score=score||bestAim(points,eye);if(score&&betterUse(score,best))best={...it,...score,key:key};
     }
     var lifts=level===lot&&window.ConveyorA2ElevatorAlcove;
     if(lifts&&lifts.inside(me.x,me.z)!==null){
-      var n=lifts.rayButton(me.x,me.z,{x:eye.x,y:eye.y,z:eye.z},{x:eye.fx,y:eye.fy,z:eye.fz});
-      return n===null?null:{text:'F · SELECT FLOOR '+(n<0?'B'+(-n):n),key:'floor-'+n,act:function(){if(lifts.press(me.x,me.z,n))snd('click');}};
+      var hitButton=lifts.rayButton(me.x,me.z,{x:eye.x,y:eye.y,z:eye.z},{x:eye.fx,y:eye.fy,z:eye.fz},true);
+      if(!hitButton)return null;var n=hitButton.n;
+      return {text:'F · SELECT FLOOR '+(n<0?'B'+(-n):n),key:'floor-'+n,dot:hitButton.dot,distance:hitButton.distance,focusStrength:hitButton.focusStrength,act:function(){if(lifts.press(me.x,me.z,n))snd('click');}};
     }
     for(var it of level.interacts){
       if(!insideApproach(it)||!it.text||typeof it.act!=='function')continue;
@@ -1721,6 +1750,7 @@
     promptEl.textContent=curAct?curAct.text:'';promptEl.classList.toggle('on',!!curAct);
     if(!useBtn)useBtn=document.getElementById('t-use');
     if(useBtn)useBtn.classList.toggle('lit',!!curAct);
+    updateFocusIndicator(curAct);
   }
 
   function dinerStandingClear(x,z){
@@ -2344,10 +2374,10 @@
   var clock = new THREE.Clock(), lastBeat = -1;
   function loop() {
     var realDt = clock.getDelta(), dt = Math.min(realDt, 0.05), t = clock.elapsedTime;
-    if (window.BOOTH && BOOTH.active) { BOOTH.frame(t, dt); gctx.drawImage(canvas, 0, 0, glow.width, glow.height); requestAnimationFrame(loop); return; }
+    if (window.BOOTH && BOOTH.active) { hideFocusIndicator(); BOOTH.frame(t, dt); gctx.drawImage(canvas, 0, 0, glow.width, glow.height); requestAnimationFrame(loop); return; }
     // Bartending is a self-contained arcade shift. Freeze walking and city simulation
     // while its overlay is open; the shift timer itself uses real elapsed time.
-    if (window.ConveyorTapperUI && ConveyorTapperUI.active()) { sharedCore.input.clear(); ConveyorTapperUI.frame(performance.now()); requestAnimationFrame(loop); return; }
+    if (window.ConveyorTapperUI && ConveyorTapperUI.active()) { hideFocusIndicator(); sharedCore.input.clear(); ConveyorTapperUI.frame(performance.now()); requestAnimationFrame(loop); return; }
     if (menuOpen) { sharedCore.input.clear(); updateTransitSchedule(); }
     step(dt);
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
@@ -2358,8 +2388,6 @@
     if(level===lot&&window.ConveyorA2ElevatorAlcove){
       window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
     }
-    updateUsePrompt();
-
     level.wanderers.forEach(function (w) {
       if (!w.g.visible || w.g.userData.dinerVisit) return;
       var p = w.g.position;
@@ -2461,6 +2489,7 @@
     U.uDay.value = level === GY ? dayLight : 0;
     if (level.ghosts) updateGraveyard(t, dt);
     if (r006Host) r006Host.animate(level,t,me.x,me.z);
+    updateUsePrompt();
     draw(level.scene);
     if (snapReq) { snapReq = false; snapImg.getContext('2d').drawImage(canvas, 0, 0, snapImg.width, snapImg.height); showPhoto(); }
     updatePFX(t, dt);
