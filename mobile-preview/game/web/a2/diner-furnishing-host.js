@@ -20,8 +20,9 @@ function install(api){
   stop('earlier hotel integration and elevator not verified');
  if(lot.triggers.filter(t=>t.x0===28.8&&t.x1===31.2&&t.z0===-1&&t.z1===3.4).length!==1)
   stop('club door changed');
- if(lot.triggers.filter(t=>t.x0===14.65&&t.x1===17.35&&t.z0===3.54&&t.z1===4.45).length!==1)
-  stop('hotel entrance changed');
+ // R163B: the same-scene hotel opening must have no teleport triggers.
+ if(!facade.continuousDinerPassage||lot.triggers.some(t=>t.x0===14.65&&t.x1===17.35&&((t.z0===3.54&&t.z1===4.45)||(t.z0===2.85&&t.z1===3.10))))
+  stop('hotel entrance must be continuous');
  const originalDoorCount=lot.triggers.length;
  const originalSolidCount=lot.solids.length;
  const oldSolids=lot.solids.slice();

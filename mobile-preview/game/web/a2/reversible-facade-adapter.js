@@ -59,6 +59,7 @@ function install(api){
  const oldLeafVisible=doorLeaf.visible;
  const oldHotelDoorGo=hotelDoor[0].go;
  if(typeof oldHotelDoorGo!=='function')stop('hotel trigger no longer functional');
+ const oldHotelDoorIndex=lot.triggers.indexOf(hotelDoor[0]);
  // Allocate everything and mount the isolated asset BEFORE altering host.
  const newFacadeGeo=new T.BoxGeometry(18.6,4.6,14);
  const newEdgeGeo=new T.EdgesGeometry(newFacadeGeo);
@@ -67,8 +68,8 @@ function install(api){
   [21.4,28.8,-1,3.2], // untouched club-side fraction of original collision strip
   ...prefab.collisionLocal.map(r=>[r[0]+4,r[1]+4,r[2]-10.8,r[3]-10.8])
  ];
- const exit={x0:14.65,x1:17.35,z0:2.85,z1:3.10,
-  go(){api.enter(lot,16,4.75,Math.PI);}};
+ // R163B: the diner shares lot.scene. The physical opening is sufficient;
+ // no enter(), fade, teleport, facing reset or synthetic exit trigger.
  let committed=false;
  try{
   // No backing geometry changes and no alternate scene. Actual original lot.scene.
@@ -77,10 +78,7 @@ function install(api){
   edge.geometry=newEdgeGeo;
   doorLeaf.visible=false; // decorative door leaf must not obscure arrival
   lot.solids.splice(front,1,...addedColliders);
-  hotelDoor[0].go=function(){
-   if(!api.vehicleOn())api.enter(lot,16,2.55,0);
-  };
-  lot.triggers.push(exit);
+  lot.triggers.splice(oldHotelDoorIndex,1);
   committed=true;
  }catch(e){
   // Restore host on any error; the isolate never ships by default.
@@ -88,8 +86,7 @@ function install(api){
   edge.geometry=oldEdgeGeo;doorLeaf.visible=oldLeafVisible;
   const at=lot.solids.indexOf(addedColliders[0]);
   if(at>=0)lot.solids.splice(at,addedColliders.length,oldColliders[0]);
-  hotelDoor[0].go=oldHotelDoorGo;
-  const x=lot.triggers.indexOf(exit);if(x>=0)lot.triggers.splice(x,1);
+  if(!lot.triggers.includes(hotelDoor[0]))lot.triggers.splice(oldHotelDoorIndex,0,hotelDoor[0]);
   shell.unmount();newEdgeGeo.dispose();newFacadeGeo.dispose();
   throw e;
  }
@@ -105,8 +102,9 @@ function install(api){
    eastClubCollisionPreserved:lot.solids.some(r=>rectEqual(r,[21.4,28.8,-1,3.2])),
    originalClubDoorPreserved:clubDoor[0].go===installedClubGo,
    originalClubScenePreserved:club.scene===installedClubLevel,
-   oldHotelReceptionNotRouted:hotelDoor[0].go!==oldHotelDoorGo,
-   exitTriggerRegistered:lot.triggers.includes(exit),
+   oldHotelReceptionNotRouted:!lot.triggers.includes(hotelDoor[0]),
+   exitTriggerRegistered:false,
+   continuousDinerPassage:!lot.triggers.some(t=>t.x0===14.65&&t.x1===17.35&&((t.z0===3.54&&t.z1===4.45)||(t.z0===2.85&&t.z1===3.10))),
    projectUsesOriginalScene:true,
    noFakeBackdrop:true,
    playerWalkthroughTested:false,
@@ -131,11 +129,9 @@ function install(api){
    const start=lot.solids.indexOf(addedColliders[0]);
    if(start<0||addedColliders.some((r,i)=>lot.solids[start+i]!==r))
     stop('collider ownership lost; refuse unsafe rollback');
-   if(hotelDoor[0].go===oldHotelDoorGo)stop('door ownership lost');
+   if(lot.triggers.includes(hotelDoor[0])||!inspect().continuousDinerPassage)stop('door ownership lost');
    lot.solids.splice(start,addedColliders.length,oldColliders[0]);
-   const idx=lot.triggers.indexOf(exit);if(idx<0)stop('exit trigger lost');
-   lot.triggers.splice(idx,1);
-   hotelDoor[0].go=oldHotelDoorGo;
+   lot.triggers.splice(oldHotelDoorIndex,0,hotelDoor[0]);
    facade.geometry=oldFacadeGeo;setFacadeX(oldFacadeX);
    edge.geometry=oldEdgeGeo;doorLeaf.visible=oldLeafVisible;
    shell.unmount();newEdgeGeo.dispose();newFacadeGeo.dispose();
