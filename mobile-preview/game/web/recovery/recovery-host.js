@@ -191,7 +191,53 @@ function install(api){
  wall(foyer,10.07,17.01,10.13,17.09,0,2.24,0x806c54,false);
  wall(foyer,10.07,15.42,10.13,17.09,2.15,.09,0x806c54,false);
  wall(foyer,10.03,16.72,10.11,16.86,1.04,.07,0xb19a71,false);
- sign(foyer.scene,'KEEP OUT',10.06,1.81,16.25,1.22,-Math.PI/2,'#b56b62');
+ // R162F: local, deterministic wear and club ephemera. All artwork is
+ // geometry-free surface dressing (no colliders, triggers or added lights).
+ let wearSeed=16206;
+ function rand(){wearSeed=(Math.imul(wearSeed,1664525)+1013904223)>>>0;return wearSeed/4294967296;}
+ function surface(name,x,y,z,w,h,ry,draw,floor=false){
+  const c=scope.document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
+  const g=c.getContext('2d');draw(g,c.width,c.height);
+  const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.02,depthWrite:false,side:T.DoubleSide}));
+  m.name=name;m.position.set(x,y,z);m.rotation.y=ry;if(floor)m.rotation.x=-Math.PI/2;foyer.scene.add(m);return m;
+ }
+ function scratches(g,W,H,n){
+  for(let i=0;i<n;i++){g.fillStyle=i%3?'rgba(152,118,104,.16)':'rgba(9,8,11,.40)';const x=rand()*W,y=rand()*H;g.fillRect(x,y,1+rand()*2,3+rand()*H*.07);}
+ }
+ function words(g,text,x,y,size,color,max){g.font=`900 ${Math.floor(size)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(text,x,y,max);}
+ surface('keep-out-weathered-door',10.112,1.105,16.25,1.48,2.09,-Math.PI/2,(g,W,H)=>{
+  g.fillStyle='#382d32';g.fillRect(0,0,W,H);
+  for(let i=0;i<180;i++){g.fillStyle=i%2?'rgba(10,9,12,.18)':'rgba(120,98,86,.12)';g.fillRect(rand()*W,rand()*H,4+rand()*W*.14,2+rand()*4);}
+  g.strokeStyle='#57433e';g.lineWidth=7;g.strokeRect(16,16,W-32,H-32);
+  scratches(g,W,H,200);
+  // Torn notices and club stickers below the large warning plaque.
+  for(const [x,y,w,h,c,t] of [[.13,.63,.24,.085,'#65544b','ODD FM'],[.60,.55,.26,.075,'#554148','NO ENTRY'],[.14,.77,.20,.065,'#504e48','AFTER DARK'],[.65,.80,.19,.075,'#68564b','28']]){
+   g.fillStyle=c;g.fillRect(W*x,H*y,W*w,H*h);words(g,t,W*(x+w/2),H*(y+h/2),H*.026,'#b6a48c',W*w*.89);
+  }
+  g.strokeStyle='#6e4c4a';g.lineWidth=8;g.beginPath();g.moveTo(W*.24,H*.49);g.lineTo(W*.36,H*.44);g.lineTo(W*.30,H*.52);g.lineTo(W*.44,H*.47);g.lineTo(W*.49,H*.51);g.stroke();
+  g.fillStyle='rgba(12,10,12,.35)';g.fillRect(0,H*.93,W,H*.07);
+ });
+ surface('keep-out-warning-plaque',10.058,1.75,16.25,1.38,.66,-Math.PI/2,(g,W,H)=>{
+  g.fillStyle='#21191d';g.fillRect(0,0,W,H);g.strokeStyle='#8c4942';g.lineWidth=12;g.strokeRect(9,9,W-18,H-18);
+  g.fillStyle='#763b35';g.fillRect(24,22,W-48,H*.14);g.fillRect(24,H*.84,W-48,H*.095);
+  words(g,'KEEP OUT',W/2,H*.49,H*.54,'#d7a29a',W*.90);
+  words(g,'AUTHORIZED PERSONNEL ONLY',W/2,H*.76,H*.085,'#c1a08b',W*.88);
+  scratches(g,W,H,100);
+ });
+ function flyer(name,x,y,z,w,h,ry,title,subtitle,face){
+  surface(name,x,y,z,w,h,ry,(g,W,H)=>{g.fillStyle=face;g.fillRect(0,0,W,H);g.strokeStyle='#8a7561';g.lineWidth=10;g.strokeRect(12,12,W-24,H-24);
+   words(g,title,W/2,H*.29,H*.21,'#c5aa86',W*.85);words(g,subtitle,W/2,H*.57,H*.095,'#a89989',W*.84);
+   g.fillStyle='#645041';g.fillRect(W*.14,H*.75,W*.72,H*.025);g.fillRect(W*.24,H*.80,W*.52,H*.02);scratches(g,W,H,70);});
+ }
+ flyer('foyer-flyer-odd-fm',3.665,1.64,15.12,.60,.82,Math.PI/2,'ODD FM','AFTER DARK','#3b3038');
+ flyer('foyer-flyer-club',3.667,1.39,15.85,.44,.60,Math.PI/2,'CLUB','TONIGHT','#4b3935');
+ flyer('foyer-flyer-dance',9.20,1.54,17.765,.56,.76,Math.PI,'DANCE','ALL NIGHT','#37333c');
+ surface('coat-check-ticket-stub',5.9,1.073,13.13,.25,.13,0,(g,W,H)=>{g.fillStyle='#957b59';g.fillRect(0,0,W,H);words(g,'COAT  028',W/2,H*.5,H*.55,'#392c2a',W*.9);},true);
+ surface('foyer-floor-wear',7.05,.006,15.80,2.3,1.9,0,(g,W,H)=>{
+  for(let i=0;i<120;i++){g.fillStyle=i%2?'rgba(101,83,78,.10)':'rgba(7,7,9,.16)';g.fillRect(rand()*W,rand()*H,8+rand()*48,1+rand()*4);}
+ },true);
+
  // The existing street exit is a visual pair of panic-bar doors. Its
  // original walk-through transition remains the sole egress mechanism.
  wall(foyer,5.78,17.74,5.90,17.89,0,2.52,0x423e43,false);
