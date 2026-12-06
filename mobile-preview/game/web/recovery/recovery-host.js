@@ -195,11 +195,11 @@ function install(api){
  // geometry-free surface dressing (no colliders, triggers or added lights).
  let wearSeed=16206;
  function rand(){wearSeed=(Math.imul(wearSeed,1664525)+1013904223)>>>0;return wearSeed/4294967296;}
- function surface(name,x,y,z,w,h,ry,draw,floor=false){
+ function surface(name,x,y,z,w,h,ry,draw,floor=false,opaque=false){
   const c=scope.document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
   const g=c.getContext('2d');draw(g,c.width,c.height);
   const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;
-  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.02,depthWrite:false,side:T.DoubleSide}));
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:!opaque,alphaTest:opaque?0:.02,depthWrite:opaque,depthTest:true,side:T.DoubleSide}));
   m.name=name;m.position.set(x,y,z);m.rotation.y=ry;if(floor)m.rotation.x=-Math.PI/2;foyer.scene.add(m);return m;
  }
  function scratches(g,W,H,n){
@@ -217,14 +217,14 @@ function install(api){
   }
   g.strokeStyle='#6e4c4a';g.lineWidth=8;g.beginPath();g.moveTo(W*.24,H*.49);g.lineTo(W*.36,H*.44);g.lineTo(W*.30,H*.52);g.lineTo(W*.44,H*.47);g.lineTo(W*.49,H*.51);g.stroke();
   g.fillStyle='rgba(12,10,12,.35)';g.fillRect(0,H*.93,W,H*.07);
- });
+ },false,true);
  surface('keep-out-warning-plaque',10.058,1.75,16.25,1.38,.66,-Math.PI/2,(g,W,H)=>{
   g.fillStyle='#21191d';g.fillRect(0,0,W,H);g.strokeStyle='#8c4942';g.lineWidth=12;g.strokeRect(9,9,W-18,H-18);
   g.fillStyle='#763b35';g.fillRect(24,22,W-48,H*.14);g.fillRect(24,H*.84,W-48,H*.095);
   words(g,'KEEP OUT',W/2,H*.49,H*.54,'#d7a29a',W*.90);
   words(g,'AUTHORIZED PERSONNEL ONLY',W/2,H*.76,H*.085,'#c1a08b',W*.88);
   scratches(g,W,H,100);
- });
+ },false,true);
  function flyer(name,x,y,z,w,h,ry,title,subtitle,face){
   surface(name,x,y,z,w,h,ry,(g,W,H)=>{g.fillStyle=face;g.fillRect(0,0,W,H);g.strokeStyle='#8a7561';g.lineWidth=10;g.strokeRect(12,12,W-24,H-24);
    words(g,title,W/2,H*.29,H*.21,'#c5aa86',W*.85);words(g,subtitle,W/2,H*.57,H*.095,'#a89989',W*.84);
