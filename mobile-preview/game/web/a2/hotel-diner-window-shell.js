@@ -75,6 +75,12 @@ function create(THREE){
   }
  }
  front.forEach(o=>frame(o,'front'));west.forEach(o=>frame(o,'west'));
+ // R163G: weather-sealed transparent glazing in the five existing apertures.
+ const glass=new THREE.MeshBasicMaterial({color:0xb8d5d9,transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide});
+ for(const [side,openings] of [['front',front.filter(o=>o.id!=='hotel-door')],['west',west]])for(const o of openings){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(side==='front'?o.b-o.a:.018,o.hi-o.lo,side==='front'?.018:o.b-o.a),glass);
+  m.name='diner-weather-window-'+o.id;m.position.set(side==='front'?(o.a+o.b)/2:.11,(o.lo+o.hi)/2,side==='front'?D-.11:(o.a+o.b)/2);group.add(m);
+ }
  if(THREE.PointLight){
   for(const x of [5,12]){const lamp=new THREE.PointLight(0xffd7b2,.65,10);lamp.position.set(x,3.7,7);group.add(lamp);}
  }

@@ -6,17 +6,17 @@
   "enabled": true,
   "entry": "web/index.html",
   "files": {
-    "web/a2/art-deco-elevator-alcove.js": "f69c66bb77c14d2cf38ec327c4be798229ca7e9bbd8da4e921e4e9971094c89b",
+    "web/a2/art-deco-elevator-alcove.js": "1eaf7c61130006cf32de4abb0c76e2e5b0e86224c680947772052d3f5b8037c6",
     "web/a2/compact-club-coat-host.js": "cfb9b374aa1e93ae32fdc92926315f8d3f1dbd40132765d69f248d235bceb942",
     "web/a2/compact-club-coat.js": "3bc601f733881acf29680ce62da8dea328b554be0c38284a697fb183c4ca949e",
     "web/a2/diner-furnishing-host.js": "e2740313404abde0c8922d831699671664042bf869d598b374ee0bea56f2c7f7",
     "web/a2/diner-furnishings.js": "40df2132cac86592eb1f547694f2aa79f6c30f180235b4478a9e79fb84aae529",
     "web/a2/final-diner-tone.js": "81fbd231dc6b60f12f5a7a2daca16fab37adf7488c9344023b8b4ad3eac037cf",
-    "web/a2/hotel-diner-window-shell.js": "571851a0ef9d4bb3247c4e013504eb4b0a950fd0fdd0c58b9ccfb46e6d92aa0f",
+    "web/a2/hotel-diner-window-shell.js": "51b5f1cbe3fc622a26d86397d37498f24b61fd704065d34217f502f3cdf9dc59",
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "e1fe83c707256b40a1c4e2a70180e16956cfd91742df50ec4ad8184a73a8ec3a",
-    "web/app.js": "5ed4f53402d1072e827031a21896d9b3874b645ddce98eea2a6996ea6abd90ca",
+    "web/app.js": "982e77b895de837fc47252743cf0f159228d5c3cc72bd0e730561e635e196453",
     "web/bar-host.js": "61ae382528e1578d955672eec5a5b09bda4e27b17835b0ad117a628105634c61",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -58,7 +58,7 @@
     "web/recovery/models/city-club-stairway/model.js": "d69c3314bb40cd03c5f22afa74c50201e364cfdb52dc26bbd935200e67c13b12",
     "web/recovery/models/city-club-stairway/navigation.js": "7d202a14745d8feab9115a26396df535ab2b3fa3bb44e894367eac559e58c5ae",
     "web/recovery/models/hotel-exterior/model.js": "de0282e55dc811c99619d62ebb4b2ce5257a8a4806b96942b6c7c329da9c604b",
-    "web/recovery/recovery-host.js": "a16f9e486d93e7205510f4cdc13ab5d1ba0a90a3904601d7273a445e94ec7a53",
+    "web/recovery/recovery-host.js": "e03c09e204fdeb558b3e8a24b6e8d70ad5f59f4ffca860595aeebcd3c3686613",
     "web/render-core.js": "51e2fbe20f79d3c13f7f0d567ae1c4b0f6409f82590f1efcf124a31956b927a7",
     "web/resident-presence-core.js": "eb4abfbfbaba6a16870b6954e866f8d4bd7f8879e702b7d1bf0b1ddf82e8c3dc",
     "web/roof-models.js": "5b23c7ada1b35d430933ce3e03c52f29f9d90e129ecdaed2daf5ea433452f12d",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.62"
+  "version": "28.3.63"
 }

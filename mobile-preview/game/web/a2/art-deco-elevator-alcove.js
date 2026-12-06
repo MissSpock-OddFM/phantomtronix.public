@@ -1,12 +1,12 @@
-/* R163F — 23 floors and three basements; boardable Art Deco lifts. Access is checked only at cabin buttons.
+/* R163G — enlarged boardable Art Deco lifts; 23 floors and three basements. Access is checked only at cabin buttons.
  * No keys issued or upper-floor destinations constructed.
  * Shared original Riverfront world.
  */
 (function(scope){
 'use strict';
-const ID='art-deco-elevator-alcove',VERSION='0.4.1';
+const ID='art-deco-elevator-alcove',VERSION='0.5.0';
 const DEFAULT_POSITION=Object.freeze({x:17,y:0,z:-3.2});
-const ENVELOPE=Object.freeze({width:4.13,depth:5.16,height:4.22});
+const ENVELOPE=Object.freeze({width:4.13,depth:7.40,height:4.22});
 const FLOORS=Object.freeze([-3,-2,-1,...Array.from({length:23},(_,i)=>i+1)]);
 const LOBBY=FLOORS.indexOf(1);
 const floorLabel=n=>n<0?'B'+(-n):String(n);
@@ -33,7 +33,8 @@ function create(THREE){
   });
  }
  const boxes=[], controls=[], colliders=[];
- const FRONT=2.02, BACK=4.05;
+ const FRONT=1.35, BACK=4.05;
+ const CABIN_BOUNDS=[[-1.28,2.21],[2.87,6.04]];
  function collider(x0,x1,z0,z1){const r=[x0,x1,z0,z1];colliders.push(r);return r;}
  function box(role,x,z,w,d,bottom,height,mat,rot=0){
   if(![x,z,w,d,bottom,height,rot].every(Number.isFinite)||w<=0||d<=0||height<=0)
@@ -49,13 +50,13 @@ function create(THREE){
   }));
   return m;
  }
- // Footprint is a shallow architectural furnishing at the EAST party wall,
+ // Footprint is an expanded architectural furnishing at the EAST party wall,
  // X world 17..21.13. Existing hotel public entrance stays X16 and fully open.
  box('border-left',.20,2.58,.12,4.79,0,.022,'brass');
  box('border-right',3.29,2.58,.12,4.79,0,.022,'brass');
  box('floor-front-rail',1.75,.18,3.23,.12,0,.022,'brass');
  box('floor-back-rail',1.75,4.98,3.23,.12,0,.022,'brass');
- box('floor-center-marble',1.75,2.58,2.98,4.52,0,.018,'marble');
+ box('floor-center-marble',1.75,2.38,2.98,7.10,0,.018,'marble');
  // Geometric stepped medallion: thin inlays don't create walk barriers.
  for(let i=0;i<5;i++){
   const a=2.58+(i-2)*.46;
@@ -63,21 +64,20 @@ function create(THREE){
   box('floor-chevron',2.6,a,.91,.045,.018,.022,'brass',-Math.PI/7);
  }
  // Framed ceiling coffer: all geometry remains BELOW existing diner ceiling.
- box('soffit-cream',1.96,2.59,3.91,5.07,4.065,.13,'cream');
- for(const z of [.21,4.95])box('ceiling-cross-crown',1.96,z,3.89,.12,4.02,.17,'bronze');
- for(const x of [.14,3.95])box('ceiling-side-crown',x,2.59,.12,5.02,4.02,.17,'brass');
- box('ceiling-inset',2,2.59,3.54,4.66,4.015,.022,'walnut');
+ box('soffit-cream',1.96,2.38,3.91,7.44,4.065,.13,'cream');
+ for(const z of [-1.29,6.05])box('ceiling-cross-crown',1.96,z,3.89,.12,4.02,.17,'bronze');
+ for(const x of [.14,3.95])box('ceiling-side-crown',x,2.38,.12,7.32,4.02,.17,'brass');
+ box('ceiling-inset',2,2.38,3.54,7.03,4.015,.022,'walnut');
  box('ceiling-chevron-a',2,2.59,2.68,.072,3.988,.03,'brass',Math.PI/7);
  box('ceiling-chevron-b',2,2.59,2.68,.072,3.988,.03,'brass',-Math.PI/7);
- // The original 4.13-deep alcove contains two full walk-in cars. Move the
- // decorative door fronts forward within that envelope; the east party wall
- // and adjacent nightclub remain untouched. Cabins are 2.03 units deep.
- for(const [a,b] of [[.08,.48],[2.12,2.96],[4.60,5.08]]){
+ // Expand outward into the unused space and move the fronts forward.
+ // The cabins are 2.70 units deep; the east party wall and nightclub stay untouched.
+ for(const [a,b] of [[-1.28,.48],[2.12,2.96],[4.60,6.04]]){
   box('lift-front-wall',FRONT-.09,(a+b)/2,.24,b-a,0,4.0,'walnut');
   collider(FRONT-.21,FRONT+.03,a,b);
  }
  for(const [bay,centre] of BAY_CENTRES.entries()){
-  const x=FRONT;
+  const x=FRONT, [lo,hi]=CABIN_BOUNDS[bay], mid=(lo+hi)/2, span=hi-lo;
   const leaves=[];
   // The door leaves and ribs slide together into the side pockets.
   for(const side of [-1,1]){
@@ -93,18 +93,19 @@ function create(THREE){
    box('recessed-jamb',x-.065,z,.095,.09,0,3.21,'burgundy');
    box('stepped-brass-jamb',x-.105,z,.07,.049,.025,3.17,'brass');
    // Solid cabin sides align with the interior of the jambs.
-   box('cabin-side-wall',(x+BACK)/2,centre+side*.91,BACK-x,.12,0,2.91,'walnut');
-   box('cabin-side-brass-rail',(x+BACK)/2,centre+side*.835,BACK-x-.15,.035,.92,.055,'brass');
-   collider(x-.12,BACK+.07,centre+side*.91-.06,centre+side*.91+.06);
+   const wall=side<0?lo:hi;
+   box('cabin-side-wall',(x+BACK)/2,wall,BACK-x,.12,0,2.91,'walnut');
+   box('cabin-side-brass-rail',(x+BACK)/2,wall-side*.075,BACK-x-.15,.035,.92,.055,'brass');
+   collider(x-.12,BACK+.07,wall-.06,wall+.06);
   }
-  box('cabin-rear-wall',BACK,centre,.12,1.94,0,2.91,'walnut');
-  collider(BACK-.06,BACK+.06,centre-.97,centre+.97);
-  box('cabin-floor',(x+BACK)/2,centre,BACK-x,1.72,.018,.022,'marble');
-  box('cabin-ceiling',(x+BACK)/2,centre,BACK-x,1.84,2.91,.10,'cream');
-  box('cabin-ceiling-light',(x+BACK)/2,centre,.75,.70,2.86,.035,'light');
+  box('cabin-rear-wall',BACK,mid,.12,span+.12,0,2.91,'walnut');
+  collider(BACK-.06,BACK+.06,lo-.06,hi+.06);
+  box('cabin-floor',(x+BACK)/2,mid,BACK-x,span,.018,.022,'marble');
+  box('cabin-ceiling',(x+BACK)/2,mid,BACK-x,span+.12,2.91,.10,'cream');
+  box('cabin-ceiling-light',(x+BACK)/2,mid,.75,1.22,2.86,.035,'light');
   const cabinLight=new THREE.PointLight(0xffdfae,1.1,3.5);
-  cabinLight.position.set(3.2,2.64,centre);root.add(cabinLight);
-  box('cabin-rear-brass-rail',BACK-.09,centre,.04,1.63,.93,.055,'brass');
+  cabinLight.position.set(2.9,2.64,mid);root.add(cabinLight);
+  box('cabin-rear-brass-rail',BACK-.09,mid,.04,span-.22,.93,.055,'brass');
   box('bevelled-crown',x-.095,centre,.14,1.90,2.89,.17,'bronze');
   box('gold-crown',x-.124,centre,.11,1.72,3.04,.075,'brass');
   box('architrave-keystone',x-.17,centre,.10,.15,3.08,.32,'cream');
@@ -148,7 +149,7 @@ function create(THREE){
    return pixels.map(([dx,dy])=>lamp(up?'direction-up':'direction-down',z+dx*.04,3.39+(up?dy:-dy)*.04,.034,.034,0x302a20,0xffd66f));
   }
   const up=arrow(centre-.39,true),down=arrow(centre+.39,false);
-  const panelZ=centre+(bay===0?-1.03:1.03);
+  const panelZ=2.54+(bay===0?-.17:.17);
   box('call-station-brass-plate',x-.16,panelZ,.10,.27,1.14,.36,'brass');
   box('call-station-dark-inset',x-.225,panelZ,.035,.21,1.18,.28,'walnut');
   const button=lamp('call-button',panelZ,1.32,.115,.115,0x8e7440,0xffdf88);
@@ -170,18 +171,18 @@ function create(THREE){
   lamp('cabin-key-slot',centre-.125,.935,.028,.092,0x171719,0x171719,panelX-.078);
   const denied=lamp('cabin-key-required-lamp',centre+.13,.935,.15,.085,0x381c1c,0xff2929,panelX-.075);
   lettering('cabin-key-required-label','KEY REQUIRED',centre,1.105,.0175,panelX-.067,0xffedc4);
-  controls.push({bay,centre,panelZ,positions,up,down,button,denied,buttons,leaves,panelX,
+  controls.push({bay,centre,lo,hi,panelZ,positions,up,down,button,denied,buttons,leaves,panelX,
    state:'idle',floor:bay?10:5.8,dir:bay?-1:1,open:0,wait:0,deniedUntil:-1,deniedAt:-1,pressed:0});
  }
  // Wall pilasters and sconces create an intimate, NOT grand reception setting.
- for(const z of [.12,2.55,5.03]){
-  box('east-wall-pilaster',1.945,z,.15,.14,.12,3.43,'bronze');
-  box('east-wall-pilaster-inlay',1.830,z,.042,.059,.25,3.10,'brass');
+ for(const z of [-1.22,6.00]){
+  box('east-wall-pilaster',FRONT-.075,z,.15,.14,.12,3.43,'bronze');
+  box('east-wall-pilaster-inlay',FRONT-.19,z,.042,.059,.25,3.10,'brass');
  }
- for(const z of [.19,2.55,4.97]){
-  box('deco-wall-sconce',1.715,z,.11,.15,2.42,.39,'cream');
-  box('sconce-gold-tip',1.651,z,.085,.19,2.77,.075,'brass');
-  box('sconce-illuminated-facet',1.622,z,.048,.12,2.57,.19,'light');
+ for(const z of [-1.14,5.92]){
+  box('deco-wall-sconce',FRONT-.305,z,.11,.15,2.42,.39,'cream');
+  box('sconce-gold-tip',FRONT-.369,z,.085,.19,2.77,.075,'brass');
+  box('sconce-illuminated-facet',FRONT-.398,z,.048,.12,2.57,.19,'light');
  }
  if(THREE.PointLight){
   const light=new THREE.PointLight(0xffd6a2,.85,8);
@@ -190,8 +191,8 @@ function create(THREE){
  // Independent idle traffic, on-demand arrival, real sliding doors. No
  // elevator trip can leave the lobby until an actual key system exists.
  let now=0,last=null;
- function inside(x,z){const c=controls.find(c=>x>FRONT+.20&&x<BACK&&Math.abs(z-c.centre)<.81);return c?c.bay:null;}
- function doorwayOccupied(c,x,z){return x>FRONT-.48&&x<BACK+.12&&Math.abs(z-c.centre)<1.02;}
+ function inside(x,z){const c=controls.find(c=>x>FRONT+.10&&x<BACK-.05&&z>c.lo+.06&&z<c.hi-.06);return c?c.bay:null;}
+ function doorwayOccupied(c,x,z){return (x>FRONT-.48&&x<=FRONT+.10&&Math.abs(z-c.centre)<1.02)||(x>FRONT+.10&&x<BACK+.12&&z>c.lo-.06&&z<c.hi+.06);}
  function setDoor(c,amount){
   c.open=Math.max(0,Math.min(1,amount));
   for(const leaf of c.leaves){const dz=leaf.side*.75*c.open;
@@ -229,8 +230,8 @@ function create(THREE){
   }
  }
  function target(x,z){
-  if(x<.55||x>FRONT-.15)return null;
-  const c=controls.find(c=>Math.abs(z-c.centre)<1.04||Math.abs(z-c.panelZ)<.30);
+  if(x<FRONT-1.65||x>FRONT-.15||z<.12||z>4.96)return null;
+  const c=controls[z<2.54?0:1];
   return c?c.bay:null;
  }
  function call(bay){
@@ -247,7 +248,7 @@ function create(THREE){
  }
  function rayButton(x,z,origin,direction){
   const bay=inside(x,z),c=controls[bay];if(bay===null||!c||direction.x<=.001)return null;
-  const d=(c.panelX-.065-origin.x)/direction.x;if(d<0||d>3)return null;
+  const d=(c.panelX-.065-origin.x)/direction.x;if(d<0||d>5)return null;
   const y=origin.y+d*direction.y,hitZ=origin.z+d*direction.z;
   const hit=c.buttons.find(b=>Math.abs(b.y-y)<.072&&Math.abs(b.z-hitZ)<.091);
   return hit?hit.n:null;

@@ -282,16 +282,35 @@ function install(api){
  dinerPart(dinerPortal,'flush-threshold',16,.012,3.24,2.68,.024,.48,0xb18a50);
  // Held-open glass double doors: preserve the existing unobstructed central
  // walk-through trigger and its arrival/exit poses; no new gameplay gate.
+ const dinerLeaves=[];
  for(const side of [-1,1]){
   const leaf=new T.Group();leaf.name=side<0?'diner-open-left-door':'diner-open-right-door';
   leaf.position.set(16+side*1.23,0,3.36);leaf.rotation.y=side*Math.PI*0.49;dinerPortal.add(leaf);
-  const dir=-side,w=1.16,c=dir*w/2;
+  dinerLeaves.push({leaf,side});
+  const dir=-side,w=1.23,c=dir*w/2;
   dinerPart(leaf,'solid-kick-panel',c,.34,0,w,.64,.085,0x253d40);
   dinerPart(leaf,'glass-pane',c,1.70,0,w-.12,1.98,.026,0x8ac0ba,true);
   for(const u of [0,dir*w])dinerPart(leaf,'door-stile',u,1.43,0,.085,2.78,.11,0x9f793f);
   for(const y of [.70,1.40,2.80])dinerPart(leaf,'door-rail',c,y,0,w,.075,.105,0xcba365);
   for(const z of [-.09,.09])dinerPart(leaf,'door-pull',dir*.94,1.17,z,.075,.34,.075,0xf2cc83);
  }
+ // R163G: continuous, weather-operated doors, not a scene transition.
+ const weatherBarrier=[14.65,17.35,3.30,3.42];
+ let doorOpen=1, barrierActive=false;
+ const dinerWeather=Object.freeze({
+  contains(x,z){return x>=4&&x<=21.4&&z>=-10.8&&z<=3.2;},
+  sheltered(x,z){return x>=4.22&&x<=21.18&&z>=-10.58&&z<3.2;},
+  frame(dt,bad,x,z){
+   const near=Math.abs(x-16)<2.05&&Math.abs(z-3.36)<2.9;
+   const target=!bad||near?1:0;
+   doorOpen=Math.max(0,Math.min(1,doorOpen+Math.sign(target-doorOpen)*Math.min(Math.abs(target-doorOpen),dt*2.5)));
+   for(const {leaf,side} of dinerLeaves)leaf.rotation.y=side*Math.PI*.49*doorOpen;
+   const block=doorOpen<.82;
+   if(block&&!barrierActive){lot.solids.push(weatherBarrier);barrierActive=true;}
+   if(!block&&barrierActive){const i=lot.solids.indexOf(weatherBarrier);if(i>=0)lot.solids.splice(i,1);barrierActive=false;}
+  },
+  openness(){return doorOpen;}
+ });
  const dinerTheme={face:'#263d40',border:'#e4bb74',inner:'#9e7947',text:'#fff1d0',marquee:true};
  venueSign(lot.scene,'THE AUTOMATON DINER',16,3.77,3.56,5.55,.76,0,dinerTheme).name='diner-exterior-marquee';
  venueSign(lot.scene,'HOTEL ENTRANCE',16,3.25,3.56,2.95,.28,0,dinerTheme).name='diner-exterior-subtitle';
@@ -313,7 +332,7 @@ function install(api){
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
   version:'R162D-doors-and-map',lobby:null,foyer,studio,lot,club,
-  hotel:hotelAsset,stair:stairAsset,reception:null,
+  hotel:hotelAsset,stair:stairAsset,reception:null,dinerWeather,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},
   inspect:function(){

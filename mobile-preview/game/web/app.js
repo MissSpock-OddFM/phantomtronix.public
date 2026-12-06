@@ -2044,7 +2044,7 @@
     var insideLift=false;
     if (level === lot && window.ConveyorA2ElevatorAlcove) {
       var lifts=window.ConveyorA2ElevatorAlcove;
-      lifts.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-19.02,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
+      lifts.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
       insideLift=!vehicleOn()&&lifts.inside(me.x,me.z)!==null;
       var liftBay=vehicleOn()?null:lifts.target(me.x,me.z);
       if (liftBay !== null && !curAct) curAct={
@@ -2220,7 +2220,7 @@
     // lightning in a storm: a flash, then thunder a moment later
     if (WX.storm > 0.6) { nextBolt -= dt; if (nextBolt <= 0) { flash = 1; nextBolt = 6 + Math.random() * 12; thunderAt = t + 0.6 + Math.random() * 1.8; } }
     flash = Math.max(0, flash - dt * 5);
-    if (thunderAt > 0 && t >= thunderAt) { thunderAt = -1; snd('thunder'); }
+    if (thunderAt > 0 && t >= thunderAt) { thunderAt = -1; if(!dinerSheltered())snd('thunder'); }
     var fl = flash > 0.55 || (flash > 0.15 && flash < 0.3) ? flash : 0;     // a double flicker
     cG.copy(PAL.gn).lerp(neon ? PAL.gyn : PAL.gy, dl).lerp(cT, gray * 0.35);
     rig.dome.uniforms.uZ.value.copy(cZ); rig.dome.uniforms.uH.value.copy(cH); rig.dome.uniforms.uG.value.copy(cG); rig.dome.uniforms.uFlash.value = fl;
@@ -2263,6 +2263,8 @@
     if (isSnow) SNOW = o; else RAIN = o;
     return o;
   }
+  function dinerSheltered(){return level===lot&&!!r006Host?.dinerWeather.sheltered(me.x,me.z);}
+  function dinerRainBlocked(x,z){return level===lot&&!!r006Host?.dinerWeather.contains(x,z);}
   function updatePrecip(isSnow, amount, dt, t) {
     var o = precip(isSnow), sc = level.scene;
     if (amount < 0.03) { o.visible = false; return; }
@@ -2276,6 +2278,11 @@
       y -= v[i] * dt;
       if (isSnow) { x += Math.sin(t * 0.9 + i) * 0.4 * dt; z += Math.cos(t * 0.7 + i * 1.3) * 0.3 * dt; }
       if (y < 0 || Math.abs(x - cx) > R || Math.abs(z - cz) > R) { x = cx + (Math.random() * 2 - 1) * R; z = cz + (Math.random() * 2 - 1) * R; y = y < 0 ? 12 + Math.random() * 4 : Math.random() * 14; }
+      // Weather belongs outside the roof footprint. Keep outside precipitation visible through the windows.
+      if(dinerRainBlocked(x,z)||(!isSnow&&dinerRainBlocked(x+.05,z+.02))){
+        do { x=cx+(Math.random()*2-1)*R; z=cz+(Math.random()*2-1)*R; } while(dinerRainBlocked(x,z)||(!isSnow&&dinerRainBlocked(x+.05,z+.02)));
+        y=12+Math.random()*4;
+      }
       p[s] = x; p[s + 1] = y; p[s + 2] = z;
       if (!isSnow) { p[s + 3] = x + 0.05; p[s + 4] = y + len; p[s + 5] = z + 0.02; }
     }
@@ -2473,6 +2480,7 @@
     var tg = { rain: w === 'rain' ? 1 : w === 'storm' ? 1.6 : 0, snow: w === 'snow' ? 1 : 0, fog: w === 'fog' ? 1 : w === 'storm' ? 0.35 : 0, storm: w === 'storm' ? 1 : 0 };
     var k = Math.min(1, dt * 0.35);
     Object.keys(WX).forEach(function (n) { WX[n] += ((wxOK ? tg[n] : 0) - WX[n]) * (wxOK ? k : 1); });
+    if(lv===lot&&r006Host?.dinerWeather)r006Host.dinerWeather.frame(dt,w==='rain'||w==='storm'||w==='snow'||w==='fog',me.x,me.z);
     updateDetail(lv, t, dt);
     updateJob(t, dt);
     if (outside) updateSky(lv, tod, dt, t); else dayLight = 0;
@@ -2492,8 +2500,16 @@
   function envSound(o) {
     var outside = outdoor(level), wxOK = outside || (!!GY && level === GY);
     o.rain = wxOK ? WX.rain * 0.2 : 0;
+    if(dinerSheltered()){
+      var opening=r006Host.dinerWeather.openness();
+      var nearDoor=Math.max(0,1-Math.hypot(me.x-16,me.z-3.2)/5);
+      o.rain*=opening*.12*nearDoor;
+      o.wind=(o.wind||0)*opening*.12*nearDoor;
+      o.river=(o.river||0)*(.035+.12*opening*nearDoor);
+      o.traffic=(o.traffic||0)*.05;
+    }
     if (vehicleOn()) { var rpm = Math.abs(vehicleCore.speed()); o.engine = Math.max(o.engine || 0, 0.10 + rpm * 0.018); o.engineSpeed = 1.5 + rpm * 0.9; }
-    o.chirps = outside && dayLight > 0.5 ? 0.004 * (1 - Math.min(1, WX.rain + WX.storm)) : 0;
+    o.chirps = outside && !dinerSheltered() && dayLight > 0.5 ? 0.004 * (1 - Math.min(1, WX.rain + WX.storm)) : 0;
   }
   function setSky(m) { if (!SKYM[m]) return; ENV.sky = m; saveEnv(); }
   function setWeather(m) { if (!WXM[m]) return; ENV.weather = m; if (m === 'auto') { ENV.wAuto = 'clear'; ENV.wTimer = 90; } saveEnv(); }
