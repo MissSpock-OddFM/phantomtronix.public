@@ -51,7 +51,7 @@ function makeCartoonStudio(api,foyer,box,sign){
  block(5.02,9.65,5.10,9.77,0,2.44,0x3b3445,false);
  block(6.90,9.65,6.98,9.77,0,2.44,0x3b3445,false);
  sign(lv.scene,'BACK TO CLUB',6,2.62,9.61,1.72,Math.PI,'#f1d9a8');
- lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,7.50,15.85,Math.PI/2)});
+ lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,9.12,16.25,Math.PI/2)});
  const actor=new T.Group();actor.position.set(6,0,4.0);lv.scene.add(actor);
  function layer(w,h,draw){
   const c=scope.document.createElement('canvas');c.width=256;c.height=256;
@@ -121,40 +121,54 @@ function install(api){
  box(foyer,.22,.22,9,18,-.16,.16,0x15121a,false,true);
  box(foyer,9,12,13.78,18,-.16,.16,0x17151c,false,true);
  for(const r of [[9,9.22,.22,12],[13.48,13.78,.22,12],[9.22,13.48,.22,.45]])foyer.solids.push(r);
- // At the door, facing north: left is coat check, right is the test door;
- // the narrow passage bends right around the door wall toward the stairs.
- wall(foyer,5.55,13,5.78,15.10);wall(foyer,5.55,16.75,5.78,17.78);
- wall(foyer,5.55,15.10,5.78,16.75,0,.99,0x34251e);
- wall(foyer,5.55,15.10,5.78,16.75,2.00,1.0,0x1b171b,false);
- wall(foyer,0.22,13,9.0,13.22);wall(foyer,8.42,14.7,8.65,17.78);
- wall(foyer,8.42,14.7,13.78,14.92);
- // Ceiling panels only over the entry and landing; no overlap with stair art.
- wall(foyer,5.55,13.22,8.65,17.78,2.72,.13,0x100f14,false);
- wall(foyer,8.65,12,13.78,14.92,2.72,.13,0x100f14,false);
- // Window recess: a real opening above a small counter, not a public room.
- wall(foyer,5.14,15.00,5.93,16.85,.94,.13,0x685044,false);
- wall(foyer,3.8,14.0,4.0,17.6,0,2.7,0x4a3530,false);
- wall(foyer,3.8,14.0,5.55,14.2,0,2.7,0x282025,false);
- wall(foyer,3.8,17.4,5.55,17.6,0,2.7,0x282025,false);
- wall(foyer,4.16,15.2,4.42,16.65,.85,1.0,0x40313a,false);
- for(let j=0;j<5;j++)wall(foyer,4.42,15.24+j*.28,4.61,15.43+j*.28,.83,.94,j%2?0x513640:0x292a35,false);
- wall(foyer,5.1,15.4,5.46,16.4,2.18,.09,0xb18a52,false);
- sign(foyer.scene,'COAT CHECK',5.81,2.22,15.92,1.48,Math.PI/2,'#b99364');
- // Hand-painted pool of warm light. No global lighting changes to stair graffiti.
- const spill=new T.Mesh(new T.PlaneGeometry(1.35,1.70),new T.MeshBasicMaterial({color:0x292019,transparent:true,opacity:.8,depthWrite:false}));
- spill.rotation.x=-Math.PI/2;spill.position.set(6.39,.012,15.93);foyer.scene.add(spill);
- // Visible, closed staff/test door with an F interaction from the hallway.
- wall(foyer,8.385,15.12,8.415,16.52,.04,2.13,0x3c3037,false);
- wall(foyer,8.35,15.05,8.40,15.13,0,2.24,0x70604a,false);
- wall(foyer,8.35,16.52,8.40,16.60,0,2.24,0x70604a,false);
- wall(foyer,8.35,15.05,8.40,16.60,2.15,.09,0x70604a,false);
- wall(foyer,8.31,16.22,8.39,16.36,1.04,.07,0xa18b61,false);
- sign(foyer.scene,'TEST ROOM',8.34,1.81,15.82,1.15,-Math.PI/2,'#b6a58e');
- sign(foyer.scene,'CLUB ↓',9.10,2.22,13.20,1.15,0,'#827469');
+ // R162B: give the visitor room to turn. A forward-left coat-check
+ // is visible at arrival without requiring a 90-degree camera rotation.
+ wall(foyer,3.38,13.22,3.60,17.78,0,3,0x211c23);
+ wall(foyer,.22,13,4.0,13.22,0,3,0x211d25);
+ wall(foyer,6.85,13,9.0,13.22,0,3,0x28232b);
+ wall(foyer,4.0,13,6.85,13.22,0,.98,0x49352c);
+ wall(foyer,4.0,13,6.85,13.22,2.13,.87,0x282128,false);
+ wall(foyer,10.15,15.02,10.38,17.78,0,3,0x24212a);
+ wall(foyer,10.15,15.02,13.78,15.25,0,3,0x2a252e);
+ // The old fixed stairway envelope begins at z=12. The passage approaches
+ // it through the 9.22..13.48 opening, without moving the stair model.
+ wall(foyer,3.38,13.22,10.38,17.78,2.78,.13,0x16141a,false);
+ wall(foyer,9.22,12,13.78,15.25,2.78,.13,0x16141a,false);
+ // Recessed window and warm counter: the opening is toward +Z, the player.
+ wall(foyer,3.9,11.50,6.95,11.70,0,2.8,0x544035,false);
+ wall(foyer,3.9,11.70,4.10,13,0,2.8,0x31272a,false);
+ wall(foyer,6.75,11.70,6.95,13,0,2.8,0x31272a,false);
+ wall(foyer,3.86,12.76,6.99,13.47,.94,.13,0x92704d,true);
+ wall(foyer,4.15,11.86,6.70,12.02,.85,.98,0x51404a,false);
+ for(let j=0;j<7;j++)wall(foyer,4.25+j*.34,12.02,4.43+j*.34,12.20,.83,.94,j%2?0x62444b:0x35323b,false);
+ wall(foyer,4.22,12.55,6.63,12.72,2.11,.10,0xc49b64,false);
+ sign(foyer.scene,'COAT CHECK',5.425,2.40,13.25,2.65,0,'#e1ba7d');
+ // Low, bounded warm illumination on the floor, no global light change.
+ // Subtle steps in value make the walls and turns legible at night.
+ for(const [w,d,z,c,alpha] of [[4.05,2.8,14.55,0x2c2321,.45],[3.25,1.9,14.15,0x413029,.50],[2.65,1.1,13.83,0x67472e,.48]]){
+  const spill=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({color:c,transparent:true,opacity:alpha,depthWrite:false}));
+  spill.rotation.x=-Math.PI/2;spill.position.set(5.42,.012+(2.8-d)*.003,z);foyer.scene.add(spill);
+ }
+ wall(foyer,3.60,13.25,3.66,17.73,.025,.13,0x42343a,false);
+ wall(foyer,6.88,13.22,8.94,13.29,.025,.13,0x4b3b40,false);
+ wall(foyer,10.09,15.26,10.15,17.72,.025,.13,0x423940,false);
+ wall(foyer,10.40,14.96,13.73,15.02,.025,.13,0x4c3b40,false);
+ // Two small low-lit guide lamps identify the bend, not the entire room.
+ wall(foyer,8.65,13.22,8.91,13.31,1.82,.12,0x9a7750,false);
+ wall(foyer,12.92,14.92,13.22,15.02,1.82,.12,0x9a7750,false);
+ sign(foyer.scene,'STAIRS  →',7.94,2.08,13.25,1.62,0,'#b89a75');
+ sign(foyer.scene,'CLUB ↓',11.35,2.25,14.96,1.55,Math.PI,'#a78d72');
+ // Magic door on the right, with a readable frame and no new room geometry.
+ wall(foyer,10.115,15.49,10.145,17.01,.04,2.13,0x3c3037,false);
+ wall(foyer,10.07,15.42,10.13,15.50,0,2.24,0x806c54,false);
+ wall(foyer,10.07,17.01,10.13,17.09,0,2.24,0x806c54,false);
+ wall(foyer,10.07,15.42,10.13,17.09,2.15,.09,0x806c54,false);
+ wall(foyer,10.03,16.72,10.11,16.86,1.04,.07,0xb19a71,false);
+ sign(foyer.scene,'TEST ROOM',10.06,1.81,16.25,1.22,-Math.PI/2,'#d0bfa5');
  foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
- foyer.atlasLabels=[{x:6.1,z:15.9,text:'COAT'},{x:8.0,z:16.5,text:'TEST'},{x:11.35,z:11.7,text:'STAIRS'}];
+ foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'TEST'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
- foyer.interacts.push({x0:7.18,x1:8.08,z0:15.03,z1:16.66,text:'F · ENTER TEST ROOM',once:true,act:()=>api.enter(studio,6,9.1,0)});
+ foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,text:'F · ENTER TEST ROOM',once:true,act:()=>api.enter(studio,6,9.1,0)});
  // Preserve the hotel's own R500 street-facing doorway, independent of the club.
  box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
  box(lot,14.65,3.40,17.35,3.52,0,2.85,0x28353b,false);
@@ -164,7 +178,7 @@ function install(api){
   lot.solids.push([b.minX,b.maxX,b.minZ,b.maxZ]);
  // Rewire exactly two ORIGINAL doors and add three host-owned level doors.
  // Existing jobs, old Big City, Edsel plant, arcade and saves stay as-is.
- clubDoor.go=function(){if(!api.vehicleOn())api.enter(foyer,7,16,0);};
+ clubDoor.go=function(){if(!api.vehicleOn())api.enter(foyer,7,16.40,.24);};
  clubExit.go=function(){api.enter(foyer,11.3,1.85,Math.PI);};
  lot.triggers.push({x0:14.65,x1:17.35,z0:3.54,z1:4.45,
   go:function(){if(!api.vehicleOn())api.enter(lot,16,2.55,0);}});
@@ -174,7 +188,7 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R162-entrance-cartoon',lobby:null,foyer,studio,lot,club,
+  version:'R162B-entrance-cartoon',lobby:null,foyer,studio,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},
