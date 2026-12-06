@@ -248,7 +248,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  // R180: independent staff jobs and player tray state; ready food is never treated as litter.
  let phase='idle',order=null,route=[],after='',clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0;
  let staff='boot',job=null,cooking=null,elapsed=0,orderSeq=0,round=false,holdUntil=0,cleanedCounter=0,cleanedTables=0;
- let arrivalSeq=0,playerVisit=null,orderQuestions=0,lastQuestion=-Infinity;
+ let arrivalSeq=0,playerVisit=null,orderQuestions=0,lastQuestion=-Infinity,observedSeat=null;
  const PREP_SECONDS=180, CHEF_GRILL=-13.9, CHEF_PASS=-11.42, HANDOFF_BASE=5, HANDOFF_PER_MEAL=3;
  let handoffCount=0;
  function insideDiner(p){return p&&p.x>4&&p.x<21.4&&p.z>-10.8&&p.z<3.30;}
@@ -293,16 +293,16 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function cloneMeal(m,name){const model=tray.clone(true);model.name=name;renderMeal(model,m);model.visible=true;root.add(model);return model;}
  function freeSlot(){return slots.findIndex((p,i)=>!p.returnOnly&&!counterTrays.has(i)&&!reservedSlot(i));}
  function orderCount(){return pending.length+Number(job?.type==='order')+Number(!!cooking)+[...counterTrays.values()].filter(r=>r.type==='ready').length;}
- function playerOrders(){return [...pending.map((r,i)=>({...r,stage:r.submitted?'queued':job?.type==='handoff'&&job.ids.includes(r.id)?'relaying order':'awaiting kitchen handoff',ahead:i+Number(!!cooking||job?.type==='order')})),...(cooking?[{...cooking,stage:cooking.prep<PREP_SECONDS?'cooking':'awaiting delivery'}]:[]),...(job?.type==='order'?[{...job,stage:'being delivered'}]:[]),...[...counterTrays.values()].filter(r=>r.type==='ready').map(r=>({...r,stage:'ready'}))].filter(r=>!r.guest).sort((a,b)=>a.id-b.id).map(r=>({id:r.id,kind:r.kind||r.meal.kind,stage:r.stage,ahead:r.ahead,remaining:r.stage==='cooking'?Math.max(1,Math.ceil(PREP_SECONDS-r.prep)):undefined}));}
+ function playerOrders(){return [...pending.map((r,i)=>({...r,stage:r.submitted?'queued':job?.type==='handoff'&&job.ids.includes(r.id)?'relaying order':'awaiting kitchen handoff',ahead:i+Number(!!cooking||job?.type==='order')})),...(cooking?[{...cooking,stage:cooking.prep<PREP_SECONDS?'cooking':'awaiting delivery'}]:[]),...(job?.type==='order'?[{...job,stage:'being delivered'}]:[]),...[...counterTrays.values()].filter(r=>r.type==='ready').map(r=>({...r,stage:'ready'})),...[...parked.values()].filter(r=>r.type==='ready-table').map(r=>({...r,stage:'served at seat',seatLabel:r.group.label}))].filter(r=>!r.guest).sort((a,b)=>a.id-b.id).map(r=>({id:r.id,kind:r.kind||r.meal.kind,stage:r.stage,tableService:!!r.origin,seatLabel:r.seatLabel,ahead:r.ahead,remaining:r.stage==='cooking'?Math.max(1,Math.ceil(PREP_SECONDS-r.prep)):undefined}));}
  function orderSummary(){const list=playerOrders();return list.length?list.map(r=>'#'+r.id+' '+(r.kind==='burger'?'BURGER & FRIES':'SOUP & TOAST')+' · '+r.stage.toUpperCase()).join(' / '):'NO OUTSTANDING ORDERS';}
- function orderStatus(){const list=playerOrders();if(!list.length){orderQuestions=0;return 'You don’t have an order in right now. Would you like something?';}const ready=list.filter(r=>r.stage==='ready');const busy=list.filter(r=>r.stage!=='ready');if(!busy.length){orderQuestions=0;return 'Your order'+(ready.length>1?'s are':' is')+' ready at the counter: '+ready.map(r=>'#'+r.id).join(', ')+'. Help yourself!';}
+ function orderStatus(){const list=playerOrders();if(!list.length){orderQuestions=0;return 'You don’t have an order in right now. Would you like something?';}const ready=list.filter(r=>r.stage==='ready'||r.stage==='served at seat');const busy=list.filter(r=>!ready.includes(r));const readyText=ready.map(r=>'#'+r.id+(r.stage==='ready'?' is ready at the counter.':' is at your '+(r.seatLabel||'seat').toLowerCase()+'.')).join(' ');if(!busy.length){orderQuestions=0;return readyText+' Enjoy your meal!';}
   if(clock-lastQuestion>90)orderQuestions=0;lastQuestion=clock;orderQuestions++;
-  const r=busy[0],detail=r.stage==='awaiting kitchen handoff'?'I have your order; I’ll take it to the chef shortly.':r.stage==='relaying order'?'I’m passing your order to the chef.':r.stage==='queued'?(r.ahead?r.ahead+' order(s) ahead of yours.':(freeSlot()<0?'Yours is next, but I need room on the pickup counter.':'Yours is next in the kitchen.')):r.stage==='cooking'?'The chef is working on it; about '+Math.ceil(r.remaining/60)+' minute(s) of cooking left.':'It’s cooked; I’m getting it to the counter as soon as I can.';
-  const prefix=ready.length?'Order '+ready.map(r=>'#'+r.id).join(', ')+' is ready at the counter. ':'';
+  const r=busy[0],detail=r.stage==='awaiting kitchen handoff'?'I have your order; I’ll take it to the chef shortly.':r.stage==='relaying order'?'I’m passing your order to the chef.':r.stage==='queued'?(r.ahead?r.ahead+' order(s) ahead of yours.':(freeSlot()<0?'Yours is next, but I need room on the pickup counter.':'Yours is next in the kitchen.')):r.stage==='cooking'?'The chef is working on it; about '+Math.ceil(r.remaining/60)+' minute(s) of cooking left.':(r.tableService?'It’s cooked; I’m bringing it to your seat as soon as I can.':'It’s cooked; I’m getting it to the counter as soon as I can.');
+  const prefix=ready.length?readyText+' ':'';
   return prefix+(orderQuestions>=3?'Settle down, please. Asking again won’t make it cook any faster. '+detail:orderQuestions===2?'I haven’t forgotten you. '+detail+' I’ll ring the bell when it’s up.':'Order #'+r.id+' is still in service. '+detail+' I’ll call you when it’s ready.');}
 
- function request(kind,guest=null){if(!['burger','soup'].includes(kind)||orderCount()>=8)return false;const id=++orderSeq;pending.push({id,kind,guest,submitted:false});holdUntil=clock+2.5;if(!guest){if(playerVisit)playerVisit.served=true;orderQuestions=0;lastQuestion=-Infinity;notify('WAITRESS · ORDER '+id+' RECEIVED. I’LL CALL YOU WHEN IT’S READY.');}return id;}
- function talk(){const list=playerOrders();conversation({order:kind=>request(kind),count:orderCount(),limit:8,ownCount:list.length,summary:orderSummary(),status:orderStatus,summaryNow:orderSummary});}
+ function request(kind,guest=null,origin=null){if(!['burger','soup'].includes(kind)||orderCount()>=8)return false;const id=++orderSeq;pending.push({id,kind,guest,submitted:false,origin:origin?{seat:origin.seat,group:origin.group}:null});holdUntil=clock+2.5;if(!guest){if(playerVisit)playerVisit.served=true;orderQuestions=0;lastQuestion=-Infinity;notify('WAITRESS · ORDER '+id+' RECEIVED. '+(origin?'I’LL BRING IT TO YOUR SEAT.':'I’LL CALL YOU WHEN IT’S READY.'));}return id;}
+ function talk(){const list=playerOrders(),origin=observedSeat;conversation({tableService:!!origin,order:kind=>request(kind,null,origin),count:orderCount(),limit:8,ownCount:list.length,summary:orderSummary(),status:orderStatus,summaryNow:orderSummary});}
  function talkTarget(x,z){const g=waitress.g.position;if(!insideDiner({x,z})||Math.hypot(x-g.x,z-g.z)>2.7)return null;
   if(staff==='taking-order'&&job?.type==='visit'&&job.customer==='player')return {text:'F · TALK TO WAITRESS',key:'diner-talk',aim:[[g.x,1.28,g.z]],act:talk};
   if(staff==='idle'&&g.z>-4&&z>=-2.65&&z<=.2)return {text:'F · TALK TO WAITRESS',key:'diner-talk',aim:[[g.x,1.28,g.z]],act:talk};
@@ -336,10 +336,10 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function walkTo(x,z,next){const points=pathTo(x,z);if(!points)return false;move(points,next);return true;}
  function goHome(){if(walkTo(...counter,'home'))staffState('homeward');else staffState('home-blocked');}
  function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'home');}goOut();
- function dirtyTables(seat){return [...parked].filter(([id,r])=>id!==seat?.seat.id&&!seating?.occupied(id)&&!r.locked&&clock-r.since>=8);}
+ function dirtyTables(seat){return [...parked].filter(([id,r])=>id!==seat?.seat.id&&!seating?.occupied(id)&&!r.locked&&clock-r.since>=(r.type==='ready-table'?600:8));}
  function cleanCounter(i,r){const p=slots[i];if(!walkTo(p.staffX??p.x,p.returnOnly?p.z:-3.35,'clean-at'))return false;r.locked=true;job={type:'clean-counter',id:i,rec:r};staffState('clean-walk');return true;}
  function cleanTable(id,r){const s=r.seat,g=r.group;const pt=g.id==='window-counter'?[s.x,.95]:[8.75,g.centreZ-10.8];if(!walkTo(...pt,'clean-at'))return false;r.locked=true;job={type:'clean-table',id,rec:r};staffState('clean-walk');return true;}
- function startCooking(){if(cooking||job?.type==='order'||job?.type==='handoff'||!pending.length||!pending[0].submitted||Math.abs(chef.g.position.z-CHEF_GRILL)>.005)return;const slot=freeSlot();if(slot<0)return;const req=pending.shift(),m={kind:req.kind,main:req.kind==='burger'?3:1,side:req.kind==='burger'?2:1,sips:3,orderedBy:req.guest||'player',orderId:req.id};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;cooking={type:'order',slot,id:req.id,kind:req.kind,guest:req.guest,meal:m,model,prep:0};}
+ function startCooking(){if(cooking||job?.type==='order'||job?.type==='handoff'||!pending.length||!pending[0].submitted||Math.abs(chef.g.position.z-CHEF_GRILL)>.005)return;const slot=freeSlot();if(slot<0)return;const req=pending.shift(),m={kind:req.kind,main:req.kind==='burger'?3:1,side:req.kind==='burger'?2:1,sips:3,orderedBy:req.guest||'player',orderId:req.id};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;cooking={type:'order',slot,id:req.id,kind:req.kind,guest:req.guest,origin:req.origin,meal:m,model,prep:0};}
  function visitCandidate(seat){const list=visitors.filter(v=>v.state==='waiting-order'&&v.sitting).map(v=>({customer:v.id,arrival:v.arrival,seat:v.seat,group:v.group,visitor:v}));if(playerVisit&&!playerVisit.served&&seat&&clock>=playerVisit.retry&&orderCount()<8)list.push({customer:'player',arrival:playerVisit.arrival,seat:seat.seat,group:seat.group,session:playerVisit});const arriving=visitors.filter(v=>v.state==='to-seat'&&v.arrival!==null).reduce((a,v)=>Math.min(a,v.arrival),Infinity);return list.filter(v=>v.arrival<arriving).sort((a,b)=>a.arrival-b.arrival);}
  function visitValid(j,seat){return j.customer==='player'?playerVisit===j.session&&!j.session.served&&seat?.seat.id===j.seat.id:j.visitor.state==='waiting-order'&&j.visitor.sitting&&visitors.includes(j.visitor);}
  function schedule(seat){if(clock<holdUntil||conversationOpen())return;
@@ -352,29 +352,56 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(new Set(dirty.map(([,r])=>r.group.id)).size>=2||dirty.some(([,r])=>clock-r.since>=120))round=true;
   if(round)for(const [id,r] of dirty)if(cleanTable(id,r))return;
  }
+ // Counter orders always remain counter orders. For a seated order, use a
+ // currently observed seat, or the original seat when the customer is standing.
+ function deliverySeat(j,seat){if(!j.origin)return null;
+  const v=j.guest?visitors.find(v=>v.id===j.guest&&v.orderId===j.id):null;
+  const dest=j.guest?(v?.sitting?{seat:v.seat,group:v.group}:j.origin):(seat||j.origin);
+  const s=dest.seat,id=s.id;
+  if(parked.has(id)||tableSeat===id||visitors.some(w=>w.seat.id===id&&w!==v&&w.sitting)||
+     (seating?.occupied(id)&&!(j.guest?v?.sitting&&v.seat.id===id:seat?.seat.id===id)))return null;
+  if(v?.food)return null;return dest;
+ }
+ function routeDelivery(seat){const dest=deliverySeat(job,seat);job.delivery=dest;
+  if(dest&&walkTo(...seatApproach(dest.seat,dest.group),'ready-table')){staffState('delivering');return true;}
+  job.delivery=null;const p=slots[job.slot];if(walkTo(p.x,-3.35,'ready-counter')){staffState('delivering');return true;}
+  staffState('delivery-blocked');return false;
+ }
+ function deliverTable(seat){const dest=deliverySeat(job,seat);
+  if(!dest||dest.seat.id!==job.delivery?.seat.id){routeDelivery(seat);return;}
+  const s=dest.seat,p=tablePose(s,dest.group);face(waitress,p.x,p.z);place(job.model,p.x,p.y,p.z,p.ry);
+  const rec={model:job.model,meal:job.meal,type:'ready-table',id:job.id,guest:job.guest,seatId:s.id,seat:s,group:dest.group,since:clock};
+  const v=job.guest?visitors.find(v=>v.id===job.guest&&v.orderId===job.id&&v.sitting&&v.seat.id===s.id):null;
+  if(v){rec.type='dirty';v.food=rec;v.eatAt=clock;v.state='eating';}else parked.set(s.id,rec);
+  if(!job.guest)notify('WAITRESS · ORDER '+job.id+' IS AT YOUR '+(dest.group.id==='window-counter'?'SEAT':'TABLE')+'. ENJOY YOUR MEAL!');
+  job=null;goHome();
+ }
  function finishRoute(seat){if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
   else if(after==='visit-at'){if(!visitValid(job,seat)){job=null;goHome();return;}face(waitress,job.seat.x,job.seat.z);staffState('taking-order');if(job.customer==='player')notify('WAITRESS · HELLO! WHAT CAN I GET YOU TODAY?');}
   else if(after==='cat-at'){staffState('cat-shoo');if(catVisit)face(waitress,catVisit.cat.g.position.x,catVisit.cat.g.position.z);notify('WAITRESS · Shoo! Out you go!');}
   else if(after==='handoff-at'){staffState('handoff-call');face(waitress,12.7,CHEF_GRILL);}
   else if(after==='waiting-pass'){staffState('waiting-pass');waitress.g.rotation.y=Math.PI;}
-  else if(after==='ready-counter'){const p=slots[job.slot];place(job.model,p.x,1.18,p.z);counterTrays.set(job.slot,{model:job.model,meal:job.meal,type:'ready',id:job.id,guest:job.guest});notify('WAITRESS · ORDER '+job.id+' IS UP!'+(job.guest?'':' COLLECT YOUR TRAY AT THE COUNTER.'));ding();job=null;staffState('idle');holdUntil=clock+1.5;waitress.g.rotation.y=0;}
+  else if(after==='ready-table'){staffState('serving-table');face(waitress,job.delivery.seat.x,tablePose(job.delivery.seat,job.delivery.group).z);}
+  else if(after==='ready-counter'){if(job.origin&&deliverySeat(job,seat)&&!job.counterFallback){job.counterFallback=true;const dest=deliverySeat(job,seat);if(walkTo(...seatApproach(dest.seat,dest.group),'ready-table')){job.delivery=dest;return;}}const p=slots[job.slot];place(job.model,p.x,1.18,p.z);counterTrays.set(job.slot,{model:job.model,meal:job.meal,type:'ready',id:job.id,guest:job.guest});notify('WAITRESS · ORDER '+job.id+' IS UP!'+(job.guest?'':' COLLECT YOUR TRAY AT THE COUNTER.'));ding();job=null;staffState('idle');holdUntil=clock+1.5;waitress.g.rotation.y=0;}
   else if(after==='clean-at'){if(job.type==='clean-table'&&(seat?.seat.id===job.id||seating?.occupied(job.id))){job.rec.locked=false;job=null;goHome();return;}face(waitress,job.rec.model.position.x,job.rec.model.position.z);staffState('clean-pick');}
   else if(after==='clean-bin'){root.remove(job.rec.model);stackTray(job.bin);const table=job.type==='clean-table';if(!table)cleanedCounter++;else cleanedTables++;job=null;
    // Continue an established cleaning round from the bin, rather than walking
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
- function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);if(active)socialFrame(seat);let walking=false;
+ function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);observedSeat=active?seat:null;if(active)socialFrame(seat);let walking=false;
   if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget);heading=Math.atan2(dx,dz);walking=true;g.x+=dx/d*step;g.z+=dz/d*step;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
    if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
    if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
   doorAngle=Math.max(0,Math.min(1,doorAngle+(nearDoor?1:-1)*dt*4));door.rotation.y=-doorAngle*Math.PI/2;
   if(staff==='home-blocked'&&elapsed>3)goHome();
+  if(staff==='delivery-blocked'&&elapsed>3)routeDelivery(observedSeat);
+  if(staff==='serving-table'&&elapsed>=.65)deliverTable(observedSeat);
   startCooking();
   if(staff==='idle')schedule(seat);
   if(staff==='taking-order'){
    if(job.customer==='player'){if(!conversationOpen()&&(!visitValid(job,seat)||elapsed>=25)){if(job.session)job.session.retry=clock+60;job=null;goHome();}}
-   else if(!visitValid(job,seat)){job=null;goHome();}else if(elapsed>=2){const id=request(job.visitor.kind,job.customer);if(id){job.visitor.orderId=id;job.visitor.state='waiting';}job=null;goHome();}
+   else if(!visitValid(job,seat)){job=null;goHome();}else if(elapsed>=2){const id=request(job.visitor.kind,job.customer,{seat:job.seat,group:job.group});if(id){job.visitor.orderId=id;job.visitor.state='waiting';}job=null;goHome();}
   }
   const preparing=cooking||(job?.type==='order'&&['walking-pass','waiting-pass'].includes(staff)?job:null);
   const chefAtGrill=Math.abs(chef.g.position.z-CHEF_GRILL)<.005;
@@ -393,16 +420,16 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    else if(t<182){chef.g.rotation.y=0;chef.g.position.z=-13.9+(t-180)*1.24;pose(chef,clock,true,true);preparing.model.visible=true;place(preparing.model,12.7,1.02,chef.g.position.z+.37);}
    else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);preparing.model.visible=true;const u=Math.min(1,(t-182)/.6);place(preparing.model,12.7,1.02+.22*u,-11.05+.20*u);}
    if(preparing===job&&staff==='waiting-pass'&&t>=182.6&&elapsed>.3){staffState('pass-ready');place(preparing.model,12.7,1.24,-10.85);}
-  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){staffState('delivering');const p=slots[job.slot];move(pathTo(p.x,-3.35)||[[12.7,-7.7],[p.x,-3.35]],'ready-counter');}}
+  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){routeDelivery(observedSeat);}}
   else{const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;}
   if(staff==='cat-shoo'&&elapsed>2){if(catVisit){const p=catVisit.cat.g.position,path=guestPath([p.x,p.z],[16,6.1]);if(path){catVisit.route=path;catVisit.phase='exit';}}broom.visible=false;job=null;goHome();}
   if(staff==='clean-pick'&&elapsed>1){if(job.type==='clean-table'&&(seat?.seat.id===job.id||seating?.occupied(job.id))){job.rec.locked=false;job=null;goHome();}else{const i=0;if(walkTo(9.25,-8.8,'clean-bin')){job.bin=i;if(job.type==='clean-counter')counterTrays.delete(job.id);else parked.delete(job.id);staffState('clean-carry');}else{job.rec.locked=false;job=null;goHome();}}}
-  pose(waitress,clock,walking,staff==='delivering'||staff==='clean-carry');
+  pose(waitress,clock,walking,staff==='delivering'||staff==='serving-table'||staff==='delivery-blocked'||staff==='clean-carry');
   if(staff==='handoff-call')waitress.arms[0].rotation.x=-.82+Math.sin(clock*4)*.26;
   if(staff==='handoff-talk'&&job?.type==='handoff')waitress.arms[0].rotation.x=-.48-Math.sin(job.talk*3+Math.PI)*.25;
   if(staff==='cat-shoo')waitress.arms[1].rotation.x=-.8+Math.sin(clock*10)*.45;
   if(staff==='clean-pick'){waitress.arms.forEach(a=>a.rotation.x=-1.05);}
-  if(staff==='delivering'||staff==='clean-carry'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);place(staff==='delivering'?job.model:job.rec.model,p.x,p.y,p.z,waitress.g.rotation.y);}
+  if(staff==='delivering'||staff==='serving-table'||staff==='delivery-blocked'||staff==='clean-carry'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);place(staff!=='clean-carry'?job.model:job.rec.model,p.x,p.y,p.z,waitress.g.rotation.y);}
   if(phase==='carried'){tray.visible=false;if(active){const p=thirdPose||{x:camera.position.x,z:camera.position.z,yaw:camera.rotation.y};const held=carryPose(p.x,p.z,p.yaw);if(held){placeTray(held.x,1.04,held.z,held.yaw);tray.visible=true;}}}else if(phase==='table')tray.visible=true;
  }
  // R174: level tray held in front of the player, never camera-pitched through furniture.
@@ -418,12 +445,12 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function renderMeal(model,m){for(let i=1;i<=3;i++)model.getObjectByName('burger-stage-'+i).visible=i===m.main;model.getObjectByName('meal-fries').children.forEach((f,i)=>f.visible=i<m.side*3);model.getObjectByName('meal-burger').visible=m.kind==='burger'&&!!m.main;model.getObjectByName('meal-fries').visible=m.kind==='burger'&&!!m.side;model.getObjectByName('meal-soup').visible=m.kind==='soup';model.getObjectByName('soup').visible=!!m.main;model.getObjectByName('meal-toast').visible=m.kind==='soup'&&!!m.side;for(let i=0;i<3;i++)model.getObjectByName('sip-'+i).visible=i<m.sips;}
  function canSeat(s){return phase!=='carried'||!parked.has(s.id);}
  function dropTable(s,g){if(!carried()||!freeTable(s))return false;const p=tablePose(s,g),model=cloneMeal(meal,'DINER LEFT TRAY '+s.id);place(model,p.x,p.y,p.z,p.ry);parked.set(s.id,{model,meal:{...meal},seatId:s.id,seat:s,group:g,since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
- function sit(seat){if(phase!=='carried'||!canSeat(seat.seat))return false;const s=seat.seat,w=seat.group.id==='window-counter',cz=seat.group.centreZ-10.8;placeTray(s.x,w?1.160:.900,w?2.625:cz+Math.sign(s.z-cz)*.218,s.yaw);tray.visible=true;tableSeat=s.id;state('table');return true;}
- function leave(seat){if(phase!=='table'||tableSeat!==seat.seat.id)return false;const model=tray.clone(true);model.name='DINER LEFT TRAY '+tableSeat;model.visible=true;root.add(model);parked.set(tableSeat,{model,meal:{...meal},seatId:tableSeat,seat:seat.seat,group:seat.group,since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
+ function sit(seat){observedSeat=seat;if(phase!=='carried'||!canSeat(seat.seat))return false;const s=seat.seat,w=seat.group.id==='window-counter',cz=seat.group.centreZ-10.8;placeTray(s.x,w?1.160:.900,w?2.625:cz+Math.sign(s.z-cz)*.218,s.yaw);tray.visible=true;tableSeat=s.id;state('table');return true;}
+ function leave(seat){observedSeat=null;if(phase!=='table'||tableSeat!==seat.seat.id)return false;const model=tray.clone(true);model.name='DINER LEFT TRAY '+tableSeat;model.visible=true;root.add(model);parked.set(tableSeat,{model,meal:{...meal},seatId:tableSeat,seat:seat.seat,group:seat.group,since:clock});tray.visible=false;meal=null;order=null;tableSeat=null;state('idle');return true;}
  function reclaim(id){const rec=parked.get(id);if(!rec||rec.locked||phase!=='idle')return false;adopt(rec);parked.delete(id);notify('TRAY COLLECTED');return true;}
  function takeGuest(v){if(phase!=='idle'||!v.food||!v.sitting)return false;adopt(v.food);v.food=null;v.state='finished';notify('TRAY COLLECTED');return true;}
  function foodTargets(rec,valid,key){if(!rec||rec.locked)return [];const {model,meal:m}=rec;const out=[];
-  function item(k,label,xyz){const p=new T.Vector3(...xyz).applyQuaternion(model.quaternion).add(model.position);out.push({text:'F · '+label,key:'diner-eat-'+key+'-'+k,aim:[[p.x,p.y,p.z]],act(){if(!valid()||!m[k])return false;m[k]--;renderMeal(model,m);if(model===tray)consumed=Number(!m.main&&!m.side&&!m.sips);return true;}});}
+  function item(k,label,xyz){const p=new T.Vector3(...xyz).applyQuaternion(model.quaternion).add(model.position);out.push({text:'F · '+label,key:'diner-eat-'+key+'-'+k,aim:[[p.x,p.y,p.z]],act(){if(!valid()||!m[k])return false;m[k]--;if(rec.type==='ready-table'){rec.type='dirty';rec.since=clock;}renderMeal(model,m);if(model===tray)consumed=Number(!m.main&&!m.side&&!m.sips);return true;}});}
   if(m.main)item('main',m.kind==='burger'?'TAKE A BITE OF BURGER ('+m.main+' LEFT)':'EAT SOUP',[-.13,.16,0]);if(m.side)item('side',m.kind==='burger'?'EAT SOME FRIES ('+m.side+' LEFT)':'EAT TOAST',[.11,.12,-.045]);if(m.sips)item('sips','SIP DRINK ('+m.sips+' LEFT)',[.23,.20,.07]);return out;}
  function pickupTarget(rec,key,act){const p=new T.Vector3(0,.035,.205).applyQuaternion(rec.model.quaternion).add(rec.model.position);return {text:'F · COLLECT TRAY',key,aim:[[p.x,p.y,p.z]],act};}
  function reachableFood(x,z,seat){const out=[];const reach=rec=>Math.hypot(rec.model.position.x-x,rec.model.position.z-z)<=2.1;
@@ -488,7 +515,7 @@ let wasRain=false,nextGuest=0,admitted=0;
    }
   }
  }
- function inspect(){return {cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ function inspect(){return {cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
  return {root,jukeboxAudio,frame,targets,talkTarget,inspect,allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
