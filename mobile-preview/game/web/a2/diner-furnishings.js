@@ -61,7 +61,7 @@ function createSeating(){
  const occupants=new Map();
  const world=s=>Object.freeze({...s,x:s.x+ORIGIN.x,z:s.z+ORIGIN.z});
  const groups=GROUPS.map(g=>Object.freeze({...g,seats:Object.freeze(g.seats.map(world))}));
- function target(x,z,yaw,scoreAim,canSeat){
+ function target(x,z,yaw,scoreAim,canSeat,includeSurface=true){
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;
   if(lx<=.54||lx>=DIMENSIONS.width-.54||lz<=.54||lz>=DIMENSIONS.depth-.54)return null;
   let best=null,score=Infinity;
@@ -74,11 +74,11 @@ function createSeating(){
    if(nearest.d<.01||nearest.d>3.1)continue;
    if(scoreAim){
     const points=ranked.filter(r=>r.d<=3.1).map(r=>[r.s.x,r.s.eye-.25,r.s.z]);
-    if(g.id==='window-counter'){
+    if(includeSurface&&g.id==='window-counter'){
      // Treat the continuous marble counter as part of this ONE seat group.
      // Looking between stools or just over a low back still selects the counter.
      points.push([Math.max(ORIGIN.x+1.70,Math.min(x,ORIGIN.x+10.05)),1.135,ORIGIN.z+13.425]);
-    }else points.push([ORIGIN.x+2.4,1.1,ORIGIN.z+g.centreZ]);
+    }else if(includeSurface)points.push([ORIGIN.x+2.4,1.1,ORIGIN.z+g.centreZ]);
     const aimScore=scoreAim(points);if(!aimScore)continue;
     if(!best||aimScore.dot>best.aimScore.dot+1e-7||(Math.abs(aimScore.dot-best.aimScore.dot)<=1e-7&&aimScore.distance<best.aimScore.distance))best={group:g,seat:nearest.s,aimScore};
    }else{

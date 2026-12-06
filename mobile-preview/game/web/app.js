@@ -1035,7 +1035,7 @@
         if (dist[ci4] >= 5 && !used[ci4]) lv.ghostCells.push(cc(ci4 % CW, (ci4 / CW) | 0));
       }
       var gg = makeGhost(); gg.visible = false;
-      lv.ghostModel = gg;
+      lv.ghostModel = gg; var gg2=makeGhost();gg2.visible=false;lv.ghostModels=[gg,gg2];
     });
     // edges
     lv.solids.push([-3, 0.2, -3, FD + 3], [FW - 0.2, FW + 3, -3, FD + 3], [-3, FW + 3, -3, 1.4]);
@@ -1070,15 +1070,12 @@
     else toast('BONG! (' + n + '/3)  A SIDE GATE CREAKS OPEN SOMEWHERE. GHOSTS KEEP AWAY FROM A RUNG BELL.', 5);
   }
   function beginGraveyardVisit(lv) {
-    lv.ghostModel.visible = false;
-    lv.ghosts.length = 0;
-    if (Math.random() >= 0.5 || !lv.ghostCells.length) return;
-    var c = lv.ghostCells[Math.floor(Math.random() * lv.ghostCells.length)];
-    lv.ghostModel.position.set(c[0], 0.3, c[1]);
-    lv.ghostModel.userData.mat.opacity = 0.1;
-    lv.ghostModel.userData.emat.opacity = 0.1;
-    lv.ghosts.push({ g: lv.ghostModel, tx: c[0], tz: c[1], ph: Math.random() * TAU, burn: 0 });
-    lv.ghostModel.visible = population.isNight(curTod(0) * 24);
+    lv.ghostModels.forEach(g=>g.visible=false);lv.ghosts.length=0;lv.dryGhostRoll=Math.random()<.5;syncGraveyardGhosts(lv,population.isNight(curTod(0)*24),['rain','storm'].includes(curWeather(0)));
+  }
+  function syncGraveyardGhosts(lv,night,wet){
+    const count=!night?0:wet?2:lv.dryGhostRoll?1:0;
+    while(lv.ghosts.length>count)lv.ghosts.pop().g.visible=false;
+    while(lv.ghosts.length<count&&lv.ghostCells.length){const i=lv.ghosts.length,g=lv.ghostModels[i];let cells=lv.ghostCells;if(i){const p=lv.ghosts[0].g.position;cells=cells.slice().sort((a,b)=>Math.hypot(b[0]-p.x,b[1]-p.z)-Math.hypot(a[0]-p.x,a[1]-p.z)).slice(0,Math.max(1,Math.floor(cells.length/4)));}const c=cells[Math.floor(Math.random()*cells.length)];g.position.set(c[0],.3,c[1]);g.userData.mat.opacity=.1;g.userData.emat.opacity=.1;g.visible=true;lv.ghosts.push({g,tx:c[0],tz:c[1],ph:Math.random()*TAU,burn:0});}
   }
   function ghostCaught(lv) {
     snd('caught');
@@ -1092,7 +1089,7 @@
     lv.bells.forEach(function (bl) { if (bl.swing > 0) { bl.swing = Math.max(0, bl.swing - dt * 0.35); } bl.piv.rotation.z = bl.swing * 0.6 * Math.sin(t * 7); });
     // The global clock is advanced before this update; daylight suppresses every ghost action.
     var night = population.isNight(curTod(0) * 24);
-    lv.ghosts.forEach(function (gh) { gh.g.visible = night; });
+    syncGraveyardGhosts(lv,night,['rain','storm'].includes(curWeather(0)));
     if (!night) return;
     var inMaze = me.x >= b.x0 && me.x <= b.x1 && me.z >= b.z0 && me.z <= b.z1;
     var fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
@@ -1113,6 +1110,7 @@
         if (td < 0.5) { gh.tx = b.x0 + Math.random() * (b.x1 - b.x0); gh.tz = b.z0 + Math.random() * (b.z1 - b.z0); vx = 0; vz = 0; sp = 0; }
         else { vx = tx / td; vz = tz / td; sp = 0.6; gh.g.rotation.y = Math.atan2(tx, tz); }
       }
+      if(d>=12&&!near&&lit<=.25){for(const other of lv.ghosts){if(other===gh)continue;const ox=p.x-other.g.position.x,oz=p.z-other.g.position.z,od=Math.hypot(ox,oz);if(od>.01&&od<6){vx+=ox/od*(6-od)/6;vz+=oz/od*(6-od)/6;}}}
       p.x = Math.max(b.x0, Math.min(b.x1, p.x + vx * sp * dt)); p.z = Math.max(b.z0, Math.min(b.z1, p.z + vz * sp * dt));
       p.y = 0.3 + 0.15 * Math.sin(t * 2 + gh.ph);
       gh.burn = Math.max(0, gh.burn - dt * 0.8);
@@ -1664,11 +1662,12 @@
   function insideApproach(it){return me.x>it.x0&&me.x<it.x1&&me.z>it.z0&&me.z<it.z1;}
   function selectUseTarget(){
     // These are actions on the player's current state, not objects in the world.
-    if(dinerSeat){var seatedBest=null,seatedEye=interactionEye();if(dinerService)for(var item of dinerService.itemTargets(dinerSeat)){var score=bestAim(item.aim,seatedEye);if(score&&betterUse(score,seatedBest))seatedBest={...item,...score};}return seatedBest||{text:'F · STAND UP',act:standDiner,key:'stand',dinerSeat:true};}
+    if(dinerSeat){var seatedBest=null,seatedEye=interactionEye();if(dinerService)for(var item of [...dinerService.itemTargets(dinerSeat),...dinerService.socialTargets(dinerSeat),dinerService.talkTarget(me.x,me.z)].filter(Boolean)){var score=bestAim(item.aim,seatedEye);if(score&&betterUse(score,seatedBest))seatedBest={...item,...score};}return seatedBest||{text:'F · STAND UP',act:standDiner,key:'stand',dinerSeat:true};}
     if(mopedOn())return {text:'F · GET OFF THE MOPED',act:dismountMoped,key:'dismount'};
     if(postalDriving())return {text:'F · PARK THE POSTAL VAN',act:postInteractVan,key:'park'};
     if(impactCore.active())return null;
     var eye=interactionEye(),best=null;
+    if(level===lot&&dinerService&&!vehicleOn()){var surface=dinerService.surfaceIntent(eye,me.x,me.z);if(surface)return surface.target;}
     function offer(it,points,key,score){
       score=score||bestAim(points,eye);if(score&&betterUse(score,best))best={...it,...score,key:key};
     }
@@ -1703,14 +1702,19 @@
     for(var target of movingTargets)offer(target,target.aim,target.key);
     return best;
   }
-  var dinerDialog=document.getElementById('diner-dialog'),dinerDialogue=document.getElementById('diner-dialogue'),dinerChoices=document.getElementById('diner-menu-choices'),dinerStatus=document.getElementById('diner-order-status'),dinerClose=document.getElementById('diner-close'),dinerConversation=null;
+  var dinerDialog=document.getElementById('diner-dialog'),dinerDialogue=document.getElementById('diner-dialogue'),dinerChoices=document.getElementById('diner-menu-choices'),dinerStatus=document.getElementById('diner-order-status'),dinerClose=document.getElementById('diner-close'),dinerAsk=document.getElementById('diner-ask-status'),dinerConversation=null;
   function dinerMenuOpen(){return !dinerDialog.hidden;}
   function dinerSpeak(text){try{if(window.SND?.muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;var voice=speechSynthesis.getVoices().find(v=>v.localService&&/^en/i.test(v.lang));if(!voice)return;var u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.95;u.volume=.72;speechSynthesis.speak(u);}catch(_){}}
-  function openDinerMenu(ctx){if(menuOpen||dinerMenuOpen())return;dinerConversation=ctx;dinerDialog.hidden=false;dinerChoices.hidden=ctx.count>=ctx.limit;dinerDialogue.textContent=ctx.count>=ctx.limit?'I’m sorry, the kitchen is rather busy. Please collect your orders first.':'Hello, welcome to the Automaton Diner! What can I get for you?';dinerStatus.textContent=ctx.count+' ORDER(S) IN SERVICE';sharedCore.input.clear();drag=false;dinerSpeak(dinerDialogue.textContent);(dinerChoices.hidden?dinerClose:dinerChoices.querySelector('button')).focus();updateUsePrompt();}
-  function closeDinerMenu(){dinerDialog.hidden=true;dinerConversation=null;sharedCore.input.clear();canvas.focus({preventScroll:true});updateUsePrompt();}
-  function chooseDinerMeal(kind){if(!dinerConversation||dinerChoices.hidden)return;var n=dinerConversation.order(kind);if(!n){dinerDialogue.textContent='The kitchen is full. Please collect an order first.';return;}dinerChoices.hidden=true;dinerDialogue.textContent='Thank you! Have a seat. I’ll call you when order '+n+' is ready.';dinerStatus.textContent='ORDER '+n+' · ACCEPTED';dinerClose.focus();}
+  var dinerSocialButtons=document.createElement('div');dinerSocialButtons.id='diner-social-choices';dinerSocialButtons.hidden=true;dinerSocialButtons.style.cssText='display:flex;gap:12px;flex-wrap:wrap;margin:12px 0';dinerSocialButtons.innerHTML='<button type="button">CHAT</button><button type="button">NOT RIGHT NOW</button>';dinerChoices.after(dinerSocialButtons);var dinerSocialCtx=null;
+  function openDinerSocial(ctx){if(menuOpen||personalOpen||dinerMenuOpen())return;dinerSocialCtx=ctx;dinerConversation=null;dinerDialog.hidden=false;dinerChoices.hidden=true;dinerAsk.hidden=true;dinerSocialButtons.hidden=false;dinerSocialButtons.style.display='flex';dinerSocialButtons.querySelectorAll('button').forEach(b=>b.disabled=false);dinerSocialButtons.children[0].disabled=ctx.willing===false;dinerDialogue.textContent=ctx.greeting;dinerStatus.textContent=ctx.id.toUpperCase();sharedCore.input.clear();drag=false;dinerSpeak(ctx.greeting);dinerSocialButtons.querySelector(ctx.willing===false?'button:nth-child(2)':'button').focus();updateUsePrompt();}
+  dinerSocialButtons.children[0].addEventListener('click',()=>{if(!dinerSocialCtx)return;dinerDialogue.textContent=dinerSocialCtx.reply();dinerSpeak(dinerDialogue.textContent);dinerSocialButtons.children[0].disabled=true;dinerClose.focus();});dinerSocialButtons.children[1].addEventListener('click',()=>{dinerSocialCtx?.decline();closeDinerMenu();});dinerSocialButtons.style.display='none';
+  function openDinerMenu(ctx){if(menuOpen||dinerMenuOpen())return;dinerSocialCtx=null;dinerSocialButtons.hidden=true;dinerSocialButtons.style.display='none';dinerConversation=ctx;dinerDialog.hidden=false;dinerChoices.hidden=ctx.count>=ctx.limit;dinerAsk.hidden=!ctx.ownCount;dinerDialogue.textContent=ctx.ownCount?'You already have an order in. Would you like to add something or check on it?':ctx.count>=ctx.limit?'I’m sorry, the kitchen is rather busy. Please try again in a little while.':'Hello, welcome to the Automaton Diner! What can I get for you?';dinerStatus.textContent=ctx.summary;sharedCore.input.clear();drag=false;dinerSpeak(dinerDialogue.textContent);(dinerChoices.hidden?(dinerAsk.hidden?dinerClose:dinerAsk):dinerChoices.querySelector('button')).focus();updateUsePrompt();}
+  function closeDinerMenu(){dinerDialog.hidden=true;dinerConversation=null;dinerSocialCtx=null;dinerSocialButtons.hidden=true;dinerSocialButtons.style.display='none';sharedCore.input.clear();canvas.focus({preventScroll:true});updateUsePrompt();}
+  function chooseDinerMeal(kind){if(!dinerConversation||dinerChoices.hidden)return;var n=dinerConversation.order(kind);if(!n){dinerDialogue.textContent='The kitchen is full. Please collect an order first.';return;}dinerChoices.hidden=true;dinerDialogue.textContent='Thank you! '+(dinerSeat?'Make yourself comfortable.':'Have a seat.')+' I’ll call you when order '+n+' is ready.';dinerStatus.textContent=dinerConversation.summaryNow();dinerAsk.hidden=false;dinerSpeak(dinerDialogue.textContent);dinerClose.focus();}
   dinerChoices.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>chooseDinerMeal(b.dataset.meal)));dinerClose.addEventListener('click',closeDinerMenu);
-  function dinerMenuKey(e){var k=e.key.toLowerCase();if(k==='f'||k==='escape'){e.preventDefault();if(!e.repeat&&!dinerFDown){if(k==='f')dinerFDown=true;closeDinerMenu();}}else if(k==='1'||k==='2'){e.preventDefault();if(!e.repeat)chooseDinerMeal(k==='1'?'burger':'soup');}else if(k==='tab'){var b=[...dinerDialog.querySelectorAll('button')].filter(x=>!x.closest('[hidden]')),i=b.indexOf(document.activeElement);if((e.shiftKey&&i===0)||(!e.shiftKey&&i===b.length-1)){e.preventDefault();b[e.shiftKey?b.length-1:0].focus();}}else if(k!=='enter'&&k!==' ')e.preventDefault();}
+  function askDinerStatus(){if(!dinerConversation||dinerAsk.hidden)return;dinerDialogue.textContent=dinerConversation.status();dinerStatus.textContent=dinerConversation.summaryNow();dinerSpeak(dinerDialogue.textContent);}
+  dinerAsk.addEventListener('click',askDinerStatus);
+  function dinerMenuKey(e){var k=e.key.toLowerCase();if(k==='f'||k==='escape'){e.preventDefault();if(!e.repeat&&!dinerFDown){if(k==='f')dinerFDown=true;closeDinerMenu();}}else if(k==='1'||k==='2'){e.preventDefault();if(!e.repeat)chooseDinerMeal(k==='1'?'burger':'soup');}else if(k==='3'){e.preventDefault();if(!e.repeat)askDinerStatus();}else if(k==='tab'){var b=[...dinerDialog.querySelectorAll('button')].filter(x=>!x.closest('[hidden]')),i=b.indexOf(document.activeElement);if((e.shiftKey&&i===0)||(!e.shiftKey&&i===b.length-1)){e.preventDefault();b[e.shiftKey?b.length-1:0].focus();}}else if(k!=='enter'&&k!==' ')e.preventDefault();}
   function dinerAudible(){return level===lot&&me.x>4&&me.x<21.4&&me.z>-10.8&&me.z<3.2;}
   function updateUsePrompt(){
     curAct=(menuOpen||personalOpen||dinerMenuOpen())?null:selectUseTarget();curAim=null;
@@ -1729,7 +1733,7 @@
     sharedCore.input.clear();moving=false;me.bob=0;curAct=null;curAim=null;
   }
   function dinerSeatTarget(){
-    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw,function(points){return bestAim(points,interactionEye());},function(s){return !dinerService||dinerService.canSeat(s);}):null;
+    return level===lot&&dinerSeating&&!vehicleOn()&&!impactCore.active()&&dinerStandingClear(me.x,me.z)?dinerSeating.target(me.x,me.z,me.yaw,function(points){return bestAim(points,interactionEye());},function(s){return !dinerService||dinerService.canSeat(s);},!dinerService||!dinerService.carried()):null;
   }
   function sitDiner(groupId){
     var hit=dinerSeatTarget();if(!hit||hit.group.id!==groupId||!dinerSeating.reserve(hit.seat.id,me))return;
@@ -2645,16 +2649,20 @@
     });
   }
   var tmpV = new THREE.Vector3();
-  function updateLife(lv, t, dt) {
+  function updateLife(lv, t, dt, wet=false) {
     var L = lv.life; if (!L) return;
     var day = dayLight, night = 1 - day;
+    // Do not create/remove wildlife. Use staggered shelter absences for unmodeled shelters.
+    if(L.wet!==wet){L.wet=wet;L.wetElapsed=0;[...L.flocks.flatMap(f=>f.birds),...L.pigeons.flatMap(f=>f.ps),...L.cats,...L.dogs].forEach(a=>a.shelterDelay=2+Math.random()*12);}L.wetElapsed=(L.wetElapsed||0)+dt;
+    function sheltered(a){if(L.wetElapsed>=(a.shelterDelay||0))a.weatherHidden=wet;return !!a.weatherHidden;}
+
     BMAT.color.setHex(night > 0.6 ? 0x9b7bff : 0xe8f0ff);
     L.flocks.forEach(function (f) {
       var bat = night > 0.6; f.ph += f.sp * dt * (bat ? 1.5 : 1);
       var bx0 = f.cx + Math.cos(f.ph) * f.r, bz0 = f.cz + Math.sin(f.ph) * f.r, by = f.y + Math.sin(f.ph * 2) * 1.5 - (bat ? 5 : 0), sg = f.sp > 0 ? 1 : -1;
       var tx = -Math.sin(f.ph) * sg, tz = Math.cos(f.ph) * sg, hd = Math.atan2(tx, tz);
       f.birds.forEach(function (b) {
-        var w = bat ? 1.4 : 0.5;
+        b.g.visible=!sheltered(b);if(!b.g.visible)return;var w = bat ? 1.4 : 0.5;
         b.g.position.set(bx0 + b.o[0] + Math.sin(t * 0.8 + b.ph) * w, by + b.o[1] + Math.sin(t * 1.3 + b.ph) * 0.4 * w, bz0 + b.o[2] + Math.cos(t * 0.7 + b.ph) * w);
         b.g.rotation.y = hd; var fl = Math.sin(t * (bat ? 18 : 9) + b.ph) * (bat ? 0.8 : 0.55);
         b.g.userData.wl.rotation.z = fl; b.g.userData.wr.rotation.z = -fl;
@@ -2662,7 +2670,7 @@
     });
     L.pigeons.forEach(function (f) {
       f.ps.forEach(function (p) {
-        var d = Math.hypot(me.x - p.x, me.z - p.z);
+        if(sheltered(p)){p.g.visible=false;return;}p.g.visible=p.st!=='gone';var d = Math.hypot(me.x - p.x, me.z - p.z);
         if (p.st === 'feed') {
           var fdx = p.fx - p.x, fdz = p.fz - p.z, fd = Math.hypot(fdx, fdz);
           if (fd > 0.12) { p.x += fdx / fd * Math.min(fd, 1.3 * dt); p.z += fdz / fd * Math.min(fd, 1.3 * dt); p.g.rotation.y = Math.atan2(fdx, fdz); p.g.userData.head.rotation.x = 0; }
@@ -2679,7 +2687,7 @@
       });
     });
     L.cats.forEach(function (c) {
-      var g = c.g, d = Math.hypot(me.x - g.position.x, me.z - g.position.z), sp = 0.9, moving = false;
+      var g = c.g;if(c.dinerManaged){g.visible=true;g.userData.tail.rotation.x=.5+Math.sin(t*6)*.25;return;}if(sheltered(c)){g.visible=false;return;}g.visible=true;var d = Math.hypot(me.x - g.position.x, me.z - g.position.z), sp = 0.9, moving = false;
       if (c.mode === 'path') {
         if (c.wait > 0) c.wait -= dt;
         else { c.s += (c.rev ? -1 : 1) * (d < 2.2 ? 3 : sp) * dt; moving = true; if (Math.random() < dt * 0.08) c.wait = 2 + Math.random() * 5; }
@@ -2703,7 +2711,7 @@
       g.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.02 : 0;
     });
     L.dogs.forEach(function (dg) {
-      var p = dg.pd.g.position, mx = p.x - dg.lx, mz = p.z - dg.lz, ml = Math.hypot(mx, mz);
+      var hide=sheltered(dg);dg.g.visible=!hide&&dg.pd.g.visible;dg.leash.visible=dg.g.visible;if(!dg.g.visible)return;var p = dg.pd.g.position, mx = p.x - dg.lx, mz = p.z - dg.lz, ml = Math.hypot(mx, mz);
       if (ml > 0.001) { dg.hx = mx / ml; dg.hz = mz / ml; }
       dg.lx = p.x; dg.lz = p.z;
       var tx = p.x - dg.hx * 1.0 + dg.hz * 0.45, tz = p.z - dg.hz * 1.0 - dg.hx * 0.45, g = dg.g, k = Math.min(1, dt * 4);
@@ -2782,14 +2790,14 @@
     Object.keys(WX).forEach(function (n) { WX[n] += ((wxOK ? tg[n] : 0) - WX[n]) * (wxOK ? k : 1); });
     if(r006Host?.dinerWeather){
       var bad=w==='rain'||w==='storm'||w==='snow'||w==='fog';
-      if(dinerService)dinerService.visitorsFrame(dt,w==='rain'||w==='storm',dinerSeat,lv===lot?me:null);
+      if(dinerService){dinerService.visitorsFrame(dt,w==='rain'||w==='storm',dinerSeat,lv===lot?me:null);dinerService.catFrame(dt,w==='rain'||w==='storm',lot.life?.cats[0]);}
       r006Host.dinerWeather.frame(dt,bad,lv===lot?me.x:Infinity,lv===lot?me.z:Infinity,dinerService?dinerService.doorGuests():[]);
     }
     updateDetail(lv, t, dt);
     updateJob(t, dt);
     if (outside) updateSky(lv, tod, dt, t); else dayLight = 0;
     if (!lv.life && (outside || (!!GY && lv === GY))) buildLife(lv);
-    updateLife(lv, t, dt);
+    updateLife(lv, t, dt,w==='rain'||w==='storm');
     updateUmbrellas(lv);
     updatePrecip(false, wxOK ? WX.rain : 0, dt, t);
     updatePrecip(true, wxOK ? WX.snow : 0, dt, t);
@@ -3557,7 +3565,7 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   humanCalendar.setHour(curTod(0)*24);
