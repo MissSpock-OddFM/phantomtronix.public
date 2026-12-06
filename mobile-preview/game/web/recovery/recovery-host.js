@@ -114,6 +114,28 @@ function install(api){
   const m=new T.Mesh(new T.PlaneGeometry(w,.33),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide,transparent:true,depthWrite:false}));
   m.position.set(x,y,z);m.rotation.y=rotation;scene.add(m);return m;
  }
+ // R162E: dedicated high-contrast venue signage. Unlike the small
+ // generic labels, the artwork fills a correctly proportioned texture.
+ function venueSign(scene,str,x,y,z,w,h,rotation,theme){
+  const c=scope.document.createElement('canvas');c.width=1280;c.height=Math.round(1280*h/w);
+  const cx=c.getContext('2d');if(!cx)fail('missing venue sign canvas');
+  const W=c.width,H=c.height;
+  cx.fillStyle=theme.face;cx.fillRect(0,0,W,H);
+  cx.strokeStyle=theme.border;cx.lineWidth=H*.055;cx.strokeRect(H*.055,H*.055,W-H*.11,H*.11);
+  cx.strokeStyle=theme.inner;cx.lineWidth=H*.018;cx.strokeRect(H*.125,H*.125,W-H*.25,H*.25);
+  if(theme.marquee){
+   cx.fillStyle=theme.border;
+   for(const px of [H*.20,W-H*.20])for(const py of [H*.20,H*.80]){
+    cx.beginPath();cx.arc(px,py,H*.040,0,Math.PI*2);cx.fill();
+   }
+  }
+  cx.font=`900 ${Math.floor(H*.78)}px sans-serif`;
+  cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=theme.text;
+  cx.fillText(str,W/2,H*.52,W-H*.42);
+  const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;
+  const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.y=rotation;scene.add(m);return m;
+ }
  // Original foyer perimeter and stair collision envelope, kept at the
  // original coordinates. The new walkable entrance occupies only its south end.
  wall(foyer,0,0,.22,18);
@@ -148,7 +170,11 @@ function install(api){
  wall(foyer,4.15,11.86,6.70,12.02,.85,.98,0x51404a,false);
  for(let j=0;j<7;j++)wall(foyer,4.25+j*.34,12.02,4.43+j*.34,12.20,.83,.94,j%2?0x62444b:0x35323b,false);
  wall(foyer,4.22,12.55,6.63,12.72,2.11,.10,0xc49b64,false);
- sign(foyer.scene,'COAT CHECK',5.425,2.40,13.25,2.65,0,'#e1ba7d');
+ // Full-width, vintage gold-framed coat-check marquee, kept inside the lit alcove.
+ wall(foyer,4.015,13.22,6.835,13.29,2.18,.59,0x765034,false);
+ const coatSign=venueSign(foyer.scene,'COAT CHECK',5.425,2.475,13.30,2.76,.54,0,
+  {face:'#291b1b',border:'#dbac63',inner:'#9e6938',text:'#fff0c8',marquee:true});
+ coatSign.name='coat-check-marquee';
  // Low, bounded warm illumination on the floor, no global light change.
  // Subtle steps in value make the walls and turns legible at night.
  for(const [w,d,z,c,alpha] of [[4.05,2.8,14.55,0x2c2321,.45],[3.25,1.9,14.15,0x413029,.50],[2.65,1.1,13.83,0x67472e,.48]]){
@@ -176,13 +202,14 @@ function install(api){
   wall(foyer,x0+.10,17.72,x1-.10,17.79,.94,.085,0x99938c,false);
   for(const x of [x0+.10,x1-.18])wall(foyer,x,17.70,x+.08,17.79,.90,.17,0x514b49,false);
  }
- wall(foyer,6.32,17.63,7.68,17.76,2.53,.39,0x2f1519,false);
- wall(foyer,6.36,17.61,7.64,17.63,2.565,.32,0x9d1821,false);
- const exitSign=sign(foyer.scene,'EXIT',7,2.725,17.595,1.17,Math.PI,'#fff0e8');
+ // Wide illuminated exit panel below the low ceiling, with large white lettering.
+ wall(foyer,5.84,17.60,8.16,17.74,2.39,.38,0x401319,false);
+ const exitSign=venueSign(foyer.scene,'EXIT',7,2.58,17.59,2.24,.34,Math.PI,
+  {face:'#b91b28',border:'#ff9a91',inner:'#d9484d',text:'#ffffff',marquee:false});
  exitSign.name='street-exit-illuminated-sign';
- // A small red halo confined to the sign; never changes the dark stair passage.
- const halo=new T.Mesh(new T.PlaneGeometry(1.58,.57),new T.MeshBasicMaterial({color:0x9d1821,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}));
- halo.position.set(7,2.725,17.77);halo.rotation.y=Math.PI;foyer.scene.add(halo);
+ // Local red accent stays at the exit; no change to the dark approach.
+ const halo=new T.Mesh(new T.PlaneGeometry(2.40,.43),new T.MeshBasicMaterial({color:0xb91b28,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}));
+ halo.position.set(7,2.58,17.75);halo.rotation.y=Math.PI;foyer.scene.add(halo);
  foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
