@@ -209,7 +209,7 @@ function create(THREE){
  }
  // Independent idle traffic, on-demand arrival, real sliding doors. No
  // elevator trip can leave the lobby until an actual key system exists.
- let now=0,last=null;
+ let now=0,last=null,playerX=Infinity,playerZ=Infinity;
  function inside(x,z){const c=controls.find(c=>x>FRONT+.10&&x<BACK-.05&&z>c.lo+.06&&z<c.hi-.06);return c?c.bay:null;}
  function doorwayOccupied(c,x,z){return (x>FRONT-.48&&x<=FRONT+.10&&Math.abs(z-c.centre)<1.02)||(x>FRONT+.10&&x<BACK+.12&&z>c.lo-.06&&z<c.hi+.06);}
  function setDoor(c,amount){
@@ -222,7 +222,7 @@ function create(THREE){
  }
  function frame(t,x=Infinity,z=Infinity,onArrival){
   if(!Number.isFinite(t))return;
-  const dt=last===null?0:Math.max(0,Math.min(.10,t-last));last=t;now=t;
+  const dt=last===null?0:Math.max(0,Math.min(.10,t-last));last=t;now=t;playerX=x;playerZ=z;
   for(const c of controls){
    const occupied=doorwayOccupied(c,x,z);let direction=0;
    if(c.state==='idle'){
@@ -236,8 +236,14 @@ function create(THREE){
    }else if(c.state==='opening'){
     setDoor(c,c.open+dt/1.1);if(c.open===1){c.state='open';c.wait=5;}
    }else if(c.state==='open'){
-    if(occupied)c.wait=5;else c.wait-=dt;
+    if(occupied||c.npc)c.wait=5;else c.wait-=dt;
     if(c.wait<=0)c.state='closing';
+   }else if(c.state==='npcClosing'){
+    // Never transport the player: reopen if anyone is in the cabin or threshold.
+    if(occupied)c.state='opening';else{setDoor(c,c.open-dt/1.1);if(c.open===0)c.state='npcTravel';}
+   }else if(c.state==='npcTravel'){
+    direction=Math.sign(c.destination-c.floor);c.floor+=direction*Math.min(Math.abs(c.destination-c.floor),dt*2.7);
+    if(c.floor===c.destination)c.state='npcArrived';
    }else if(c.state==='closing'){
     if(occupied)c.state='opening';else{setDoor(c,c.open-dt/1.1);if(c.open===0){c.state='idle';c.dir=1;}}
    }
@@ -255,10 +261,23 @@ function create(THREE){
   return c?c.bay:null;
  }
  function call(bay){
-  const c=controls[bay];if(!c)return false;
+  const c=controls[bay];if(!c||c.npc)return false;
   if(c.state==='idle'){c.state='called';c.wait=.9;c.button.set(true);}
   else if(c.state==='closing')c.state='opening';else if(c.state==='open')c.wait=5;
   return true;
+ }
+ // Private simulated hotel guest trips. Public floor buttons remain key-gated.
+ function npcReserve(token,preferred){
+  if(typeof token!=='string'||controls.some(c=>c.npc===token))return null;
+  const c=controls.find(c=>c.bay===preferred&&c.state==='idle'&&!c.npc&&!doorwayOccupied(c,playerX,playerZ))||controls.find(c=>c.state==='idle'&&!c.npc&&!doorwayOccupied(c,playerX,playerZ));
+  if(!c)return null;c.npc=token;c.state='called';c.wait=.9;return c.bay;
+ }
+ function npcDepart(bay,token,floor){const c=controls[bay],dest=FLOORS.indexOf(floor);
+  if(!c||c.npc!==token||c.state!=='open'||dest<=LOBBY||doorwayOccupied(c,playerX,playerZ))return false;
+  c.destination=dest;c.state='npcClosing';return true;
+ }
+ function npcRelease(bay,token){const c=controls[bay];if(!c||c.npc!==token||['npcClosing','npcTravel'].includes(c.state))return false;
+  c.npc=null;if(c.state==='npcArrived'){c.state='idle';c.dir=1;}else if(c.state==='open')c.wait=5;return true;
  }
  function press(x,z,n){
   const bay=inside(x,z),c=controls[bay];
@@ -282,8 +301,8 @@ function create(THREE){
   hostCollisionRegistrations:colliders.length,hostTriggerRegistrations:0,oldReceptionLobbyUsed:false,windowCountOwned:0,
   pieces:boxes.length,worldSceneOnly:true});
  frame(0);
- return {group:root,boxes:Object.freeze(boxes),colliders,report,frame,target,call,inside,press,rayButton,
-  state:()=>controls.map(c=>({state:c.state,floor:c.floor,open:c.open,deniedUntil:c.deniedUntil}))};
+ return {group:root,boxes:Object.freeze(boxes),colliders,report,frame,target,call,inside,press,rayButton,npcReserve,npcDepart,npcRelease,
+  state:()=>controls.map(c=>({state:c.state,floor:c.floor,open:c.open,deniedUntil:c.deniedUntil,npc:c.npc||null}))};
 }
 const MODEL=Object.freeze({
  id:ID,version:VERSION,format:'procedural-threejs',
@@ -314,6 +333,9 @@ const MODEL=Object.freeze({
    target(x,z){return connected?made.target(...local(x,z)):null;},
    inside(x,z){return connected?made.inside(...local(x,z)):null;},
    call(bay){return connected&&made.call(bay);},
+   npcReserve(token,preferred){return connected?made.npcReserve(token,preferred):null;},
+   npcDepart(bay,token,floor){return connected&&made.npcDepart(bay,token,floor);},
+   npcRelease(bay,token){return connected&&made.npcRelease(bay,token);},
    press(x,z,n){return connected&&made.press(...local(x,z),n);},
    rayButton(x,z,origin,direction,detail=false){if(!connected)return null;const p=local(origin.x,origin.z);const d=local(direction.x+pos.x,direction.z+pos.z);return made.rayButton(...local(x,z),{x:p[0],y:origin.y-pos.y,z:p[1]},{x:d[0],y:direction.y,z:d[1]},detail);},
    state(){return made.state();},

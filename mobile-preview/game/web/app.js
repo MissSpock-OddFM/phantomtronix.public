@@ -2469,8 +2469,8 @@
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
     for (var i = 0; !personalOpen && !dinerMenuOpen() && !dinerSeat && i < level.triggers.length; i++) { var tr = level.triggers[i]; if (me.x > tr.x0 && me.x < tr.x1 && me.z > tr.z0 && me.z < tr.z1) { tr.go(); break; } }
     // Keep elevator mechanics independent of whether the player is looking at them.
-    if(level===lot&&window.ConveyorA2ElevatorAlcove){
-      window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
+    if(window.ConveyorA2ElevatorAlcove){
+      window.ConveyorA2ElevatorAlcove.frame(t,level===lot?me.x:Infinity,level===lot?me.z:Infinity,function(bay){if(level===lot&&Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
     }
     level.wanderers.forEach(function (w) {
       if (!w.g.visible || w.g.userData.dinerVisit || w.g.userData.rainManaged || w.stationary) return;
