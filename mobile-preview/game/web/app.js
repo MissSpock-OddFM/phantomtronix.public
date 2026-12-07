@@ -105,10 +105,10 @@
           residentPresence.reconcile([],models.length)) :
         population.select(rule[1],h,models.length,rule[2]);
       // A visiting resident owns their original street mesh until they walk back out.
-      var visiting=group==='city-human'||group==='city-stranger'?new Set():new Set(popSlots['club-lot'].filter(g=>g.userData.dinerVisit).map(g=>g.userData.residentId));
+      var visiting=group==='city-human'||group==='city-stranger'?new Set():new Set(popSlots['club-lot'].filter(g=>g.userData.dinerVisit||g.userData.rainManaged).map(g=>g.userData.residentId));
       var available=people.filter(r=>!r||!visiting.has(r.residentId||r.id));
       models.forEach(function (g,i) {
-        if(g.userData.dinerVisit)return;
+        if(g.userData.dinerVisit||g.userData.rainManaged)return;
         var resident = available.shift() || null;
         g.userData = g.userData || {};
         g.userData.residentId = resident ? (resident.residentId || resident.id) : null;
@@ -645,6 +645,12 @@
     car(9, 8, 0xff4fa6); car(13, 8, 0x2ee6d3); car(21, 15, 0xffe03a); car(25, 8, 0x8a5cf6); car(29, 15, 0x4fc3f7);
     // bus shelter at the curb
     shelter(35, 19.0, 'CITY TRANSIT · CLUB', 'CLUB');
+    // R205: two real cantilevered weather canopies over the hotel frontage.
+    for(const x of [10.5,26.8]){
+      bx(3.1,.16,2.1,0x54283e,x,2.82,4.23);
+      bx(3.18,.24,.10,0xc99a50,x,2.69,5.25);
+      for(const dx of [-1.40,1.40])bx(.10,.18,2.1,0xc99a50,x+dx,2.65,4.23);
+    }
     [[25.5, 4.9], [33.2, 5.0]].forEach(function (b) { siteInstancePlace("city1-lot-purple-bench",[b[0],0,b[1]],[b],siteModelContext()); });
     siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());block(23.92,24.28,4.72,5.08);
     siteInstancePlace("city1-lot-violet-marker",[20.5,0,5.7],[],siteModelContext());
@@ -657,7 +663,8 @@
     var g2 = makeRobot(0xff4fa6, 'cig'); g2.position.set(23.2, 0, 4.9); g2.rotation.y = -PI / 2;
     robots.push({ g: g1, base: 0, ph: 0 }, { g: g2, base: 0, ph: 2 });
     popTrack(g1, 'club-lot'); popTrack(g2, 'club-lot');
-    bubbles.push({ s: bubble(21.4, 2.05, 4.9), ph: 0 }, { s: bubble(23.4, 2.05, 4.9), ph: 1.6 });
+    for(const g of [g1,g2])lot.wanderers.push({g,tx:g.position.x,tz:g.position.z,sp:.75,ph:0,wait:0,stationary:true});
+    bubbles.push({ s: bubble(21.4, 2.05, 4.9), ph: 0, owner:g1 }, { s: bubble(23.4, 2.05, 4.9), ph: 1.6, owner:g2 });
     var n = 0, tries = 0;
     while (n < 9 && tries++ < 400) {
       var wx = 6 + Math.random() * 30, wz = 5.3 + Math.random() * 13.5;
@@ -2466,7 +2473,7 @@
       window.ConveyorA2ElevatorAlcove.frame(t,me.x,me.z,function(bay){if(Math.hypot(me.x-18.35,me.z-(-3.2+[1.30,3.78][bay]))<9)snd('bell');});
     }
     level.wanderers.forEach(function (w) {
-      if (!w.g.visible || w.g.userData.dinerVisit) return;
+      if (!w.g.visible || w.g.userData.dinerVisit || w.g.userData.rainManaged || w.stationary) return;
       var p = w.g.position;
       if (w.wait > 0) { w.wait -= dt; }
       else {
@@ -2480,7 +2487,7 @@
       }
       p.y = (w.wait > 0 ? 0 : Math.abs(Math.sin(t * 7 + w.ph)) * 0.05);
     });
-    robots.forEach(function (r) { r.g.position.y = r.base + Math.abs(Math.sin(t * 3 + r.ph)) * 0.05; });
+    robots.forEach(function (r) { if(!r.g.userData.dinerVisit&&!r.g.userData.rainManaged)r.g.position.y = r.base + Math.abs(Math.sin(t * 3 + r.ph)) * 0.05; });
     if (level === club) {
       // dancers: anyone on the dance floor bobs and sways on the beat, arms up and down; each one out of step a little
       var bp = t * Math.PI * 2 * 2;
@@ -2520,7 +2527,7 @@
         sm.tip.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(t * 1.3 + sm.ph)));
         var c = ((t + sm.ph) % 3.2) / 3.2; sm.puff.position.y = 1.14 + c * 0.7; sm.puff.scale.setScalar(1 + c * 4); sm.puff.material.opacity = c < 0.05 ? c * 12 : 0.6 * (1 - c);
       });
-      bubbles.forEach(function (b) { var on = Math.sin(t * 1.1 + b.ph) > -0.2; b.s.visible = on; b.s.position.y = 2.05 + 0.04 * Math.sin(t * 3 + b.ph); });
+      bubbles.forEach(function (b) { var on = Math.sin(t * 1.1 + b.ph) > -0.2; b.s.visible = on&&(!b.owner||(b.owner.visible&&!b.owner.userData.dinerVisit&&!b.owner.userData.rainManaged&&Math.hypot(b.s.position.x-b.owner.position.x,b.s.position.z-b.owner.position.z)<.7)); b.s.position.y = 2.05 + 0.04 * Math.sin(t * 3 + b.ph); });
     }
     if (level.zombies.length) updateZombies(t, dt);
     if (level.cars) updateCity(t, dt);
@@ -2674,7 +2681,8 @@
     return o;
   }
   function dinerSheltered(){return level===lot&&!!r006Host?.dinerWeather.sheltered(me.x,me.z);}
-  function dinerRainBlocked(x,z){return level===lot&&!!r006Host?.dinerWeather.contains(x,z);}
+  function dinerRainBlocked(x,z){return level===lot&&(!!r006Host?.dinerWeather.contains(x,z)||
+    (x>=33&&x<=37&&z>=18.2&&z<=19.8)||([10.5,26.8].some(a=>Math.abs(x-a)<=1.55)&&z>=3.18&&z<=5.28));}
   function updatePrecip(isSnow, amount, dt, t) {
     var o = precip(isSnow), sc = level.scene;
     if (amount < 0.03) { o.visible = false; return; }
