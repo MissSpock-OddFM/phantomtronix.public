@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "44fc1887182bfd658c3e829cc4b4eec98e1518ebdeae1de4f693b9f29927ed21",
+    "web/app.js": "73b2c2b38d226e9d8e9cfee45b8b0538b58d71ff6b15c14605de24fb92b9a0f4",
     "web/bar-host.js": "cfc9a383e7af7769cc1a8f1ab4d98512e03c388c8075c368a9b55a37390a2445",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.111"
+  "version": "28.3.112"
 }

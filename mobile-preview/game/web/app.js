@@ -645,11 +645,11 @@
     car(9, 8, 0xff4fa6); car(13, 8, 0x2ee6d3); car(21, 15, 0xffe03a); car(25, 8, 0x8a5cf6); car(29, 15, 0x4fc3f7);
     // bus shelter at the curb
     shelter(35, 19.0, 'CITY TRANSIT · CLUB', 'CLUB');
-    // R205: two real cantilevered weather canopies over the hotel frontage.
-    for(const x of [10.5,26.8]){
-      bx(3.1,.16,2.1,0x54283e,x,2.82,4.23);
-      bx(3.18,.24,.10,0xc99a50,x,2.69,5.25);
-      for(const dx of [-1.40,1.40])bx(.10,.18,2.1,0xc99a50,x+dx,2.65,4.23);
+    // R211: roof geometry and precipitation exclusion share the same footprint.
+    for(const a of hotelCanopies()){
+      bx(a.width,.16,a.depth,0x54283e,a.x,a.y,a.z);
+      bx(a.width+.08,.24,.10,0xc99a50,a.x,a.y-.13,a.z+a.depth/2-.03);
+      for(const dx of [-a.width/2+.15,a.width/2-.15])bx(.10,.18,a.depth,0xc99a50,a.x+dx,a.y-.17,a.z);
     }
     [[25.5, 4.9], [33.2, 5.0]].forEach(function (b) { siteInstancePlace("city1-lot-purple-bench",[b[0],0,b[1]],[b],siteModelContext()); });
     siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());block(23.92,24.28,4.72,5.08);
@@ -2681,8 +2681,13 @@
     return o;
   }
   function dinerSheltered(){return level===lot&&!!r006Host?.dinerWeather.sheltered(me.x,me.z);}
+  function hotelCanopies(){return hotelCanopies.cached||(hotelCanopies.cached=[
+    // Panoramic window spans world x 4.9..14.1; top y=3.05.
+    {x:9.5,width:9.5,y:3.43,z:4.23,depth:2.1},
+    {x:26.8,width:3.1,y:2.82,z:4.23,depth:2.1}
+  ]);}
   function dinerRainBlocked(x,z){return level===lot&&(!!r006Host?.dinerWeather.contains(x,z)||
-    (x>=33&&x<=37&&z>=18.2&&z<=19.8)||([10.5,26.8].some(a=>Math.abs(x-a)<=1.55)&&z>=3.18&&z<=5.28));}
+    (x>=33&&x<=37&&z>=18.2&&z<=19.8)||hotelCanopies().some(a=>Math.abs(x-a.x)<=a.width/2&&Math.abs(z-a.z)<=a.depth/2));}
   function updatePrecip(isSnow, amount, dt, t) {
     var o = precip(isSnow), sc = level.scene;
     if (amount < 0.03) { o.visible = false; return; }
