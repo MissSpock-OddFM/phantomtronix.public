@@ -2801,7 +2801,7 @@
       });
     });
     L.cats.forEach(function (c) {
-      var g = c.g;if(c.dinerManaged){g.visible=true;g.userData.tail.rotation.x=.5+Math.sin(t*6)*.25;return;}if(sheltered(c)){g.visible=false;return;}g.visible=true;var d = Math.hypot(me.x - g.position.x, me.z - g.position.z), sp = 0.9, moving = false;
+      var g = c.g;if(c.dinerManaged){g.visible=true;g.userData.tail.rotation.x=c.dinerSleeping?.05+.025*Math.sin(t*1.5):.5+Math.sin(t*6)*.25;return;}if(sheltered(c)){g.visible=false;return;}g.visible=true;var d = Math.hypot(me.x - g.position.x, me.z - g.position.z), sp = 0.9, moving = false;
       if (c.mode === 'path') {
         if (c.wait > 0) c.wait -= dt;
         else { c.s += (c.rev ? -1 : 1) * (d < 2.2 ? 3 : sp) * dt; moving = true; if (Math.random() < dt * 0.08) c.wait = 2 + Math.random() * 5; }
@@ -3679,7 +3679,7 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,playerStepClear:(x,z,nx,nz)=>clearOfPlayer(lot,x,z,nx,nz,.39),actorStep:(g,x,z,nx,nz)=>actorStepClear(lot,x,z,nx,nz,.39,g)&&clearOfPlayer(lot,x,z,nx,nz,.39),navigationBodies:g=>navigationBodies(lot,g),doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),gossip:(msg,x,z,speaker='WAITRESS')=>{if(level===lot&&!dinerSheltered()&&Math.hypot(me.x-x,me.z-z)<4){toast(speaker.toUpperCase()+' · '+msg,5);dinerSpeak(msg);}},notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,playerStepClear:(x,z,nx,nz)=>clearOfPlayer(lot,x,z,nx,nz,.39),actorStep:(g,x,z,nx,nz)=>actorStepClear(lot,x,z,nx,nz,.39,g)&&clearOfPlayer(lot,x,z,nx,nz,.39),navigationBodies:g=>navigationBodies(lot,g),doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),hour:()=>curTod(0)*24,recentClub:id=>{if(!population.get(id))return false;const h=curTod(0)*24;for(let dt=.5;dt<=4;dt+=.5)if(population.location(id,h-dt)==='club')return true;return false;},gossip:(msg,x,z,speaker='WAITRESS')=>{if(level===lot&&!dinerSheltered()&&Math.hypot(me.x-x,me.z-z)<4){toast(speaker.toUpperCase()+' · '+msg,5);dinerSpeak(msg);}},notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
   dinerService.collisionActors().forEach(g=>registerActor(lot.scene,g,.39));
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
