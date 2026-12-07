@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true,gossip=()=>{}}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -142,6 +142,11 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   return {g,legs,arms};}
  const waitress=robot('DINER WAITRESS BOT','burgundy',false),chef=robot('DINER CHEF BOT','teal',true);
  const broom=new T.Group();broom.name='WAITRESS BROOM';waitress.arms[1].add(broom);broom.position.set(0,-.43,.10);box(broom,'broom handle',0,-.20,0,.035,1.10,.035,'wood');box(broom,'broom bristles',0,-.80,0,.29,.16,.09,'brass');broom.visible=false;
+ // R200: personal breaks use the actual staff model and the public doorway.
+ const cigarette=new T.Group();cigarette.name='WAITRESS CIGARETTE';waitress.arms[1].add(cigarette);cigarette.position.set(0,-.46,.11);
+ box(cigarette,'paper',0,-.055,0,.026,.13,.026,'white');box(cigarette,'filter',0,.025,0,.027,.035,.027,'brass');box(cigarette,'ember',0,-.125,0,.028,.018,.028,new T.MeshBasicMaterial({color:0xe37c47}));cigarette.visible=false;
+ const smoke=[];for(let i=0;i<6;i++){const m=new T.Mesh(new T.SphereGeometry(.055,8,6),new T.MeshBasicMaterial({color:0xb8b8b8,transparent:true,opacity:0,depthWrite:false}));m.name='CIGARETTE SMOKE';m.visible=false;root.add(m);smoke.push(m);}
+ let nextBreak=120+Math.random()*120,urgentBreak=900+Math.random()*420,breakRetry=0,breakInfo=null,breakCount=0;
  let catVisit=null,catRain=false,catAttempt=false,catTryAt=0;
  function catFrame(dt,raining,cat){if(!cat)return;if(raining&&!catRain){catAttempt=false;catTryAt=clock+20+Math.random()*90;}catRain=raining;
   if(!catVisit&&raining&&!catAttempt&&clock>=catTryAt){catAttempt=true;if(clock>=(cat.dinerAvoidUntil||0)&&Math.random()<.25){const g=cat.g,p=g.position;const path=guestPath([p.x,p.z],[16,.80]);if(path){catVisit={cat,route:path,phase:'enter'};cat.dinerManaged=true;g.visible=true;}}}
@@ -342,7 +347,33 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function startCooking(){if(cooking||job?.type==='order'||job?.type==='handoff'||!pending.length||!pending[0].submitted||Math.abs(chef.g.position.z-CHEF_GRILL)>.005)return;const slot=freeSlot();if(slot<0)return;const req=pending.shift(),m={kind:req.kind,main:req.kind==='burger'?3:1,side:req.kind==='burger'?2:1,sips:3,orderedBy:req.guest||'player',orderId:req.id};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;cooking={type:'order',slot,id:req.id,kind:req.kind,guest:req.guest,origin:req.origin,meal:m,model,prep:0};}
  function visitCandidate(seat){const list=visitors.filter(v=>v.state==='waiting-order'&&v.sitting).map(v=>({customer:v.id,arrival:v.arrival,seat:v.seat,group:v.group,visitor:v}));if(playerVisit&&!playerVisit.served&&seat&&clock>=playerVisit.retry&&orderCount()<8)list.push({customer:'player',arrival:playerVisit.arrival,seat:seat.seat,group:seat.group,session:playerVisit});const arriving=visitors.filter(v=>v.state==='to-seat'&&v.arrival!==null).reduce((a,v)=>Math.min(a,v.arrival),Infinity);return list.filter(v=>v.arrival<arriving).sort((a,b)=>a.arrival-b.arrival);}
  function visitValid(j,seat){return j.customer==='player'?playerVisit===j.session&&!j.session.served&&seat?.seat.id===j.seat.id:j.visitor.state==='waiting-order'&&j.visitor.sitting&&visitors.includes(j.visitor);}
+ const breakEntry=[16,2.35];
+ function beginBreak(forced){
+  if(wasRain||clock<breakRetry)return false;
+  const inside=pathTo(...breakEntry);if(!inside){breakRetry=clock+30;return false;}
+  // Stay beside the entrance, not in the walking lane of the double doors.
+  const candidates=[[18.35,4.55],[13.9,4.6],[18.6,5.25],[13.8,5.35]];
+  for(const spot of candidates){if(!guestClear(...spot,true)||!clear(...breakEntry))continue;const out=guestPath(breakEntry,spot),back=guestPath(spot,breakEntry);if(!out||!back)continue;
+   breakInfo={forced,spot,out,back,started:null,ends:null,gossipAt:0,partner:null,partnerUntil:0,replyAt:0,gossipCount:0};move(inside,'break-door');staffState('break-walk');return true;}
+  breakRetry=clock+30;return false;
+ }
+ function finishBreak(){cigarette.visible=false;smoke.forEach(m=>m.visible=false);breakInfo.partner=null;move(breakInfo.back,'break-inside');staffState('break-return');}
+ function breakSocial(){const b=breakInfo,g=waitress.g.position;if(b.partner&&b.replyAt&&clock>=b.replyAt){const w=b.partner,p=w.g.position;b.replyAt=0;if(w.g.visible&&!w.g.userData.dinerVisit&&Math.hypot(p.x-g.x,p.z-g.z)<3){const replies=['Oh, you know how people talk.','I heard something about that!','We should catch up later.','Never a dull moment around here.'];gossip(replies[Math.floor(Math.random()*replies.length)],p.x,p.z,w.g.userData.residentId||'NEIGHBOR');}}
+  if(clock<b.gossipAt)return;b.gossipAt=clock+18+Math.random()*27;
+  const near=guestCandidates().filter(w=>w.g.visible&&!w.g.userData.dinerVisit&&w.g.position.z>3.7&&Math.hypot(w.g.position.x-g.x,w.g.position.z-g.z)<3.0&&segmentClear([g.x,g.z],[w.g.position.x,w.g.position.z],false)).sort((a,b)=>a===b?0:Math.hypot(a.g.position.x-g.x,a.g.position.z-g.z)-Math.hypot(b.g.position.x-g.x,b.g.position.z-g.z));
+  if(!near.length)return;const w=near[0],p=w.g.position;b.partner=w;b.partnerUntil=clock+7;b.replyAt=clock+3;b.gossipCount++;w.wait=Math.max(w.wait||0,7);w.g.rotation.y=Math.atan2(g.x-p.x,g.z-p.z);face(waitress,p.x,p.z);
+  const lines=['Did you hear who was at the club last night?','The kitchen has been busy today.','Have you seen the new jukebox?','I needed a little fresh air.'];gossip(lines[Math.floor(Math.random()*lines.length)],g.x,g.z);
+ }
+ function breakPose(){const b=breakInfo,t=clock-b.started,cycle=t%12;const raised=cycle<2.8;waitress.arms[1].rotation.x=raised?-2.25:-.35;waitress.arms[0].rotation.x=b.partner&&clock<b.partnerUntil?-.4+Math.sin(t*3)*.22:0;
+  if(b.partner&&clock>=b.partnerUntil){b.partner=null;face(waitress,b.spot[0],b.spot[1]+1);}
+  // Small rising puffs at the hand/mouth, no persistent smoke in the diner.
+  const origin=cigarette.getWorldPosition(new T.Vector3());root.worldToLocal(origin);
+  smoke.forEach((m,i)=>{const age=(cycle-2.2-i*.23);m.visible=age>=0&&age<2.0;if(m.visible){m.position.set(origin.x+age*.12,origin.y+age*.27+i*.015,origin.z+age*.09);m.scale.setScalar(1+age*1.1);m.material.opacity=.25*(1-age/2);}});
+ }
  function schedule(seat){if(clock<holdUntil||conversationOpen())return;
+  // Only interrupt at a job boundary, never while carrying food or taking an order.
+  if(clock>=urgentBreak&&beginBreak(true))return;
+  if(clock>=nextBreak&&!playerVisit&&!visitors.length&&!pending.length&&!cooking&&![...counterTrays.values()].some(r=>r.type==='ready'||r.type==='dirty')&&!dirtyTables(seat).length&&!catVisit&&beginBreak(false))return;
   for(const [i,r] of counterTrays)if(r.type==='dirty'&&!r.locked&&clock-r.since>=6&&cleanCounter(i,r))return;
   if(cooking&&cooking.prep>=PREP_SECONDS){if(walkTo(...pass,'waiting-pass')){job=cooking;cooking=null;staffState('walking-pass');return;}}
   if(pending.some(r=>!r.submitted)&&(!cooking||cooking.prep<PREP_SECONDS)&&Math.abs(chef.g.position.z-CHEF_GRILL)<.005){if(walkTo(...pass,'handoff-at')){job={type:'handoff',ids:pending.filter(r=>!r.submitted).map(r=>r.id),talk:0};staffState('handoff-walk');return;}}
@@ -376,7 +407,10 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(!job.guest)notify('WAITRESS · ORDER '+job.id+' IS AT YOUR '+(dest.group.id==='window-counter'?'SEAT':'TABLE')+'. ENJOY YOUR MEAL!');
   job=null;goHome();
  }
- function finishRoute(seat){if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
+ function finishRoute(seat){if(after==='break-door'){move(breakInfo.out,'break-outside');staffState('break-cross');}
+  else if(after==='break-outside'){breakInfo.started=clock;breakInfo.ends=clock+180;breakInfo.gossipAt=clock+5;breakCount++;staffState('smoking');cigarette.visible=true;face(waitress,breakInfo.spot[0],breakInfo.spot[1]+1);}
+  else if(after==='break-inside'){breakInfo=null;nextBreak=clock+360+Math.random()*240;urgentBreak=clock+900+Math.random()*420;goHome();}
+  else if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
   else if(after==='visit-at'){if(!visitValid(job,seat)){job=null;goHome();return;}face(waitress,job.seat.x,job.seat.z);staffState('taking-order');if(job.customer==='player')notify('WAITRESS · HELLO! WHAT CAN I GET YOU TODAY?');}
   else if(after==='cat-at'){staffState('cat-shoo');if(catVisit)face(waitress,catVisit.cat.g.position.x,catVisit.cat.g.position.z);notify('WAITRESS · Shoo! Out you go!');}
   else if(after==='handoff-at'){staffState('handoff-call');face(waitress,12.7,CHEF_GRILL);}
@@ -389,7 +423,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
  function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);observedSeat=active?seat:null;if(active)socialFrame(seat);let walking=false;
-  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!playerStepClear(g.x,g.z,nx,nz))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
+  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!playerStepClear(g.x,g.z,nx,nz))break;if((staff==='break-cross'||staff==='break-return')&&(!guestClear(nx,nz)||((Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)&&doorOpen()<.82)))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
    if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
    if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
@@ -399,6 +433,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(staff==='serving-table'&&elapsed>=.65)deliverTable(observedSeat);
   startCooking();
   if(staff==='idle')schedule(seat);
+  if(staff==='smoking'){if(clock>=breakInfo.ends)finishBreak();else breakSocial();}
   if(staff==='taking-order'){
    if(job.customer==='player'){if(!conversationOpen()&&(!visitValid(job,seat)||elapsed>=25)){if(job.session)job.session.retry=clock+60;job=null;goHome();}}
    else if(!visitValid(job,seat)){job=null;goHome();}else if(elapsed>=2){const id=request(job.visitor.kind,job.customer,{seat:job.seat,group:job.group});if(id){job.visitor.orderId=id;job.visitor.state='waiting';}job=null;goHome();}
@@ -427,6 +462,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   pose(waitress,clock,walking,staff==='delivering'||staff==='serving-table'||staff==='delivery-blocked'||staff==='clean-carry');
   if(staff==='handoff-call')waitress.arms[0].rotation.x=-.82+Math.sin(clock*4)*.26;
   if(staff==='handoff-talk'&&job?.type==='handoff')waitress.arms[0].rotation.x=-.48-Math.sin(job.talk*3+Math.PI)*.25;
+  if(staff==='smoking')breakPose();
   if(staff==='cat-shoo')waitress.arms[1].rotation.x=-.8+Math.sin(clock*10)*.45;
   if(staff==='clean-pick'){waitress.arms.forEach(a=>a.rotation.x=-1.05);}
   if(staff==='delivering'||staff==='serving-table'||staff==='delivery-blocked'||staff==='clean-carry'){const p=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);place(staff!=='clean-carry'?job.model:job.rec.model,p.x,p.y,p.z,waitress.g.rotation.y);}
@@ -515,8 +551,8 @@ let wasRain=false,nextGuest=0,admitted=0;
    }
   }
  }
- function inspect(){return {cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
- return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
+ function inspect(){return {breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...(breakInfo?[waitress.g.position]:[]),...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
 })(typeof window!=='undefined'?window:globalThis);
