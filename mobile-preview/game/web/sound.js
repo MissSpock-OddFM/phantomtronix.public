@@ -184,6 +184,7 @@
     if (!ctx) return;
     var t = now(); [523, 659, 784, 1047].forEach(function (hz, i) { var o = O('square', hz), g = out(0, 0, true); o.connect(g); env(g, t + i * 0.07, 0.004, 0.12, 0.12); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.2); });
   };
+  S.dinerPhone = function () { if (!ctx) return; var t=now(); [0,.38].forEach(function(d){[460,620].forEach(function(hz){var o=O('sine',hz),g=out(0,0,false);o.connect(g);env(g,t+d,.012,.16,.29);o.start(t+d);o.stop(t+d+.31);});}); };
   S.dinerDing = function () {
     if (!ctx) return;
     var t=now();[1047,2094,2810].forEach(function(hz,i){var o=O('sine',hz),g=out(0,0,false);o.connect(g);env(g,t,.003,.20/(i+1),.6/(i+1));o.start(t);o.stop(t+.75);});
