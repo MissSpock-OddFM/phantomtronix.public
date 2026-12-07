@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "d7236e2b81c9046c8de3e69998d422e2d33341e55a35c76412c6741734e2d4f7",
+    "web/app.js": "2a5892dae3412269ae235ea3a30cd9eff5f4646698428223f000c16507027774",
     "web/bar-host.js": "cfc9a383e7af7769cc1a8f1ab4d98512e03c388c8075c368a9b55a37390a2445",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -76,7 +76,7 @@
     "web/space-explorer-story-silent-tide.js": "a9671ec69110a3f241da64017c64eb2ea577c6dbbaed9be5c7dd25c706b313db",
     "web/street-instance-host.js": "b27bc725ad1353fec2fc315f7da9ca69065d41f298bb4fc1a77b5db68b9db49a",
     "web/street-models.js": "7cf7f259838c1022333681b1e349b7e1810ce76558110f96e6d1cfb1c8fe4fd2",
-    "web/styles.css": "b2c32fa4e68562a10e1c8a2631c78f1f5672f5abf9f43a6a5adb0985a24277bd",
+    "web/styles.css": "3b25e5029de2e8a2b125ca6d34a63c48941d38ba801475a0d9888a2484b67083",
     "web/tapper.js": "bdd94ffa01dc386651ad6719a7162359d4852e73b71889bc1e9b67202837ff74",
     "web/three.min.js": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
     "web/traffic-core.js": "7aa903e21bbe289860945a39cbe58e204468cdfb3a7b31301f1c3acfb0ec883a",
@@ -87,5 +87,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.98"
+  "version": "28.3.99"
 }

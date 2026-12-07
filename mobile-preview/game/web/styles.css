@@ -151,7 +151,7 @@ body.cc-portable-dj-visible #cash{bottom:144px}
 
 /* R167: compact map-only editing controls. No host toolbar changes. */
 #cc-map-tools[hidden],#cc-map-editor[hidden],#cc-map-editor button[hidden],body.booth #cc-map-tools,body.booth #cc-map-editor{display:none!important}
-body[data-cc-map-size="extra-extra-large"] #map{cursor:default}
+body[data-cc-map-size="extra-extra-large"] #map{cursor:pointer}
 body[data-cc-map-size="extra-extra-large"] #map.cc-pin-armed{cursor:crosshair}
 #cc-map-tools{position:fixed;left:calc(100vw - var(--cc-map-width) - 6px);top:calc(var(--cc-map-top) + var(--cc-map-height) - 42px);z-index:7;display:flex;align-items:center;gap:8px;max-width:calc(var(--cc-map-width) - 16px);box-sizing:border-box;font:11px/1.2 monospace;color:#b9f6ff;background:rgba(9,18,24,.94);border:1px solid #426b73;padding:5px;flex-wrap:wrap}
 #cc-map-tools button,#cc-map-editor button{font:bold 12px monospace;color:#b9f6ff;border:1px solid #426b73;background:#14262d;padding:6px;cursor:pointer;white-space:nowrap}
@@ -200,8 +200,7 @@ body[data-cc-map-size="extra-extra-large"]{
 #cc-map-tools #cc-map-add[aria-pressed="true"]{color:#ffe03a;border-color:#ffe03a;background:#211e05}
 #cc-map-tools .cc-map-color-label{min-width:0;font:inherit;gap:5px}
 #cc-map-tools select{min-width:0;flex:1;padding:5px 3px}
-#cc-map-tools #cc-map-small{color:#ffe03a;border-color:#ffe03a;padding:5px 6px;letter-spacing:.5px}
-#cc-map-pin-hint{min-width:0;max-width:none;font:10px/1.25 "Courier New",monospace;overflow-wrap:anywhere;letter-spacing:.25px}
+#cc-map-pin-hint{grid-column:1 / -1;min-width:0;max-width:none;font:10px/1.25 "Courier New",monospace;overflow-wrap:anywhere;letter-spacing:.25px}
 #cc-map-editor{background:rgba(0,0,0,.96);color:#39ff7a;border-color:#39ff7a;box-shadow:0 0 15px rgba(57,255,122,.35);font-family:"Courier New",monospace}
 #cc-map-editor input{background:#000;border-color:#39ff7a;color:#fff}
 #cc-map-editor input:focus-visible{outline:2px solid #ffe03a;outline-offset:1px}

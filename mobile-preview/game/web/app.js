@@ -1956,7 +1956,7 @@
   function scenePins(lv){return mapPins.filter(function(p){return p.scene===mapSceneKey(lv)&&pinInBounds(lv,p);});}
   loadMapPins();
   var mapTools=document.createElement('div');mapTools.id='cc-map-tools';mapTools.hidden=true;
-  mapTools.innerHTML='<button type="button" id="cc-map-add" aria-label="Drag a new pin onto the map, or activate then select a location" aria-pressed="false">'+pinIcon+'<span>NEW PIN</span></button><label class="cc-map-color-label">COLOR <select id="cc-map-color" aria-label="New pin color"></select></label><button type="button" id="cc-map-small">SMALL MAP</button><span id="cc-map-pin-hint" role="status">DRAG PIN ONTO MAP · CLICK PIN TO EDIT</span>';
+  mapTools.innerHTML='<button type="button" id="cc-map-add" aria-label="Drag a new pin onto the map, or activate then select a location" aria-pressed="false">'+pinIcon+'<span>NEW PIN</span></button><label class="cc-map-color-label">COLOR <select id="cc-map-color" aria-label="New pin color"></select></label><span id="cc-map-pin-hint" role="status">DRAG PIN · CLICK PIN TO EDIT · CLICK MAP TO RESIZE</span>';
   document.body.appendChild(mapTools);
   var pinTool=mapTools.querySelector('#cc-map-add'), pinPalette=mapTools.querySelector('#cc-map-color');fillPinColors(pinPalette);
   function syncPinColor(){pinTool.style.setProperty('--pin-color',pinColor(pinPalette.value));}
@@ -1967,7 +1967,7 @@
   document.body.appendChild(mapEditor);
   var pinInput=mapEditor.querySelector('input'), pinDelete=mapEditor.querySelector('#cc-map-delete'), pinHint=mapTools.querySelector('#cc-map-pin-hint');
   var pinEditColor=mapEditor.querySelector('#cc-map-edit-color');fillPinColors(pinEditColor);
-  function pinStatus(text){pinHint.textContent=text||'DRAG PIN ONTO MAP · CLICK PIN TO EDIT';}
+  function pinStatus(text){pinHint.textContent=text||'DRAG PIN · CLICK PIN TO EDIT · CLICK MAP TO RESIZE';}
   function setPinArmed(on){pinArmed=on;pinTool.setAttribute('aria-pressed',String(on));map.classList.toggle('cc-pin-armed',on);}
   function clearPinDrag(){var d=pinDrag;pinDrag=null;pinGhost.hidden=true;if(d&&pinTool.hasPointerCapture(d.id))pinTool.releasePointerCapture(d.id);}
   function cancelPinPlacement(){clearPinDrag();setPinArmed(false);}
@@ -2002,14 +2002,13 @@
     var size = mapSizes[mapSize], width = mapWidths[mapSize];
     map.width = width; map.height = Math.round(width * 124 / 190);
     document.body.dataset.ccMapSize = size;
-    var label = mapSize===4?'Full map. Drag a new pin from the toolbar, or select an existing pin to edit.':'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
+    var label = mapSize===4?'Full map. Click blank map space to return to small. Drag a new pin from the toolbar, or select an existing pin to edit.':'Map: ' + size + ' (' + (mapSize + 1) + '/5). Click to change size.';
     map.setAttribute('aria-label', label); map.title = mapSize===4?'':label;mapTools.hidden=mapSize!==4;cancelPinPlacement();closePinEditor();pinStatus();
   }
   function cycleMapSize() {
     mapSize = (mapSize + 1) % mapSizes.length; applyMapSize();
     try { localStorage.setItem('ccv-map-size', mapSizes[mapSize]); } catch (ignored) { }
   }
-  mapTools.querySelector('#cc-map-small').addEventListener('click',function(){cycleMapSize();map.blur();});
   function mapClickPoint(e){var r=map.getBoundingClientRect(),style=getComputedStyle(map),l=parseFloat(style.borderLeftWidth)||0,t=parseFloat(style.borderTopWidth)||0,w=r.width-l-(parseFloat(style.borderRightWidth)||0),h=r.height-t-(parseFloat(style.borderBottomWidth)||0);if(w<=0||h<=0)return null;return {x:(e.clientX-r.left-l)*190/w,z:(e.clientY-r.top-t)*124/h,sx:w/190,sz:h/124};}
   // Text is measured in screen pixels and converted to logical map units.
   function pinMetrics(){var sx=Math.max(1,map.clientWidth)/190,sz=Math.max(1,map.clientHeight)/124;return {sx:sx,sz:sz,font:map.clientWidth<600?20:26};}
@@ -2029,7 +2028,7 @@
   map.addEventListener('click', function (e) {
     e.stopPropagation();if(mapSize!==4){cycleMapSize();if(e.detail)map.blur();return;}
     if(!mapEditor.hidden)return;var pt=mapClickPoint(e);if(!pt)return;var hit=hitMapPin(pt),world=mapWorld(level,pt.x,pt.z);
-    if(pinArmed){if(pinInBounds(level,world))openPinEditor(null,world,pinPalette.value);else pinStatus('SELECT INSIDE THE MAPPED AREA');}else if(hit)openPinEditor(hit,hit);else pinStatus();map.blur();
+    if(pinArmed){if(pinInBounds(level,world))openPinEditor(null,world,pinPalette.value);else pinStatus('SELECT INSIDE THE MAPPED AREA');}else if(hit)openPinEditor(hit,hit);else cycleMapSize();map.blur();
   });
   map.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ' && !(mapSize===4&&e.key==='Escape')) return;
