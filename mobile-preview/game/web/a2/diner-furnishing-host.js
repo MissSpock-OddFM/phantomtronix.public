@@ -627,7 +627,18 @@ let wasRain=false,nextGuest=0,admitted=0;
   for(const slot of [shelterSlots[2],shelterSlots[0],shelterSlots[1]].slice(0,shelterCount)){free.sort((a,b)=>Math.hypot(a.g.position.x-slot.at[0],a.g.position.z-slot.at[1])-Math.hypot(b.g.position.x-slot.at[0],b.g.position.z-slot.at[1]));const w=free.shift();if(w)rainPlan(w,'shelter',slot.at,slot.id);}
   free.sort((a,b)=>b.g.position.x-a.g.position.x);for(let i=0;i<homeCount&&free.length;i++)rainPlan(free.shift(),'plant',plantDoor);
   free.sort((a,b)=>Math.hypot(a.g.position.x-16,a.g.position.z-3.36)-Math.hypot(b.g.position.x-16,b.g.position.z-3.36));
-  free.forEach((w,i)=>{const r=rainPlan(w,'diner',null);r.planAt=clock+2+i*4+Math.random()*1.5;});
+  // R206: nearby residents can decide to eat together. At least one solo
+  // visitor remains in a rush of three or more; each party is ephemeral.
+  const diners=free.splice(0,7);let i=0,soloAssigned=false;
+  while(diners.length){const leader=diners.shift();let size=1;
+   if(diners.length===1&&i===0&&Math.random()<.65)size=2;
+   else if(diners.length>=2&&i===0)size=2+Math.floor(Math.random()*Math.min(3,diners.length-1));
+   else if(i>0&&soloAssigned&&diners.length>=2&&Math.random()<.65)size=2+Math.floor(Math.random()*Math.min(3,diners.length));
+   if(size===1)soloAssigned=true;const party={size,group:null};const companions=[leader];
+   if(size>1){const p=leader.g.position;diners.sort((a,b)=>Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z)-Math.hypot(b.g.position.x-p.x,b.g.position.z-p.z));companions.push(...diners.splice(0,size-1));}
+   for(const w of companions){const r=rainPlan(w,'diner',null);r.party=party;r.planAt=clock+2+i++*4+Math.random()*1.5;}
+  }
+  for(const w of free)rainFallback(w);
  }
  function rainFallback(w,abandoned=false,home=null){if(abandoned)rainStats.abandoned++;const slot=shelterSlots.find(s=>![...rainPlans.values()].some(r=>r.slot===s.id));const r=slot?rainPlan(w,'shelter',slot.at,slot.id):rainPlan(w,'plant',plantDoor);if(home)r.home=home;}
  function releaseRain(r){r.w.g.userData.rainManaged=false;r.w.wait=1;r.w.tx=r.w.g.position.x;r.w.tz=r.w.g.position.z;rainPlans.delete(r.w);}
@@ -720,11 +731,24 @@ let wasRain=false,nextGuest=0,admitted=0;
  }
  function readyFor(v){return [...counterTrays].find(([,r])=>r.type==='ready'&&r.guest===v.id&&r.id===v.orderId);}
  function admit(w){if(!seating||!w.g.userData.residentId)return false;const id=w.g.userData.residentId,g=w.g,from=[g.position.x,g.position.z];
-  // Start with window seats, near the shared public aisle. Preserve seats with trays.
-  const groups=[...seating.groups].sort((a,b)=>visitors.filter(v=>v.group.id===a.id).length-visitors.filter(v=>v.group.id===b.id).length||(a.id==='window-counter'?-1:b.id==='window-counter'?1:0));
-  for(const group of groups){const window=group.id==='window-counter';const choices=group.seats.filter(s=>!parked.has(s.id)&&!seating.occupied(s.id)&&(window||s.x>7)).sort((a,b)=>Math.abs(a.x-10)-Math.abs(b.x-10));
+  // A party shares one booth if possible. All four place settings use the
+  // same legal aisle approach; seat the deeper pair before the aisle pair.
+  const party=rainPlans.get(w)?.party||{size:1,group:null};
+  const freeSeats=group=>group.seats.filter(s=>!parked.has(s.id)&&!seating.occupied(s.id));
+  const claimed=new Set([...rainPlans.values()].filter(r=>r.kind==='diner'&&r.party&&r.party!==party&&r.party.group).map(r=>r.party.group));
+  const counts=g=>g.seats.length-freeSeats(g).length;
+  const booths=seating.groups.filter(g=>g.id!=='window-counter');
+  const windowGroup=seating.groups.find(g=>g.id==='window-counter');
+  const unused=booths.filter(g=>!claimed.has(g.id)&&counts(g)===0);
+  const bySpace=(a,b)=>counts(a)-counts(b)||a.id.localeCompare(b.id);
+  let groups;
+  if(party.size>1){const preferred=booths.find(g=>g.id===party.group);const fits=booths.filter(g=>!claimed.has(g.id)&&freeSeats(g).length>=party.size).sort(bySpace);
+   groups=[...new Set([preferred,...fits,...booths.filter(g=>!claimed.has(g.id)).sort(bySpace),windowGroup].filter(Boolean))];
+  }else{const preferWindow=Math.random()<.45;groups=[...new Set([...(preferWindow?[windowGroup]:[]),...unused,windowGroup,...booths.filter(g=>!claimed.has(g.id)).sort(bySpace),...booths].filter(Boolean))];}
+  for(const group of groups){const window=group.id==='window-counter';const choices=freeSeats(group).sort((a,b)=>window?Math.abs(a.x-10)-Math.abs(b.x-10):party.size>1?a.x-b.x||a.z-b.z:b.x-a.x||a.z-b.z);
   for(const seat of choices){const entry=window?[seat.x,.70]:[8.75,group.centreZ-10.8];const direct=guestPath(from,entry);if(!direct)continue;
    const v={w,id,group,seat,entry,rainHome:rainPlans.get(w)?.home||from,route:direct,goal:entry.slice(),blocked:0,replanAt:clock,patience:14+Math.random()*10,state:'to-seat',arrival:null,orderId:null,food:null,sitting:false,admitted:clock,firstSit:null,eatAt:null,kind:admitted%2?'soup':'burger'};if(!seating.reserve(seat.id,v))continue;
+   if(!party.group&&!window)party.group=group.id;v.party=party;
    g.userData.dinerVisit=true;g.visible=true;rainPlans.delete(w);g.userData.rainManaged=false;v.legs=g.children.slice(0,2).map(m=>[m,m.position.clone(),m.rotation.clone()]);v.propVisibility=g.children.slice(10).map(m=>[m,m.visible]);v.propVisibility.forEach(([m])=>m.visible=false);visitors.push(v);visitedRain.add(id);admitted++;rainStats.admitted++;return true;
   }}return false;
  }
