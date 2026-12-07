@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true,gossip=()=>{}}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true,actorStep=(g,x,z,nx,nz)=>playerStepClear(x,z,nx,nz),navigationBodies=()=>[],gossip=()=>{}}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -258,7 +258,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  let handoffCount=0;
  function insideDiner(p){return p&&p.x>4&&p.x<21.4&&p.z>-10.8&&p.z<3.30;}
  function observePlayer(active,p){if(active&&insideDiner(p)){if(!playerVisit)playerVisit={arrival:++arrivalSeq,served:playerOrders().length>0||phase!=='idle',retry:0};}else playerVisit=null;}
- function seatApproach(seat,group){return group.id==='window-counter'?[seat.x,.95]:[8.75,group.centreZ-10.8];}
+ function seatApproach(seat,group){return group.id==='window-counter'?[seat.x,.78]:[8.75,group.centreZ-10.8];}
  function reservedSlot(i){return (job?.type==='order'&&job.slot===i)||cooking?.slot===i;}
 
  const parked=new Map(),pending=[],slots=[{x:12.7,z:-2.38},{x:11.54,z:-2.63},{x:13.86,z:-2.63},
@@ -289,7 +289,8 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  }
  const pass=[12.7,-9.86],counter=[12.7,-3.18],kitchen=[16.2,-12.1],doorIn=[16.2,-11.35],doorOut=[16.2,-9.78];
  waitress.g.position.set(kitchen[0],0,kitchen[1]);chef.g.position.set(12.7,0,-13.9);
- function move(points,next){route=points.map(p=>p.slice());after=next;}
+ let staffBlocked=0,staffReplanAt=0;
+ function move(points,next){route=points.map(p=>p.slice());after=next;staffBlocked=0;staffReplanAt=clock;}
  function state(p){phase=p;}
  function staffState(p){staff=p;elapsed=0;}
  function place(model,x,y,z,ry=0){model.position.set(x,y,z);model.rotation.set(0,ry,0);}
@@ -423,7 +424,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
  function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);observedSeat=active?seat:null;if(active)socialFrame(seat);let walking=false;
-  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!playerStepClear(g.x,g.z,nx,nz))break;if((staff==='break-cross'||staff==='break-return')&&(!guestClear(nx,nz)||((Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)&&doorOpen()<.82)))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
+  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!actorStep(waitress.g,g.x,g.z,nx,nz)){staffBlocked+=dt;if(staffBlocked>=1.2&&clock>=staffReplanAt){staffReplanAt=clock+2;const alt=guestPath([g.x,g.z],route.at(-1),navigationBodies(waitress.g));if(alt)route=alt;}break;}staffBlocked=0;if((staff==='break-cross'||staff==='break-return')&&(!guestClear(nx,nz)||((Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)&&doorOpen()<.82)))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
    if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
    if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
@@ -510,16 +511,19 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
 let wasRain=false,nextGuest=0,admitted=0;
  function guestClear(x,z,planning=false){return x>=4.35&&x<=37.5&&z>=-10.5&&z<=19.6&&!lot.solids.some(r=>!(planning&&r[0]===14.65&&r[1]===17.35&&r[2]===3.30&&r[3]===3.42)&&x>r[0]-.29&&x<r[1]+.29&&z>r[2]-.29&&z<r[3]+.29);}
  function segmentClear(a,b,planning=true){const d=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.max(1,Math.ceil(d/.08));for(let i=0;i<=n;i++){const u=i/n;if(!guestClear(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,planning))return false;}return true;}
- function guestPath(from,to){const X=4.4,Z=-10.4,S=.25,W=133,H=121,N=W*H,xy=k=>[X+k%W*S,Z+Math.floor(k/W)*S],grid=new Int8Array(N),prev=new Int32Array(N).fill(-2);
-  function valid(k){if(!grid[k])grid[k]=guestClear(...xy(k),true)?1:-1;return grid[k]===1;}
-  function near(p){let best=-1,d=.43;const i=Math.round((p[0]-X)/S),j=Math.round((p[1]-Z)/S);for(let a=Math.max(0,i-2);a<=Math.min(W-1,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(H-1,j+2);b++){const k=b*W+a,pt=xy(k),r=Math.hypot(pt[0]-p[0],pt[1]-p[1]);if(r<d&&valid(k)&&segmentClear(p,pt)){best=k;d=r;}}return best;}
+ // Include a snapshot of live actors when rerouting. Segment checks allow escape
+ // from a pre-existing overlap, but never movement deeper into another body.
+ function bodySegment(a,b,bodies){for(const [x,z,r] of bodies){const ax=a[0]-x,az=a[1]-z,dx=b[0]-a[0],dz=b[1]-a[1],rr=(r+.39)**2,before=ax*ax+az*az,after=(ax+dx)**2+(az+dz)**2;if(before<rr-1e-8){if(after<=before+1e-8||ax*dx+az*dz< -1e-8)return false;continue;}const l=dx*dx+dz*dz,u=l?Math.max(0,Math.min(1,-(ax*dx+az*dz)/l)):0;if((ax+u*dx)**2+(az+u*dz)**2<rr-1e-8)return false;}return true;}
+ function guestPath(from,to,bodies=[]){const edge=(a,b)=>segmentClear(a,b)&&bodySegment(a,b,bodies);if(edge(from,to))return [to];const X=4.4,Z=-10.4,S=.25,W=133,H=121,N=W*H,xy=k=>[X+k%W*S,Z+Math.floor(k/W)*S],grid=new Int8Array(N),prev=new Int32Array(N).fill(-2);
+  function valid(k){if(!grid[k])grid[k]=guestClear(...xy(k),true)&&bodySegment(xy(k),xy(k),bodies)?1:-1;return grid[k]===1;}
+  function near(p){let best=-1,d=.43;const i=Math.round((p[0]-X)/S),j=Math.round((p[1]-Z)/S);for(let a=Math.max(0,i-2);a<=Math.min(W-1,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(H-1,j+2);b++){const k=b*W+a,pt=xy(k),r=Math.hypot(pt[0]-p[0],pt[1]-p[1]);if(r<d&&valid(k)&&edge(p,pt)){best=k;d=r;}}return best;}
   const start=near(from),end=near(to);if(start<0||end<0)return null;const q=[start];prev[start]=-1;
-  for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj,v=b*W+a;if(a<0||b<0||a>=W||b>=H||prev[v]!==-2||!valid(v)||!segmentClear(xy(k),xy(v)))continue;prev[v]=k;q.push(v);}}
-  if(prev[end]===-2)return null;let path=[];for(let k=end;k!==-1;k=prev[k])path.push(xy(k));path.reverse();path.push(to);const reduced=[];let last=from;for(let i=0;i<path.length;){let j=i;while(j+1<path.length&&segmentClear(last,path[j+1]))j++;reduced.push(path[j]);last=path[j];i=j+1;}return reduced;
+  for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj,v=b*W+a;if(a<0||b<0||a>=W||b>=H||prev[v]!==-2||!valid(v)||!edge(xy(k),xy(v)))continue;prev[v]=k;q.push(v);}}
+  if(prev[end]===-2)return null;let path=[];for(let k=end;k!==-1;k=prev[k])path.push(xy(k));path.reverse();if(!edge(path.at(-1),to))return null;path.push(to);const reduced=[];let last=from;for(let i=0;i<path.length;){let j=i;while(j+1<path.length&&edge(last,path[j+1]))j++;reduced.push(path[j]);last=path[j];i=j+1;}return reduced;
  }
- function guestRoute(v,to,state){const g=v.w.g.position,p=guestPath([g.x,g.z],to);if(!p)return false;v.route=p;v.state=state;return true;}
+ function guestRoute(v,to,state){const g=v.w.g.position,p=guestPath([g.x,g.z],to);if(!p)return false;v.route=p;v.goal=to.slice();v.blocked=0;v.replanAt=clock;v.state=state;return true;}
  function sitGuest(v){const s=v.seat,g=v.w.g;g.position.set(s.x,v.group.id==='window-counter'?.38:.12,s.z);g.rotation.y=s.yaw+Math.PI;v.legs.forEach(([m])=>{m.rotation.x=-Math.PI/2;m.position.y=.48;m.position.z=.22;});v.sitting=true;}
- function standGuest(v){const g=v.w.g;g.position.set(v.entry[0],0,v.entry[1]);v.legs.forEach(([m,p,r])=>{m.position.copy(p);m.rotation.copy(r);});v.sitting=false;}
+ function standGuest(v){const g=v.w.g;if(!actorStep(g,v.entry[0],v.entry[1],v.entry[0],v.entry[1]))return false;g.position.set(v.entry[0],0,v.entry[1]);v.legs.forEach(([m,p,r])=>{m.position.copy(p);m.rotation.copy(r);});v.sitting=false;return true;}
  function guestTable(v){v.food.model.visible=true;const s=v.seat,w=v.group.id==='window-counter',cz=v.group.centreZ-10.8;place(v.food.model,s.x,w?1.160:.900,w?2.625:cz+Math.sign(s.z-cz)*.218,s.yaw);}
  function readyFor(v){return [...counterTrays].find(([,r])=>r.type==='ready'&&r.guest===v.id&&r.id===v.orderId);}
  function admit(w){if(!seating||!w.g.userData.residentId)return false;const id=w.g.userData.residentId,g=w.g,from=[g.position.x,g.position.z];
@@ -527,31 +531,45 @@ let wasRain=false,nextGuest=0,admitted=0;
   const groups=admitted%2?[...seating.groups.slice(1).reverse(),seating.groups[0]]:seating.groups;
   for(const group of groups){const window=group.id==='window-counter';const choices=group.seats.filter(s=>!parked.has(s.id)&&!seating.occupied(s.id)&&(window||s.x>7)).sort((a,b)=>Math.abs(a.x-10)-Math.abs(b.x-10));
   for(const seat of choices){const entry=window?[seat.x,.70]:[8.75,group.centreZ-10.8];const direct=guestPath(from,entry);if(!direct)continue;
-   const v={w,id,group,seat,entry,route:direct,state:'to-seat',arrival:null,orderId:null,food:null,sitting:false,admitted:clock,firstSit:null,eatAt:null,kind:admitted%2?'soup':'burger'};if(!seating.reserve(seat.id,v))continue;
+   const v={w,id,group,seat,entry,route:direct,goal:entry.slice(),blocked:0,replanAt:clock,patience:14+Math.random()*10,state:'to-seat',arrival:null,orderId:null,food:null,sitting:false,admitted:clock,firstSit:null,eatAt:null,kind:admitted%2?'soup':'burger'};if(!seating.reserve(seat.id,v))continue;
    g.userData.dinerVisit=true;g.visible=true;v.legs=g.children.slice(0,2).map(m=>[m,m.position.clone(),m.rotation.clone()]);v.propVisibility=g.children.slice(10).map(m=>[m,m.visible]);v.propVisibility.forEach(([m])=>m.visible=false);visitors.push(v);visitedRain.add(id);admitted++;return true;
   }}return false;
  }
  function endVisit(v){if(v.food){const r=v.food;parked.set(v.seat.id,{...r,guest:null,seatId:v.seat.id,seat:v.seat,group:v.group,since:clock});v.food=null;}seating.release(v.seat.id,v);v.w.g.userData.dinerVisit=false;v.propVisibility.forEach(([m,b])=>m.visible=b);v.w.tx=v.w.g.position.x;v.w.tz=v.w.g.position.z;v.w.wait=1;visitors.splice(visitors.indexOf(v),1);}
+ function retreat(v){const p=v.w.g.position,from=[p.x,p.z],bodies=navigationBodies(v.w.g);if(p.z>3.7){endVisit(v);v.w.wait=1+Math.random()*2;return;}for(const dest of [[13.4,6.8],[18.6,6.8],[16,8.2],[16,6.1]]){const path=guestPath(from,dest,bodies);if(path){v.goal=dest;v.route=path;v.state='leaving';v.blocked=0;v.replanAt=clock+2;return;}}
+  // A genuinely sealed exit cannot be crossed. Step away from the door and
+  // retry periodically from a free interior point instead of crowding it.
+  for(const dest of [[14.8,1.1],[17.4,1.1],[16,.3],[12.7,.1]]){if(Math.hypot(p.x-dest[0],p.z-dest[1])<.9)continue;const path=guestPath(from,dest,bodies);if(path){v.route=path;v.goal=dest;v.state='retreat';v.blocked=0;v.replanAt=clock+4;return;}}v.route=[];v.state='retreat';v.replanAt=clock+4;}
+ function abandonVisit(v){const p=v.w.g.position;gossip('Fine, I’ll come back another time.',p.x,p.z,v.id);v.frustrated=true;seating.release(v.seat.id,v);retreat(v);}
  function visitorsFrame(dt,raining,playerSeat,player){if(!seating)return;
   if(raining&&!wasRain){visitedRain.clear();nextGuest=clock+4;admitted=0;}wasRain=raining;
   if(raining&&admitted<2&&visitors.length<2&&clock>=nextGuest){nextGuest=clock+12;const candidates=guestCandidates().filter(w=>w.g.visible&&!w.g.userData.dinerVisit&&w.g.userData.residentId&&!visitedRain.has(w.g.userData.residentId)&&w.g.position.z>4&&w.g.position.x<37).sort((a,b)=>Math.hypot(a.g.position.x-16,a.g.position.z-3.36)-Math.hypot(b.g.position.x-16,b.g.position.z-3.36));for(const w of candidates)if(admit(w))break;}
   for(const v of visitors.slice()){const g=v.w.g,p=g.position;if(v.arrival===null&&insideDiner(p))v.arrival=++arrivalSeq;
    if(v.route.length){const target=v.route[0],dx=target[0]-p.x,dz=target[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.1);if(d<.001)v.route.shift();else{const nx=p.x+dx/d*step,nz=p.z+dz/d*step;
-    if(playerStepClear(p.x,p.z,nx,nz)&&guestClear(nx,nz)&&(!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82)){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*8))* .04;g.rotation.y=Math.atan2(dx,dz);if(d-step<.001)v.route.shift();}}
+    const doorReady=!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82;
+    if(actorStep(g,p.x,p.z,nx,nz)&&guestClear(nx,nz)&&doorReady){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*8))*.04;g.rotation.y=Math.atan2(dx,dz);v.blocked=Math.max(0,(v.blocked||0)-dt*.25);if(d-step<.001)v.route.shift();}
+    else{p.y=0;v.blocked=(v.blocked||0)+dt;
+     // A blocked visitor tries another route before losing patience. Do not
+     // release the reserved seat until we actually abandon the visit.
+     if(v.blocked>=1.2&&clock>=v.replanAt){v.replanAt=clock+2+Math.random();const from=[p.x,p.z],bodies=navigationBodies(g),alt=guestPath(from,v.goal||v.route.at(-1),bodies);if(alt)v.route=alt;}
+     if(v.state==='to-seat'&&v.orderId===null&&(v.blocked>=v.patience||clock-v.admitted>90)){abandonVisit(v);continue;}
+     if((v.state==='leaving'||v.state==='retreat')&&v.blocked>=v.patience){if(p.z>3.7){endVisit(v);v.w.wait=1+Math.random()*2;continue;}v.route=[];v.state='retreat';v.replanAt=clock;continue;}
+    }}
     if(v.food&&!v.sitting){const held=carryPose(p.x,p.z,g.rotation.y+Math.PI);if(held){place(v.food.model,held.x,1.04,held.z,held.yaw);v.food.model.visible=true;}else v.food.model.visible=false;}continue;}
    switch(v.state){
-    case 'to-seat':sitGuest(v);v.firstSit??=clock;v.arrival??=++arrivalSeq;v.state='waiting-order';break;
-    case 'waiting':{const r=readyFor(v);if(r){standGuest(v);const slot=slots[r[0]];if(!guestRoute(v,[slot.x,-.85],'to-pickup'))sitGuest(v);}break;}
+    case 'retreat':if(clock>=v.replanAt)retreat(v);break;
+    case 'to-seat':if(!actorStep(g,v.seat.x,v.seat.z,v.seat.x,v.seat.z)){v.blocked=(v.blocked||0)+dt;if(v.blocked>=v.patience)abandonVisit(v);break;}sitGuest(v);v.firstSit??=clock;v.arrival??=++arrivalSeq;v.state='waiting-order';break;
+    case 'waiting':{const r=readyFor(v);if(r&&standGuest(v)){const slot=slots[r[0]];if(!guestRoute(v,[slot.x,-.85],'to-pickup'))sitGuest(v);}break;}
     case 'to-pickup':{const r=readyFor(v);if(!r)break;v.food=r[1];counterTrays.delete(r[0]);v.state='collected';break;}
     case 'collected':guestRoute(v,v.entry,v.food?'to-eat':'to-seat');break;
-    case 'to-eat':sitGuest(v);guestTable(v);v.eatAt=clock;v.state='eating';break;
+    case 'to-eat':if(!actorStep(g,v.seat.x,v.seat.z,v.seat.x,v.seat.z))break;sitGuest(v);guestTable(v);v.eatAt=clock;v.state='eating';break;
     case 'eating':{const m=v.food.meal,t=clock-v.eatAt;const bites=m.kind==='burger'?[30,65,100]:[30],sides=m.kind==='burger'?[50,95]:[75];m.main=Math.min(m.main,bites.filter(a=>t<a).length);m.side=Math.min(m.side,sides.filter(a=>t<a).length);m.sips=Math.min(m.sips,[45,90,120].filter(a=>t<a).length);renderMeal(v.food.model,m);
-     if(clock-v.firstSit>=600&&t>=150){standGuest(v);if(guestRoute(v,[16,6.1],'leaving')){const r=v.food;parked.set(v.seat.id,{...r,guest:null,seatId:v.seat.id,seat:v.seat,group:v.group,since:clock});v.food=null;seating.release(v.seat.id,v);}else sitGuest(v);}break;}
-    case 'finished':if(clock-v.firstSit>=600){standGuest(v);if(guestRoute(v,[16,6.1],'leaving'))seating.release(v.seat.id,v);else sitGuest(v);}break;case 'leaving':p.y=0;endVisit(v);break;
+     if(clock-v.firstSit>=600&&t>=150&&standGuest(v)){if(guestRoute(v,[16,6.1],'leaving')){const r=v.food;parked.set(v.seat.id,{...r,guest:null,seatId:v.seat.id,seat:v.seat,group:v.group,since:clock});v.food=null;seating.release(v.seat.id,v);}else sitGuest(v);}break;}
+    case 'finished':if(clock-v.firstSit>=600&&standGuest(v)){if(guestRoute(v,[16,6.1],'leaving'))seating.release(v.seat.id,v);else sitGuest(v);}break;case 'leaving':p.y=0;endVisit(v);break;
    }
   }
  }
- function inspect(){return {breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ function inspect(){return {breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,blocked:v.blocked,frustrated:!!v.frustrated,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
  return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...(breakInfo?[waitress.g.position]:[]),...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});

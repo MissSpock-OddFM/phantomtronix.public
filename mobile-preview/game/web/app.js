@@ -66,9 +66,16 @@
     }return true;
   }
   function clearOfPlayer(lv,x,z,nx,nz,r){
-    return level!==lv||!me||dinerSeat||vehicleOn()||impactCore.active()||circleStepClear(x,z,nx,nz,me.x,me.z,r+.32);
+    return level!==lv||!me||vehicleOn()||impactCore.active()||circleStepClear(x,z,nx,nz,me.x,me.z,r+.32);
   }
 
+  // Snapshot moving obstacles for short-lived route plans, not static wall geometry.
+  function navigationBodies(lv,ignore){
+    var result=[],bodies=actorBodies.get(lv.scene);
+    if(bodies)for(var [g,r] of bodies)if(g!==ignore&&actorVisible(lv.scene,g)&&g.position.y<=1.5&&g.position.y>=-.7)result.push([g.position.x,g.position.z,r]);
+    if(level===lv&&me&&!vehicleOn()&&!impactCore.active())result.push([me.x,me.z,.32]);
+    return result;
+  }
   function popTrack(g, group) {
     if (!popSlots[group]) throw new Error('Unknown population visual group ' + group);
     popSlots[group].push(g);
@@ -3664,7 +3671,7 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,playerStepClear:(x,z,nx,nz)=>clearOfPlayer(lot,x,z,nx,nz,.39),doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),gossip:(msg,x,z,speaker='WAITRESS')=>{if(level===lot&&!dinerSheltered()&&Math.hypot(me.x-x,me.z-z)<4){toast(speaker.toUpperCase()+' · '+msg,5);dinerSpeak(msg);}},notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,playerStepClear:(x,z,nx,nz)=>clearOfPlayer(lot,x,z,nx,nz,.39),actorStep:(g,x,z,nx,nz)=>actorStepClear(lot,x,z,nx,nz,.39,g)&&clearOfPlayer(lot,x,z,nx,nz,.39),navigationBodies:g=>navigationBodies(lot,g),doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),gossip:(msg,x,z,speaker='WAITRESS')=>{if(level===lot&&!dinerSheltered()&&Math.hypot(me.x-x,me.z-z)<4){toast(speaker.toUpperCase()+' · '+msg,5);dinerSpeak(msg);}},notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
   dinerService.collisionActors().forEach(g=>registerActor(lot.scene,g,.39));
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
