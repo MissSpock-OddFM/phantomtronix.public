@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},ring=()=>{},carryoutModel=null,seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true,actorStep=(g,x,z,nx,nz)=>playerStepClear(x,z,nx,nz),navigationBodies=()=>[],gossip=()=>{},hour=()=>21,recentClub=()=>false}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},ring=()=>{},carryoutModel=null,seating=null,doorOpen=()=>1,guestCandidates:localGuests=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true,actorStep=(g,x,z,nx,nz)=>playerStepClear(x,z,nx,nz),navigationBodies=()=>[],gossip=()=>{},hour=()=>21,recentClub=()=>false}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -423,12 +423,14 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  function visitValid(j,seat){return j.customer==='player'?playerVisit===j.session&&!j.session.served&&seat?.seat.id===j.seat.id:j.visitor.state==='waiting-order'&&j.visitor.sitting&&visitors.includes(j.visitor);}
  const breakEntry=[16,2.35];
  function beginBreak(forced,frustrated=false){
-  if((wasRain&&!frustrated)||clock<breakRetry)return false;
+  if(clock<breakRetry)return false;
   const inside=pathTo(...breakEntry);if(!inside){breakRetry=clock+30;return false;}
   // Stay beside the entrance, not in the walking lane of the double doors.
-  const candidates=wasRain?[[11.55,4.55],[9.45,4.55],[26.8,4.55],[27.85,4.55]]:[[18.35,4.55],[13.9,4.6],[18.6,5.25],[13.8,5.35]];
-  for(const spot of candidates){if(!guestClear(...spot,true)||!clear(...breakEntry))continue;const bodies=navigationBodies(waitress.g);if(!bodySegment(spot,spot,bodies))continue;const out=guestPath(breakEntry,spot,bodies),back=guestPath(spot,breakEntry);if(!out||!back)continue;
-   breakInfo={forced,frustrated,spot,out,back,started:null,ends:null,gossipAt:0,partner:null,partnerUntil:0,replyAt:0,gossipCount:0};move(inside,'break-door');staffState('break-walk');return true;}
+  const available=availableShelters().filter(s=>s.id.startsWith('awning-'));
+  const candidates=wasRain?[...available,...awningSlots.filter(s=>!available.includes(s)&&slotOwner(s)).sort((a,b)=>b.at[0]-a.at[0])]:[[18.35,4.55],[13.9,4.6],[18.6,5.25],[13.8,5.35]].map(at=>({at,id:null}));
+  for(const candidate of candidates){const spot=candidate.at,victim=slotOwner(candidate);if(!guestClear(...spot,true)||!clear(...breakEntry))continue;let bodies=navigationBodies(waitress.g);if(victim){const p=victim.w.g.position;bodies=bodies.filter(([x,z])=>Math.hypot(x-p.x,z-p.z)>.001);}
+   if(!bodySegment(spot,spot,bodies))continue;const out=guestPath(breakEntry,spot,bodies),back=guestPath(spot,breakEntry);if(!out||!back)continue;
+   breakInfo={forced,frustrated,spot,reservedSlot:candidate.id,victim,out,back,started:null,ends:null,gossipAt:0,partner:null,partnerUntil:0,replyAt:0,gossipCount:0};if(victim){rainPlan(victim.w,'shoo-wait',null);breakInfo.shooed=true;}move(inside,'break-door');staffState('break-walk');return true;}
   breakRetry=clock+30;return false;
  }
  function finishBreak(){cigarette.visible=false;smoke.forEach(m=>m.visible=false);breakInfo.partner=null;move(breakInfo.back,'break-inside');staffState('break-return');}
@@ -483,7 +485,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(!job.guest)notify('WAITRESS · ORDER '+job.id+' IS AT YOUR '+(dest.group.id==='window-counter'?'SEAT':'TABLE')+'. ENJOY YOUR MEAL!');
   job=null;goHome();
  }
- function finishRoute(seat){if(after==='break-door'){move(breakInfo.out,'break-outside');staffState('break-cross');}
+ function finishRoute(seat){if(after==='break-door'){if(breakInfo.victim?.kind==='shoo-wait'){staffState('break-shoo');face(waitress,breakInfo.spot[0],breakInfo.spot[1]);notify('WAITRESS · MAKE ROOM, I NEED A SMOKE.');}else{move(breakInfo.out,'break-outside');staffState('break-cross');}}
   else if(after==='break-outside'){breakInfo.started=clock;breakInfo.ends=clock+180;breakInfo.gossipAt=clock+5;breakCount++;staffState('smoking');cigarette.visible=true;face(waitress,breakInfo.spot[0],breakInfo.spot[1]+1);}
   else if(after==='break-inside'){breakInfo=null;nextBreak=clock+360+Math.random()*240;urgentBreak=clock+900+Math.random()*420;goHome();}
   else if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
@@ -518,7 +520,8 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   startCooking();
   if(staff==='idle')schedule(seat);
   if((staff==='break-cross'||staff==='break-walk')&&elapsed>45){const p=waitress.g.position;if(insideDiner(p)){breakInfo=null;route=[];breakRetry=clock+60;goHome();}else{const back=guestPath([p.x,p.z],breakEntry,navigationBodies(waitress.g));if(back){move(back,'break-inside');staffState('break-return');}}}
-  if(staff==='smoking'){if(clock>=breakInfo.ends||fightActive())finishBreak();else breakSocial();}
+  if(staff==='break-shoo'&&elapsed>=2){shooShelter(breakInfo.victim);move(breakInfo.out,'break-outside');staffState('break-cross');}
+  if(staff==='smoking'){if(clock>=breakInfo.ends||fightActive()||(wasRain&&!breakInfo.reservedSlot))finishBreak();else breakSocial();}
   if(staff==='taking-order'){
    if(job.customer==='player'){if(!conversationOpen()&&(!visitValid(job,seat)||elapsed>=25)){if(job.session)job.session.retry=clock+60;job=null;goHome();}}
    else if(!visitValid(job,seat)){job=null;goHome();}else if(elapsed>=2){const id=request(job.visitor.kind,job.customer,{seat:job.seat,group:job.group});if(id){job.visitor.orderId=id;job.visitor.state='waiting';}job=null;goHome();}
@@ -596,7 +599,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   else if(!chefAtGrill&&(pending.length||job?.type==='handoff')){chefTask='returning';chefWalk(CHEF_GRILL);}
   else if(fightActive()){chefTask='alarmed by food fight';face(chef,12.7,-10.85);pose(chef,clock,false,false);}else idleChef();
   showRecipe(preparing);
-  if(staff==='takeout-call'&&elapsed>=6){receiver.visible=true;heldReceiver.visible=false;const c=job.call;if(!dinerClosed()){const id=request(c.kind,c.id,null,true);if(id){c.orderId=id;c.acceptedAt=clock;c.pickupAt=clock+180;c.arriveAt=clock+(c.human?130:145);c.state='scheduled';takeouts.push(c);takeoutStats.accepted++;notify('WAITRESS · CARRYOUT ORDER '+id+' RECEIVED.');}else takeoutStats.missed++;}else takeoutStats.missed++;job=null;staffState('idle');}
+  if(staff==='takeout-call'&&elapsed>=6){receiver.visible=true;heldReceiver.visible=false;const c=job.call;if(!dinerClosed()){const id=request(c.kind,c.id,null,true);if(id){c.orderId=id;c.acceptedAt=clock;c.pickupAt=clock+180;c.arriveAt=clock+(c.human?35:145);c.state='scheduled';takeouts.push(c);takeoutStats.accepted++;notify('WAITRESS · CARRYOUT ORDER '+id+' RECEIVED.');}else takeoutStats.missed++;}else takeoutStats.missed++;job=null;staffState('idle');}
   if(staff==='takeout-serve'&&elapsed>=3){const r=job.rec;if(r.ready&&r.state==='waiting'){r.state='depart';r.bag.visible=true;takeoutStats.pickedUp++;takeoutStats.lastPickupAge=clock-r.acceptedAt;takeoutStats[r.human?'humanPickups':'botPickups']++;notify('WAITRESS · CARRYOUT ORDER '+r.orderId+'. THANK YOU!');}job=null;staffState('idle');}
   if(staff==='phone-call'&&elapsed>5){if(incident){incident.callAt=clock;incidentStats.calls++;notify('WAITRESS · POLICE ARE ON THEIR WAY!');}receiver.visible=true;heldReceiver.visible=false;job=null;staffState('idle');}
   if(staff==='fight-sweeping'&&elapsed>2){if(incident){for(const m of incident.litter.slice())if(m.position.distanceTo(job.mesh.position)<.8){root.remove(m);incident.litter.splice(incident.litter.indexOf(m),1);incidentStats.swept++;}}broom.visible=false;broomRack.visible=true;job=null;staffState('idle');}
@@ -614,6 +617,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    if(t>=(arguing?6.1:2.5))reach(waitress,0,11.48,1.245,-10.85);else if(arguing&&t>1.3)reach(waitress,0,12.7,1.42,-10.72);else waitress.arms[0].rotation.x=-1.4+.22*Math.sin(t*5);
   }
   if(staff==='handoff-talk'&&job?.type==='handoff'){waitress.arms[0].rotation.x=job.talk>=HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length-1.6?-1.35:-.48-Math.sin(job.talk*3+Math.PI)*.25;waitress.head.rotation.x=.13*Math.sin(job.talk*2.7+Math.PI);waitress.head.rotation.y=.10*Math.sin(job.talk*1.8);}
+  if(staff==='break-shoo'){waitress.arms[0].rotation.x=-1.25+.28*Math.sin(clock*9);waitress.arms[0].rotation.z=.62*Math.sin(clock*8);waitress.head.rotation.y=.27*Math.sin(clock*8);}
   if(staff==='smoking')breakPose();
   if(staff==='cat-shoo'){waitress.arms[1].rotation.x=(catVisit?.phase==='nap'?-2.45:-1.1)+Math.sin(clock*5)*.30;waitress.arms[1].rotation.z=.40*Math.sin(clock*5);}
   if(staff==='takeout-serve'&&job?.rec){const r=job.rec;waitress.head.rotation.x=.12*Math.sin(elapsed*3);reach(waitress,0,15.56,1.38,-7.91+(r.index%2)*.34);}
@@ -668,19 +672,34 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
 let wasRain=false,nextGuest=0,admitted=0;
  // R205: real resident meshes, one destination per rain episode. The plant
  // interior is offstage; disappear only at its actual entrance, not in the lot.
- const rainPlans=new Map(),shelterSlots=[{id:'bus-a',at:[34.35,19.35]},{id:'bus-b',at:[35.55,19.35]},{id:'hotel-west',at:[10.5,4.30]},{id:'hotel-east',at:[26.8,4.05]}];
+ const rainPlans=new Map(),shelterSlots=[{id:'awning-1',at:[7.2,4.35]},{id:'awning-2',at:[9.45,4.55]},{id:'awning-3',at:[11.55,4.55]},{id:'bus-a',at:[34.35,19.35]}];
+ const awningSlots=shelterSlots.slice(0,3);
+ const cityVisitors=[0,1].map(i=>{const source=localGuests()[i]?.g;if(!source)return null;const g=source.clone(true);while(g.children.length>10)g.remove(g.children.at(-1));g.name='BIG CITY DINER ROBOT '+i;g.userData={residentId:'city-diner-'+(i+1)};g.visible=false;root.add(g);return {g,cityVisitor:true,stationary:true,wait:0};}).filter(Boolean);
+ const guestCandidates=()=>[...localGuests(),...cityVisitors];
+ let cityNext=clock+rand(45,100),cityArrivals=0,cityDepartures=0;
+ function slotOwner(slot){return [...rainPlans.values()].find(r=>r.kind==='shelter'&&r.slot===slot.id);}
+ function availableShelters(){return shelterSlots.filter(s=>!slotOwner(s)&&breakInfo?.reservedSlot!==s.id&&guestClear(...s.at,true));}
+ function dinerSpace(){return !dinerClosed()&&visitors.length+[...rainPlans.values()].filter(r=>r.kind==='diner').length<8;}
+ function cityExit(w){return rainPlan(w,w.cityVisitor?'city-out':'city',citySidewalk);}
+ function otherShelter(w){return w.cityVisitor||Math.random()<.30?cityExit(w):rainPlan(w,'plant',plantDoor);}
+ function shooShelter(r){if(!r||!['shelter','shoo-wait'].includes(r.kind))return;const w=r.w,p=w.g.position;gossip('Fine, I’ll find somewhere else.',p.x,p.z,r.id);if(dinerSpace()){const plan=rainPlan(w,'diner',null);plan.planAt=clock+1;plan.shooed=true;}else otherShelter(w);}
+ // Four actual smoker props, keyed by reserved position rather than crowd size.
+ const shelterProps=shelterSlots.map(slot=>{const g=new T.Group();g.name='SHELTER SMOKER '+slot.id;root.add(g);box(g,'cigarette',.08,1.11,.24,.028,.028,.16,'white');box(g,'ember',.08,1.11,.33,.03,.03,.025,'red');const puff=new T.Mesh(new T.SphereGeometry(.055,8,6),new T.MeshBasicMaterial({color:0xb8b8b8,transparent:true,opacity:0,depthWrite:false}));g.add(puff);g.visible=false;return {slot,g,puff};});
+ function shelterSmoke(){for(const {slot,g,puff} of shelterProps){const r=slotOwner(slot);g.visible=!!(r?.arrived&&r.w.g.visible&&r.w.g.children.length===10);if(!g.visible)continue;const actor=r.w.g;g.position.copy(actor.position);g.rotation.y=actor.rotation.y;const t=(clock+(slot.at[0]%5))%5;puff.position.set(.08+t*.06,1.14+t*.20,.34);puff.scale.setScalar(1+t*.3);puff.material.opacity=Math.max(0,.27*(1-t/3));}}
+ function cityTraffic(){if(clock<cityNext)return;cityNext=clock+rand(95,210);const w=cityVisitors.find(w=>!w.g.visible&&!rainPlans.has(w)&&!w.g.userData.dinerVisit);if(!w||!guestClear(...citySidewalk,true)||!actorStep(w.g,...citySidewalk,...citySidewalk)){cityNext=clock+20;return;}w.g.position.set(citySidewalk[0],0,citySidewalk[1]);w.g.visible=true;rainPlan(w,'city-in',sidewalkTurn);cityArrivals++;}
+
  let nextRainScan=0;
  const plantDoor=[58,2.35],rainStats={admitted:0,home:0,sheltered:0,abandoned:0};
- function rainPlan(w,kind,goal,slot=null){const g=w.g,p=g.position;let r=rainPlans.get(w);if(!r){r={w,home:[p.x,p.z],id:g.userData.residentId};rainPlans.set(w,r);}Object.assign(r,{kind,goal,slot,route:null,planAt:clock,blocked:0,arrived:false});g.userData.rainManaged=true;if(g.userData.residentId)visitedRain.add(g.userData.residentId);return r;}
+ function rainPlan(w,kind,goal,slot=null){const g=w.g,p=g.position;let r=rainPlans.get(w);if(!r){r={w,home:[p.x,p.z],id:g.userData.residentId};rainPlans.set(w,r);}Object.assign(r,{kind,goal,slot,route:null,planAt:clock,blocked:0,arrived:false,shooed:false});g.userData.rainManaged=true;if(g.userData.residentId)visitedRain.add(g.userData.residentId);return r;}
  function startRain(){stressRainTaken=false;rainStats.admitted=rainStats.home=rainStats.sheltered=rainStats.abandoned=0;
   for(const r of [...rainPlans.values()])if(r.kind==='return'&&r.w.g.visible&&r.w.g.position.x<38&&r.w.g.position.z>3.7)releaseRain(r);
   const people=guestCandidates().filter(w=>w.g.visible&&!w.g.userData.dinerVisit&&!rainPlans.has(w)&&w.g.userData.residentId&&w.g.position.z>3.7&&w.g.position.x<38);
   const h=hour(),recent=people.filter(w=>recentClub(w.g.userData.residentId)),special=!incident&&recent.length>=8&&(h>=19||h<6)&&Math.random()<.20;
   rowdyPlan=special?{deadline:clock+2400}:null;
   const homeCount=special?Math.min(1,Math.max(0,people.length-8)):people.length>=11?1:people.length>=7?1:0;
-  const shelterCount=special?Math.min(2,Math.max(0,people.length-8-homeCount)):people.length>=9?2:people.length>=7?2:people.length>=3?1:0;
+  const shelterCount=special?Math.max(0,people.length-8-homeCount):Math.min(4,Math.max(0,people.length-homeCount-2));
   nextRainScan=clock+8;const reserved=special?recent.slice(0,8):[],free=people.filter(w=>!reserved.includes(w));
-  for(const slot of [shelterSlots[2],shelterSlots[0],shelterSlots[1]].slice(0,shelterCount)){free.sort((a,b)=>Math.hypot(a.g.position.x-slot.at[0],a.g.position.z-slot.at[1])-Math.hypot(b.g.position.x-slot.at[0],b.g.position.z-slot.at[1]));const w=free.shift();if(w)rainPlan(w,'shelter',slot.at,slot.id);}
+  for(const slot of availableShelters().sort((a,b)=>(a.id==='bus-a'?-1:b.id==='bus-a'?1:0)).slice(0,shelterCount)){free.sort((a,b)=>Math.hypot(a.g.position.x-slot.at[0],a.g.position.z-slot.at[1])-Math.hypot(b.g.position.x-slot.at[0],b.g.position.z-slot.at[1]));const w=free.shift();if(w)rainPlan(w,'shelter',slot.at,slot.id);}
   free.sort((a,b)=>b.g.position.x-a.g.position.x);for(let i=0;i<homeCount&&free.length;i++)rainPlan(free.shift(),'plant',plantDoor);
   free.push(...reserved);free.sort((a,b)=>Math.hypot(a.g.position.x-16,a.g.position.z-3.36)-Math.hypot(b.g.position.x-16,b.g.position.z-3.36));
   // R206: nearby residents can decide to eat together. At least one solo
@@ -696,35 +715,39 @@ let wasRain=false,nextGuest=0,admitted=0;
   }
   for(const w of free)rainFallback(w);
  }
- function rainFallback(w,abandoned=false,home=null){if(abandoned)rainStats.abandoned++;const slot=shelterSlots.find(s=>![...rainPlans.values()].some(r=>r.slot===s.id));const r=slot?rainPlan(w,'shelter',slot.at,slot.id):rainPlan(w,'plant',plantDoor);if(home)r.home=home;}
+ function rainFallback(w,abandoned=false,home=null){if(abandoned)rainStats.abandoned++;const slot=availableShelters().sort((a,b)=>Math.hypot(w.g.position.x-a.at[0],w.g.position.z-a.at[1])-Math.hypot(w.g.position.x-b.at[0],w.g.position.z-b.at[1]))[0];const r=slot?rainPlan(w,'shelter',slot.at,slot.id):otherShelter(w);if(home)r.home=home;}
  function releaseRain(r){r.w.g.userData.rainManaged=false;r.w.wait=1;r.w.tx=r.w.g.position.x;r.w.tz=r.w.g.position.z;rainPlans.delete(r.w);}
  function rainFrame(dt,raining){
   for(const r of rainPlans.values()){const w=r.w,g=w.g,p=g.position;
    if(g.userData.dinerVisit)continue;
-   if(!raining&&r.kind!=='return'){
+   if(!raining&&!['return','city-in','city-out'].includes(r.kind)&&!(w.cityVisitor&&r.kind==='diner')){
+    if(w.cityVisitor){cityExit(w);continue;}
     // Indoor home proxies reappear at the entrance only if it is clear.
-    if(r.kind==='plant'&&r.arrived){if(!actorStep(g,p.x,p.z,p.x,p.z))continue;g.visible=true;}
+    if(['plant','city'].includes(r.kind)&&r.arrived){if(!actorStep(g,p.x,p.z,p.x,p.z))continue;g.visible=true;}
     r.kind='return';r.goal=r.home;r.slot=null;r.route=null;r.planAt=clock;r.arrived=false;r.blocked=0;
    }
    if(r.kind==='return'&&!w.stationary&&p.x>=5&&p.x<=37&&p.z>=5&&p.z<=19.5){releaseRain(r);continue;}
-   if(r.kind==='diner'||r.arrived||clock<r.planAt)continue;
+   if(r.kind==='shoo-wait'&&(!breakInfo||breakInfo.victim!==r)){otherShelter(w);continue;}if(r.kind==='diner'||r.kind==='shoo-wait'||r.arrived||clock<r.planAt)continue;
    if(!r.route){
     if(!guestClear(p.x,p.z,true)&&p.z>3.7){const from=[p.x,p.z];let safe=null;for(let d=.10;d<=1.21&&!safe;d+=.10)for(let k=0;k<16;k++){const a=k*Math.PI/8,x=from[0]+Math.cos(a)*d,z=from[1]+Math.sin(a)*d;if(guestClear(x,z)&&actorStep(g,from[0],from[1],x,z)){safe=[x,z];break;}}if(safe){p.x=safe[0];p.z=safe[1];}}
-    r.route=guestPath([p.x,p.z],r.goal,navigationBodies(g));if(!r.route){r.planAt=clock+3+Math.random()*2;r.blocked+=4;if(r.blocked>32&&r.kind==='shelter')rainPlan(w,'plant',plantDoor);else if(r.blocked>32&&r.kind==='return'&&p.x>=5&&p.x<=37&&p.z>=3.7){releaseRain(r);}continue;}}
-   const q=r.route[0];if(!q){r.arrived=true;p.y=0;if(r.kind==='plant'){g.visible=false;rainStats.home++;}else if(r.kind==='shelter'){g.rotation.y=0;rainStats.sheltered++;}else releaseRain(r);continue;}
+    r.route=guestPath([p.x,p.z],r.goal,navigationBodies(g));if(!r.route){r.planAt=clock+3+Math.random()*2;r.blocked+=4;if(r.blocked>32&&r.kind==='shelter')otherShelter(w);else if(r.blocked>32&&r.kind==='return'&&p.x>=5&&p.x<=37&&p.z>=3.7){releaseRain(r);}continue;}}
+   const q=r.route[0];if(!q){r.arrived=true;p.y=0;if(r.kind==='city-in'){if(dinerSpace())rainPlan(w,'diner',null);else if(raining)rainFallback(w);else cityExit(w);}else if(r.kind==='city-out'){g.visible=false;rainPlans.delete(w);g.userData.rainManaged=false;cityDepartures++;}else if(['plant','city'].includes(r.kind)){g.visible=false;rainStats.home++;}else if(r.kind==='shelter'){g.rotation.y=0;rainStats.sheltered++;}else releaseRain(r);continue;}
    const dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.35);if(d<.001){r.route.shift();continue;}
    const nx=p.x+dx/d*step,nz=p.z+dz/d*step;
    if(guestClear(nx,nz)&&actorStep(g,p.x,p.z,nx,nz)){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*9))* .04;g.rotation.y=Math.atan2(dx,dz);r.blocked=Math.max(0,r.blocked-dt*.3);if(step>=d-.001)r.route.shift();}
-   else{p.y=0;r.blocked+=dt;if(r.blocked>1.3){r.route=null;r.planAt=clock+1+Math.random();}if(r.blocked>32&&r.kind==='shelter')rainPlan(w,'plant',plantDoor);}
+   else{p.y=0;r.blocked+=dt;if(r.blocked>1.3){r.route=null;r.planAt=clock+1+Math.random();}if(r.blocked>32&&r.kind==='shelter')otherShelter(w);}
   }
  }
 
- function guestClear(x,z,planning=false){const m=planning?.32:.29;return x>=4.35&&x<=73.0&&z>=-10.5&&z<=21.5&&!lot.solids.some(r=>!(planning&&r[0]===14.65&&r[1]===17.35&&r[2]===3.30&&r[3]===3.42)&&x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m);}
+ function guestClear(x,z,planning=false){const m=planning?.32:.29;return ((x>=4.35&&x<=73.0&&z>=-10.5&&z<=21.5)||(x>=73&&x<=89.8&&z>=19.9&&z<=21.5)||(x>=87.9&&x<=89.8&&z>=-28.8&&z<=21.5))&&!lot.solids.some(r=>!(planning&&r[0]===14.65&&r[1]===17.35&&r[2]===3.30&&r[3]===3.42)&&x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m);}
  function segmentClear(a,b,planning=true){const d=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.max(1,Math.ceil(d/.08));for(let i=0;i<=n;i++){const u=i/n;if(!guestClear(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,planning))return false;}return true;}
  // Include a snapshot of live actors when rerouting. Segment checks allow escape
  // from a pre-existing overlap, but never movement deeper into another body.
  function bodySegment(a,b,bodies){for(const [x,z,r] of bodies){const ax=a[0]-x,az=a[1]-z,dx=b[0]-a[0],dz=b[1]-a[1],rr=(r+.39)**2,before=ax*ax+az*az,after=(ax+dx)**2+(az+dz)**2;if(before<rr-1e-8){if(after<=before+1e-8||ax*dx+az*dz< -1e-8)return false;continue;}const l=dx*dx+dz*dz,u=l?Math.max(0,Math.min(1,-(ax*dx+az*dz)/l)):0;if((ax+u*dx)**2+(az+u*dz)**2<rr-1e-8)return false;}return true;}
- function guestPath(from,to,bodies=[]){const edge=(a,b)=>segmentClear(a,b)&&bodySegment(a,b,bodies);if(edge(from,to))return [to];const X=4.4,Z=-10.4,S=.25,W=Math.max(133,Math.ceil((Math.max(from[0],to[0])+4-X)/S)),H=129,N=W*H,xy=k=>[X+k%W*S,Z+Math.floor(k/W)*S],grid=new Int8Array(N),prev=new Int32Array(N).fill(-2);
+ function guestPath(from,to,bodies=[]){
+  // Long district transfers follow the actual street corner instead of crossing buildings.
+  const corner=[89,20.8];if((from[0]<87.9&&to[1]<19.9&&to[0]>=87.9)||(to[0]<87.9&&from[1]<19.9&&from[0]>=87.9)){const first=guestPath(from,corner,bodies),second=first&&guestPath(corner,to,bodies);return second?[...first,...second]:null;}
+  const edge=(a,b)=>segmentClear(a,b)&&bodySegment(a,b,bodies);if(edge(from,to))return [to];const X=4.4,Z=Math.min(-10.4,Math.floor(Math.min(from[1],to[1])-1)),S=.25,W=Math.max(133,Math.ceil((Math.max(from[0],to[0])+4-X)/S)),H=Math.ceil((21.6-Z)/S),N=W*H,xy=k=>[X+k%W*S,Z+Math.floor(k/W)*S],grid=new Int8Array(N),prev=new Int32Array(N).fill(-2);
   function valid(k){if(!grid[k])grid[k]=guestClear(...xy(k),true)&&bodySegment(xy(k),xy(k),bodies)?1:-1;return grid[k]===1;}
   function near(p){let best=-1,d=.43;const i=Math.round((p[0]-X)/S),j=Math.round((p[1]-Z)/S);for(let a=Math.max(0,i-2);a<=Math.min(W-1,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(H-1,j+2);b++){const k=b*W+a,pt=xy(k),r=Math.hypot(pt[0]-p[0],pt[1]-p[1]);if(r<d&&valid(k)&&edge(p,pt)){best=k;d=r;}}return best;}
   const start=near(from),end=near(to);if(start<0||end<0)return null;const q=[start];prev[start]=-1;
@@ -808,7 +831,7 @@ let wasRain=false,nextGuest=0,admitted=0;
    g.userData.dinerVisit=true;g.visible=true;rainPlans.delete(w);g.userData.rainManaged=false;v.legs=g.children.slice(0,2).map(m=>[m,m.position.clone(),m.rotation.clone()]);v.propVisibility=g.children.slice(10).map(m=>[m,m.visible]);v.propVisibility.forEach(([m])=>m.visible=false);visitors.push(v);visitedRain.add(id);admitted++;rainStats.admitted++;return true;
   }}return false;
  }
- function endVisit(v){stopGuestMeal(v);if(v.food){const r=v.food;parked.set(v.seat.id,{...r,guest:null,seatId:v.seat.id,seat:v.seat,group:v.group,since:clock});v.food=null;}seating.release(v.seat.id,v);v.w.g.userData.dinerVisit=false;v.propVisibility.forEach(([m,b])=>m.visible=b);v.w.tx=v.w.g.position.x;v.w.tz=v.w.g.position.z;v.w.wait=1;visitors.splice(visitors.indexOf(v),1);if(wasRain)rainFallback(v.w,!!v.frustrated,v.rainHome);else if(v.w.stationary)rainPlan(v.w,'return',v.rainHome);}
+ function endVisit(v){stopGuestMeal(v);if(v.food){const r=v.food;parked.set(v.seat.id,{...r,guest:null,seatId:v.seat.id,seat:v.seat,group:v.group,since:clock});v.food=null;}seating.release(v.seat.id,v);v.w.g.userData.dinerVisit=false;v.propVisibility.forEach(([m,b])=>m.visible=b);v.w.tx=v.w.g.position.x;v.w.tz=v.w.g.position.z;v.w.wait=1;visitors.splice(visitors.indexOf(v),1);if(v.w.cityVisitor)cityExit(v.w);else if(wasRain)rainFallback(v.w,!!v.frustrated,v.rainHome);else if(v.w.stationary)rainPlan(v.w,'return',v.rainHome);}
  function retreat(v){const p=v.w.g.position,from=[p.x,p.z],bodies=navigationBodies(v.w.g);if(p.z>3.7){endVisit(v);v.w.wait=1+Math.random()*2;return;}for(const dest of [[13.4,6.8],[18.6,6.8],[16,8.2],[16,6.1]]){const path=guestPath(from,dest,bodies);if(path){v.goal=dest;v.route=path;v.state='leaving';v.blocked=0;v.replanAt=clock+2;return;}}
   // A genuinely sealed exit cannot be crossed. Step away from the door and
   // retry periodically from a free interior point instead of crowding it.
@@ -822,7 +845,7 @@ let wasRain=false,nextGuest=0,admitted=0;
  const phoneSpot=[17.65,-9.65],policeGoal=[17.55,1.55],policeStart=[16,6.1];
  let rowdyPlan=null,incident=null;const incidentStats={started:0,thrown:0,calls:0,policeArrivals:0,evicted:0,swept:0};
  // R209: phone orders use the same physical ticket queue as sit-down customers.
- const registerStaff=[14.7,-6.55],registerGuest=[16.68,-6.55],citySidewalk=[39,20.8],sidewalkTurn=[22.5,20.8],doorQueue=[17.6,5.9];
+ const registerStaff=[14.7,-6.55],registerGuest=[16.68,-6.55],citySidewalk=[89,-27.8],sidewalkTurn=[22.5,20.8],doorQueue=[17.6,5.9];
  const register=new T.Group();register.name='DINER TAKEOUT REGISTER';register.position.set(15.56,1.19,-6.55);root.add(register);
  box(register,'register base',0,.085,0,.49,.17,.43,'dark');box(register,'register display',0,.23,-.10,.40,.19,.12,'steel');box(register,'display glass',0,.25,-.17,.30,.10,.018,'teal');for(let i=0;i<4;i++)for(let j=0;j<3;j++)box(register,'key',-.14+i*.09,.18,.01+j*.07,.055,.025,.048,'cream');
  sign(root,'carryout sign',['CARRYOUT'],15.56,.86,-6.55,.65,.20).rotation.y=Math.PI/2;
@@ -847,10 +870,10 @@ let wasRain=false,nextGuest=0,admitted=0;
   }
  }
  // R210: independent hotel foot traffic; no meal orders or reserved diner seats.
- const hotelActors=[0,1].map(i=>{const g=carryoutModel?.('robot');const a=g?{g,arms:g.userData.arms,legs:g.userData.legs,head:g.userData.head}:robot('HOTEL VISITOR '+i,'teal',false);a.g.name='HOTEL VISITOR '+i;a.g.visible=false;root.add(a.g);return a;});
+ const hotelActors=[0,1,2].map(i=>{const human=i===2,g=carryoutModel?.(human?'human':'robot');const a=g?{g,arms:g.userData.arms,legs:g.userData.legs,head:g.userData.head,human}:robot('HOTEL VISITOR '+i,'teal',false);a.g.name='HOTEL VISITOR '+i;a.g.visible=false;root.add(a.g);return a;});
  const hotelVisits=[],hotelStats={arrivals:0,boarded:0,upstairs:0,returned:0,departed:0,abandoned:0};let hotelNext=clock+rand(25,50),hotelSerial=0;
- const hotelWait=b=>[17.45,-3.2+[1.30,3.78][b]],hotelCabin=b=>[19.65,-3.2+[1.30,3.78][b]],hotelStreet=[35,20.8];
- function hotelRoute(r,to,state){const p=r.actor.g.position,path=guestPath([p.x,p.z],to,navigationBodies(r.actor.g));r.retry=clock+3;if(!path)return false;r.route=path;r.goal=to;if(r.state!==state){r.deadline=clock+90;r.blocked=0;}r.state=state;return true;}
+ const hotelWait=b=>[17.45,-3.2+[1.30,3.78][b]],hotelCabin=b=>[19.65,-3.2+[1.30,3.78][b]],hotelStreet=citySidewalk;
+ function hotelRoute(r,to,state){const p=r.actor.g.position,path=guestPath([p.x,p.z],to,navigationBodies(r.actor.g));r.retry=clock+3;if(!path)return false;r.route=path;r.goal=to;if(r.state!==state){r.deadline=clock+(state==='entrance'||state==='exit-street'?180:90);r.blocked=0;}r.state=state;return true;}
  function hotelWalk(r,dt){const a=r.actor,g=a.g,p=g.position,q=r.route?.[0];if(!q){pose(a,clock,false,false);return true;}const dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.35);if(d<.008){r.route.shift();return !r.route.length;}
   const nx=p.x+dx/d*step,nz=p.z+dz/d*step;if(guestClear(nx,nz)&&actorStep(g,p.x,p.z,nx,nz)&&(!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82)){p.x=nx;p.z=nz;g.rotation.y=Math.atan2(dx,dz);pose(a,clock,true,false);if(d-step<.008)r.route.shift();r.blocked=0;}else{r.blocked+=dt;if(clock>=r.retry){r.retry=clock+3;const path=guestPath([p.x,p.z],r.goal,navigationBodies(g));if(path)r.route=path;}}
   return !r.route.length;
@@ -869,7 +892,7 @@ let wasRain=false,nextGuest=0,admitted=0;
   hotelStats.abandoned++;return true;
  }
  function hotelTrafficFrame(dt){const lift=scope.ConveyorA2ElevatorAlcove;if(!lift?.npcReserve)return;
-  if(clock>=hotelNext){hotelNext=clock+rand(80,180);const actor=hotelActors.find(a=>!hotelVisits.some(r=>r.actor===a));if(actor&&guestClear(...hotelStreet,true)&&actorStep(actor.g,...hotelStreet,...hotelStreet)){const r={actor,id:'hotel-'+(++hotelSerial),floor:2+Math.floor(Math.random()*9),state:'street',bay:null,route:[],retry:clock,blocked:0,deadline:clock+90};actor.g.position.set(hotelStreet[0],0,hotelStreet[1]);actor.g.visible=true;hotelVisits.push(r);hotelStats.arrivals++;}else hotelNext=clock+rand(20,40);}
+  if(clock>=hotelNext){hotelNext=clock+rand(80,180);const free=hotelActors.filter(a=>!hotelVisits.some(r=>r.actor===a));const actor=hotelVisits.length>=2?null:(Math.random()<.22?free.find(a=>a.human):null)||free.find(a=>!a.human)||free[0];if(actor&&guestClear(...hotelStreet,true)&&actorStep(actor.g,...hotelStreet,...hotelStreet)){const r={actor,id:'hotel-'+(++hotelSerial),floor:2+Math.floor(Math.random()*9),state:'street',bay:null,route:[],retry:clock,blocked:0,deadline:clock+180};actor.g.position.set(hotelStreet[0],0,hotelStreet[1]);actor.g.visible=true;hotelVisits.push(r);hotelStats.arrivals++;}else hotelNext=clock+rand(20,40);}
   for(const r of hotelVisits.slice()){const g=r.actor.g,p=g.position;let st=r.bay===null?null:lift.state()[r.bay];
    if(g.visible&&['street','entrance','lobby','wait-lift','board'].includes(r.state)&&(clock>=r.deadline||r.blocked>18)&&clock>=r.retry){if(!abortHotelArrival(r,lift))r.retry=clock+3;}
    if(r.route?.length){hotelWalk(r,dt);if(r.route.length)continue;}
@@ -917,8 +940,8 @@ let wasRain=false,nextGuest=0,admitted=0;
  function visitorsFrame(dt,raining,playerSeat,player){if(!seating)return;
   if(raining&&!wasRain){visitedRain.clear();nextGuest=clock+2;admitted=0;startRain();}wasRain=raining;
   if(raining&&!dinerClosed()&&clock>=nextRainScan){nextRainScan=clock+8;for(const w of guestCandidates()){const g=w.g,id=g.userData.residentId;if(!g.visible||!id||g.userData.dinerVisit||rainPlans.has(w)||visitedRain.has(id)||g.position.z<=3.7||g.position.x>=38)continue;const waiting=[...rainPlans.values()].filter(r=>r.kind==='diner').length;if(visitors.length+waiting<8){const r=rainPlan(w,'diner',null);r.planAt=clock+2+waiting*4;}else rainFallback(w);}}
-  if(raining&&!dinerClosed()&&clock>=nextGuest){nextGuest=clock+4;const r=[...rainPlans.values()].find(r=>r.kind==='diner'&&clock>=r.planAt);if(r){if(visitors.length>=8||!admit(r.w)){rainFallback(r.w,true);}}}
-  rainFrame(dt,raining);incidentFrame(dt);
+  if(!dinerClosed()&&clock>=nextGuest){nextGuest=clock+4;const r=[...rainPlans.values()].find(r=>r.kind==='diner'&&(raining||r.w.cityVisitor)&&clock>=r.planAt);if(r){if(visitors.length>=8||!admit(r.w)){if(r.shooed){rainStats.abandoned++;otherShelter(r.w);}else if(r.w.cityVisitor&&!raining)cityExit(r.w);else rainFallback(r.w,true);}}}
+  cityTraffic();rainFrame(dt,raining);shelterSmoke();incidentFrame(dt);
   for(const v of visitors.slice()){const g=v.w.g,p=g.position;if(v.arrival===null&&insideDiner(p))v.arrival=++arrivalSeq;
    if(v.route.length){const target=v.route[0],dx=target[0]-p.x,dz=target[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.1);if(d<.001)v.route.shift();else{const nx=p.x+dx/d*step,nz=p.z+dz/d*step;
     const doorReady=!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82;
@@ -944,8 +967,8 @@ let wasRain=false,nextGuest=0,admitted=0;
    }
   }
  }
- function inspect(){return {hotelTraffic:{...hotelStats,visits:hotelVisits.map(r=>({id:r.id,state:r.state,bay:r.bay,floor:r.floor,returnAt:r.returnAt,visible:r.actor.g.visible,position:r.actor.g.position.toArray()}))},takeout:{...takeoutStats,stress,ringing:!!incoming,orders:takeouts.map(r=>({id:r.id,order:r.orderId,human:r.human,state:r.state,ready:r.ready,acceptedAt:r.acceptedAt,pickupAt:r.pickupAt,position:r.actor.g.position.toArray()}))},rowdy:{planned:!!rowdyPlan,stage:incident?.stage||null,litter:incident?.litter.length||0,...incidentStats},rain:{...rainStats,plans:[...rainPlans.values()].map(r=>({id:r.id,kind:r.kind,arrived:r.arrived,slot:r.slot,position:r.w.g.position.toArray(),visible:r.w.g.visible}))},breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,blocked:v.blocked,frustrated:!!v.frustrated,eatAt:v.eatAt,gesture:v.gesture?{key:v.gesture.key,phase:v.gesture.phase,at:v.gesture.at,duration:v.gesture.duration,servings:v.gesture.servings,item:v.gesture.itemLocal?.toArray()}:null,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,kitchen:{task:chefTask,pressure:{refusedCount,argumentCount,peakDeferred,collectingDeferred,ids:[...deferredTickets.keys()]},fridge:fridgeDoor.rotation.y,bread:breadDoor.rotation.z,fries:fryerFries.visible,toast:toastSlice.visible,soda:sodaStream.visible,flip:patty.position.y,tickets:[...tickets.keys()],unposted:unposted.map(r=>r.id),grill:grillFood.visible,soup:soupBowl.visible,radioNeedle:needle.position.x,ticketSlots:[...tickets.values()].map(m=>m.userData.slot),pour:pour.visible,head:chef.head.rotation.toArray(),waitressHead:waitress.head.rotation.toArray(),paper:handPaper.visible||chefPaper.visible},handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep,step:cooking.step,stepTime:cooking.stepTime,ready:cooking.ready,held:cooking.held,tool:!!cooking.tool}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
- return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g,police.g,...carryoutActors.map(a=>a.g),...hotelActors.map(a=>a.g)],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...(police.g.visible?[police.g.position]:[]),...(breakInfo?[waitress.g.position]:[]),...visitors.map(v=>v.w.g.position),...takeouts.filter(r=>r.actor.g.visible).map(r=>r.actor.g.position),...hotelVisits.filter(r=>r.actor.g.visible).map(r=>r.actor.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
+ function inspect(){return {hotelTraffic:{...hotelStats,visits:hotelVisits.map(r=>({id:r.id,state:r.state,human:!!r.actor.human,bay:r.bay,floor:r.floor,returnAt:r.returnAt,visible:r.actor.g.visible,position:r.actor.g.position.toArray()}))},takeout:{...takeoutStats,stress,ringing:!!incoming,orders:takeouts.map(r=>({id:r.id,order:r.orderId,human:r.human,state:r.state,ready:r.ready,acceptedAt:r.acceptedAt,pickupAt:r.pickupAt,position:r.actor.g.position.toArray()}))},rowdy:{planned:!!rowdyPlan,stage:incident?.stage||null,litter:incident?.litter.length||0,...incidentStats},rain:{...rainStats,cityArrivals,cityDepartures,staffSlot:breakInfo?.reservedSlot||null,shooed:!!breakInfo?.shooed,plans:[...rainPlans.values()].map(r=>({id:r.id,kind:r.kind,arrived:r.arrived,slot:r.slot,position:r.w.g.position.toArray(),visible:r.w.g.visible}))},breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,blocked:v.blocked,frustrated:!!v.frustrated,eatAt:v.eatAt,gesture:v.gesture?{key:v.gesture.key,phase:v.gesture.phase,at:v.gesture.at,duration:v.gesture.duration,servings:v.gesture.servings,item:v.gesture.itemLocal?.toArray()}:null,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,kitchen:{task:chefTask,pressure:{refusedCount,argumentCount,peakDeferred,collectingDeferred,ids:[...deferredTickets.keys()]},fridge:fridgeDoor.rotation.y,bread:breadDoor.rotation.z,fries:fryerFries.visible,toast:toastSlice.visible,soda:sodaStream.visible,flip:patty.position.y,tickets:[...tickets.keys()],unposted:unposted.map(r=>r.id),grill:grillFood.visible,soup:soupBowl.visible,radioNeedle:needle.position.x,ticketSlots:[...tickets.values()].map(m=>m.userData.slot),pour:pour.visible,head:chef.head.rotation.toArray(),waitressHead:waitress.head.rotation.toArray(),paper:handPaper.visible||chefPaper.visible},handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep,step:cooking.step,stepTime:cooking.stepTime,ready:cooking.ready,held:cooking.held,tool:!!cooking.tool}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g,police.g,...carryoutActors.map(a=>a.g),...hotelActors.map(a=>a.g),...cityVisitors.map(w=>w.g)],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...(police.g.visible?[police.g.position]:[]),...(breakInfo?[waitress.g.position]:[]),...visitors.map(v=>v.w.g.position),...takeouts.filter(r=>r.actor.g.visible).map(r=>r.actor.g.position),...hotelVisits.filter(r=>r.actor.g.visible).map(r=>r.actor.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
 })(typeof window!=='undefined'?window:globalThis);
