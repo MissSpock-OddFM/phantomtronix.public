@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{}}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},seating=null,doorOpen=()=>1,guestCandidates=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},playerStepClear=()=>true}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -389,7 +389,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
  function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);observedSeat=active?seat:null;if(active)socialFrame(seat);let walking=false;
-  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget);heading=Math.atan2(dx,dz);walking=true;g.x+=dx/d*step;g.z+=dz/d*step;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
+  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!playerStepClear(g.x,g.z,nx,nz))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
    if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
    if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
@@ -501,7 +501,7 @@ let wasRain=false,nextGuest=0,admitted=0;
   if(raining&&admitted<2&&visitors.length<2&&clock>=nextGuest){nextGuest=clock+12;const candidates=guestCandidates().filter(w=>w.g.visible&&!w.g.userData.dinerVisit&&w.g.userData.residentId&&!visitedRain.has(w.g.userData.residentId)&&w.g.position.z>4&&w.g.position.x<37).sort((a,b)=>Math.hypot(a.g.position.x-16,a.g.position.z-3.36)-Math.hypot(b.g.position.x-16,b.g.position.z-3.36));for(const w of candidates)if(admit(w))break;}
   for(const v of visitors.slice()){const g=v.w.g,p=g.position;if(v.arrival===null&&insideDiner(p))v.arrival=++arrivalSeq;
    if(v.route.length){const target=v.route[0],dx=target[0]-p.x,dz=target[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.1);if(d<.001)v.route.shift();else{const nx=p.x+dx/d*step,nz=p.z+dz/d*step;
-    if(guestClear(nx,nz)&&(!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82)){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*8))* .04;g.rotation.y=Math.atan2(dx,dz);if(d-step<.001)v.route.shift();}}
+    if(playerStepClear(p.x,p.z,nx,nz)&&guestClear(nx,nz)&&(!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82)){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*8))* .04;g.rotation.y=Math.atan2(dx,dz);if(d-step<.001)v.route.shift();}}
     if(v.food&&!v.sitting){const held=carryPose(p.x,p.z,g.rotation.y+Math.PI);if(held){place(v.food.model,held.x,1.04,held.z,held.yaw);v.food.model.visible=true;}else v.food.model.visible=false;}continue;}
    switch(v.state){
     case 'to-seat':sitGuest(v);v.firstSit??=clock;v.arrival??=++arrivalSeq;v.state='waiting-order';break;
@@ -516,7 +516,7 @@ let wasRain=false,nextGuest=0,admitted=0;
   }
  }
  function inspect(){return {cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,eatAt:v.eatAt,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
- return {root,jukeboxAudio,frame,targets,talkTarget,inspect,allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
+ return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
 })(typeof window!=='undefined'?window:globalThis);

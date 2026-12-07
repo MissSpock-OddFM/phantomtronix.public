@@ -36,9 +36,43 @@
   var popSlots = { club: [], 'club-lot': [], 'edsel-yard': [], 'edsel-service': [],
     'city-human': [], 'city-stranger': [], graveyard: [] };
   var popHour = -1, popSceneSignature = '';
+  // Live actor footprints are separate from static navigation walls. Registration
+  // follows the model's scene and remains valid through style and visibility changes.
+  var actorBodies = new WeakMap();
+  function registerActor(scene,g,radius){
+    var bodies=actorBodies.get(scene);if(!bodies){bodies=new Map();actorBodies.set(scene,bodies);}
+    bodies.set(g,radius);return g;
+  }
+  function actorVisible(scene,g){
+    for(var o=g;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true;}
+    return false;
+  }
+  function circleStepClear(x,z,nx,nz,cx,cz,r){
+    var ax=x-cx,az=z-cz,dx=nx-x,dz=nz-z,rr=r*r,before=ax*ax+az*az;
+    var after=(ax+dx)*(ax+dx)+(az+dz)*(az+dz);
+    // A population refresh can reveal a bot at an occupied point: allow escape,
+    // never allow a deeper overlap or crossing the centre on the way out.
+    if(before<rr-1e-8)return after>before+1e-8 && ax*dx+az*dz>=-1e-8;
+    var len=dx*dx+dz*dz,u=len?Math.max(0,Math.min(1,-(ax*dx+az*dz)/len)):0;
+    return (ax+u*dx)*(ax+u*dx)+(az+u*dz)*(az+u*dz)>=rr-1e-8;
+  }
+  function actorStepClear(lv,x,z,nx,nz,r,ignore){
+    var bodies=actorBodies.get(lv.scene);if(!bodies)return true;
+    for(var [g,bodyR] of bodies){
+      if(g===ignore||!actorVisible(lv.scene,g))continue;
+      var p=g.position;
+      if(p.y>1.5||p.y<-.7)continue; // do not collide with actors on another elevation
+      if(!circleStepClear(x,z,nx,nz,p.x,p.z,r+bodyR))return false;
+    }return true;
+  }
+  function clearOfPlayer(lv,x,z,nx,nz,r){
+    return level!==lv||!me||dinerSeat||vehicleOn()||impactCore.active()||circleStepClear(x,z,nx,nz,me.x,me.z,r+.32);
+  }
+
   function popTrack(g, group) {
     if (!popSlots[group]) throw new Error('Unknown population visual group ' + group);
     popSlots[group].push(g);
+    if(group==='city-human'||group==='city-stranger')registerActor(g.parent,g,.40);
     return g;
   }
   function popRefresh(hour, dayIndex) {
@@ -314,7 +348,7 @@
   var palette = [0x4fc3f7, 0xff4fa6, 0xffe03a, 0x2ee6d3, 0x8a5cf6, 0xff8a3d, 0x55c25a, 0xff4d5e];
   var smokers = [];
   function makeRobot(color, prop) { var pc = catNow; catNow = 'people'; try { return makeRobot0(color, prop); } finally { catNow = pc; } }
-  function makeRobot0(color, prop){return globalThis.ConveyorDynamicModels.create("city1-npc-robot",{THREE,bx,unlit,circ,mk,smokers,cyl,scene},[color, prop]);}
+  function makeRobot0(color, prop){return registerActor(scene,globalThis.ConveyorDynamicModels.create("city1-npc-robot",{THREE,bx,unlit,circ,mk,smokers,cyl,scene},[color, prop]),.39);}
   var buildingBinding;
   function buildingModelHost(){return buildingBinding||(buildingBinding=window.ConveyorBuildingModels.bind());}
   function buildingInstancePlace(id,origin,args,host){return streetModelHost().captureDirect(host.scene,id,origin,host.sceneName,function(){return buildingModelHost().place(id,origin,args,host);});}
@@ -605,7 +639,7 @@
     // bus shelter at the curb
     shelter(35, 19.0, 'CITY TRANSIT · CLUB', 'CLUB');
     [[25.5, 4.9], [33.2, 5.0]].forEach(function (b) { siteInstancePlace("city1-lot-purple-bench",[b[0],0,b[1]],[b],siteModelContext()); });
-    siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());
+    siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());block(23.92,24.28,4.72,5.08);
     siteInstancePlace("city1-lot-violet-marker",[20.5,0,5.7],[],siteModelContext());
     siteInstancePlace("city1-lot-green-container",[8,0,18.6],[],siteModelContext());
     lamp(6.5, 6.2); lamp(38.5, 12); lamp(20, 19.2);
@@ -1754,7 +1788,7 @@
   }
 
   function dinerStandingClear(x,z){
-    return !inSolid(x,z,.32)&&!carAt(x,z,.32)&&!level.triggers.some(function(t){return x>t.x0-.32&&x<t.x1+.32&&z>t.z0-.32&&z<t.z1+.32;});
+    return !inSolid(x,z,.32)&&!carAt(x,z,.32)&&actorStepClear(level,x,z,x,z,.32)&&!level.triggers.some(function(t){return x>t.x0-.32&&x<t.x1+.32&&z>t.z0-.32&&z<t.z1+.32;});
   }
   function clearDinerSeat(){
     if(!dinerSeat)return;
@@ -2107,11 +2141,16 @@
     var dx = -Math.sin(me.yaw) * f * sp, dz = -Math.cos(me.yaw) * f * sp;
     var cv = onConveyor(me.x, me.z);
     if (cv) { dx += cv.dx * cv.speed * dt; dz += cv.dz * cv.speed * dt; }
-    if (!inSolid(me.x + dx, me.z, 0.32) && !carAt(me.x + dx, me.z, 0.32) && (level!==lot||!dinerService||dinerService.allowsStep(me.x,me.z,me.x+dx,me.z,me.yaw))) me.x += dx;
-    if (!inSolid(me.x, me.z + dz, 0.32) && !carAt(me.x, me.z + dz, 0.32) && (level!==lot||!dinerService||dinerService.allowsStep(me.x,me.z,me.x,me.z+dz,me.yaw))) me.z += dz;
-    moving = !!f;
+    var oldX=me.x,oldZ=me.z;
+    // Short, axis-separated substeps preserve wall sliding and prevent running
+    // through narrow obstacles. Actor checks sweep each segment, not just its end.
+    var count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09));dx/=count;dz/=count;
+    function tryWalk(nx,nz){if(!inSolid(nx,nz,.32)&&!carAt(nx,nz,.32)&&actorStepClear(level,me.x,me.z,nx,nz,.32)&&
+      (level!==lot||!dinerService||dinerService.allowsStep(me.x,me.z,nx,nz,me.yaw))){me.x=nx;me.z=nz;}}
+    for(var i=0;i<count;i++){if(dx)tryWalk(me.x+dx,me.z);if(dz)tryWalk(me.x,me.z+dz);}
+    moving = !!f && Math.hypot(me.x-oldX,me.z-oldZ)>1e-6;
     var pb = me.bob;
-    if (f) me.bob += dt * (keys['shift'] ? 12 : 8);
+    if (moving) me.bob += dt * (keys['shift'] ? 12 : 8);
     if (Math.floor(me.bob / PI) !== Math.floor(pb / PI)) snd('step', level === club ? 'club' : level.floor ? 'metal' : level.ghosts ? 'grass' : 'street');
   }
   function pickTarget(w) {
@@ -2340,6 +2379,7 @@
   function personalLandingClear(lv,x,z){
     var r=.32;
     if(lv.solids.some(function(s){return x>s[0]-r&&x<s[1]+r&&z>s[2]-r&&z<s[3]+r;}))return false;
+    if(!actorStepClear(lv,x,z,x,z,r))return false;
     if(lv.triggers.some(function(t){return x>t.x0-r&&x<t.x1+r&&z>t.z0-r&&z<t.z1+r;}))return false;
     return !(lv.cars||[]).some(function(c){var p=c.g.position,diag=Math.abs(c.hx)>.3&&Math.abs(c.hz)>.3,alongX=Math.abs(c.hx)>Math.abs(c.hz),ex=diag?1.5:alongX?1.8:.95,ez=diag?1.5:alongX?.95:1.8;return Math.abs(x-p.x)<ex+r&&Math.abs(z-p.z)<ez+r;});
   }
@@ -2427,7 +2467,7 @@
         if (d < 0.25) { w.wait = 1 + Math.random() * 3; pickTarget(w); }
         else {
           var nx = p.x + dx / d * w.sp * dt, nz = p.z + dz / d * w.sp * dt;
-          if (inSolid(nx, nz, 0.4)) pickTarget(w);
+          if (inSolid(nx, nz, 0.4)||!actorStepClear(level,p.x,p.z,nx,nz,.39,w.g)||!clearOfPlayer(level,p.x,p.z,nx,nz,.39)) {w.wait=.25+Math.random()*.45;pickTarget(w);}
           else { p.x = nx; p.z = nz; w.g.rotation.y += (Math.atan2(dx, dz) - w.g.rotation.y) * 0.1; }
         }
       }
@@ -2913,7 +2953,7 @@
     var p = new THREE.Points(g, new THREE.PointsMaterial({ size: size, vertexColors: true, transparent: true }));
     p.frustumCulled = false; scene.add(p); return p;
   }
-  function tree(B,x,z,s,dead){return globalThis.ConveyorDetailModels.create("city1-street-tree",{rectXZ,cone},[B,x,z,s,dead]);}
+  function tree(B,x,z,s,dead){block(x-.10,x+.10,z-.10,z+.10);return globalThis.ConveyorDetailModels.create("city1-street-tree",{rectXZ,cone},[B,x,z,s,dead]);}
   // V27.3: physical city furniture — actual style-aware solid meshes, not just vector strokes.
   // bx/cyl/cone use styleMesh(), so NEON retains wireframes; LOW/TOON/8-BIT get filled bodies.
   // Keep line work only for seams, lettering, spokes and other genuinely thin details.
@@ -2921,16 +2961,16 @@
   function streetModelHost(){
     return streetModelBinding || (streetModelBinding=window.ConveyorStreetInstanceHost.bind({THREE,bx,cyl,cone,circ,rect,PI,TAU,mk,lineMat,scene:function(){return scene;},sceneName:function(){return scene===lot.scene?'riverfront':(CITY && scene===CITY.scene)?'city':'world';}},window.ConveyorStreetModels));
   }
-  function hydrant(B, x, z) { return streetModelHost().place("city1-detail-hydrant", B, x, z); }
-  function trashCan(B, x, z) { return streetModelHost().place("city1-detail-trash-can", B, x, z); }
-  function bench(B, x, z, ax) { return streetModelHost().place((ax ? "city1-detail-bench-horizontal" : "city1-detail-bench-vertical"), B, x, z, ax); }
-  function mailbox(B, x, z) { return streetModelHost().place("city1-detail-mailbox", B, x, z); }
-  function newsBox(B, x, z, col) { return streetModelHost().place("city1-detail-newsbox", B, x, z, col); }
-  function meter(B, x, z) { return streetModelHost().place("city1-detail-parking-meter", B, x, z); }
-  function bikeRack(B, x, z, n) { return streetModelHost().place("city1-detail-three-bike-rack", B, x, z, n); }
-  function bike(B,x,z,col){return globalThis.ConveyorDetailModels.create("city1-bicycle",{circYZ,THREE,HIDE,PI,lineMat,styleMesh,scene,bx},[B,x,z,col]);}
-  function cone3(B, x, z) { return streetModelHost().place("city1-detail-traffic-cone", B, x, z); }
-  function phoneBooth(B, x, z) { return streetModelHost().place("city1-detail-phone-booth", B, x, z); }
+  function hydrant(B, x, z) { block(x-.29,x+.29,z-.22,z+.22);return streetModelHost().place("city1-detail-hydrant", B, x, z); }
+  function trashCan(B, x, z) { block(x-.31,x+.31,z-.31,z+.31);return streetModelHost().place("city1-detail-trash-can", B, x, z); }
+  function bench(B, x, z, ax) { if(ax)block(x-.925,x+.925,z-.35,z+.26);else block(x-.35,x+.26,z-.925,z+.925);return streetModelHost().place((ax ? "city1-detail-bench-horizontal" : "city1-detail-bench-vertical"), B, x, z, ax); }
+  function mailbox(B, x, z) { block(x-.235,x+.235,z-.25,z+.31);return streetModelHost().place("city1-detail-mailbox", B, x, z); }
+  function newsBox(B, x, z, col) { block(x-.265,x+.265,z-.24,z+.26);return streetModelHost().place("city1-detail-newsbox", B, x, z, col); }
+  function meter(B, x, z) { block(x-.11,x+.11,z-.08,z+.10);return streetModelHost().place("city1-detail-parking-meter", B, x, z); }
+  function bikeRack(B, x, z, n) { for(var i=0;i<n;i++)block(x+i*.7-.06,x+i*.7+.06,z-.4,z+.4);return streetModelHost().place("city1-detail-three-bike-rack", B, x, z, n); }
+  function bike(B,x,z,col){block(x-.22,x+.22,z-.88,z+.88);return globalThis.ConveyorDetailModels.create("city1-bicycle",{circYZ,THREE,HIDE,PI,lineMat,styleMesh,scene,bx},[B,x,z,col]);}
+  function cone3(B, x, z) { block(x-.275,x+.275,z-.275,z+.275);return streetModelHost().place("city1-detail-traffic-cone", B, x, z); }
+  function phoneBooth(B, x, z) { block(x-.525,x+.525,z-.525,z+.525);return streetModelHost().place("city1-detail-phone-booth", B, x, z); }
 
   // ---------------- the club inside ----------------
 
@@ -3624,7 +3664,8 @@
   window.ConveyorA2DinerFurnitureInstance=window.ConveyorA2FurnishedDiner.install({THREE:THREE,lot:lot});
   window.ConveyorA2FinalToneInstance=window.ConveyorA2FinalDinerTone.install({lot:lot});
   dinerSeating=window.ConveyorModels.automatonDinerFurnishings.createSeating();
-  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService=window.ConveyorDinerService.install({THREE:THREE,lot:lot,hotel:r006Host.hotel,furniture:window.ConveyorA2DinerFurnitureInstance.model,seating:dinerSeating,playerStepClear:(x,z,nx,nz)=>clearOfPlayer(lot,x,z,nx,nz,.39),doorOpen:()=>r006Host.dinerWeather.openness(),guestCandidates:()=>lot.wanderers.filter(w=>popSlots['club-lot'].includes(w.g)),notify:function(msg){if(dinerAudible()){toast(msg,5);if(msg.startsWith('WAITRESS · '))dinerSpeak(msg.slice(11));}},conversation:openDinerMenu,conversationOpen:dinerMenuOpen,social:openDinerSocial,socialNotice:msg=>{if(dinerAudible())toast(msg,5);},ding:function(){if(dinerAudible())snd('dinerDing');}});
+  dinerService.collisionActors().forEach(g=>registerActor(lot.scene,g,.39));
   // R162: the compact entry is now owned by the recovery host; do not mount the legacy staff-room overlay.
 
   humanCalendar.setHour(curTod(0)*24);
