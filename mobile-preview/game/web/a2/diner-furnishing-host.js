@@ -139,8 +139,32 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   box(g,'mouth grille',0,1.17,.169,.19,.035,.02,'dark');
   if(chef){box(g,'chef hat band',0,1.46,0,.43,.13,.34,'white');box(g,'chef toque',0,1.63,0,.48,.24,.39,'cream');}
   else{box(g,'waitress cap',0,1.47,0,.43,.14,.33,'burgundy');box(g,'cap trim',0,1.43,.17,.43,.045,.02,'cream');box(g,'name badge',.14,.91,.20,.17,.08,.02,'brass');}
-  return {g,legs,arms};}
+  const head=new T.Group();head.name='articulated head';head.position.set(0,1.10,0);g.add(head);
+  for(const m of [...g.children])if(['head','eyes','mouth grille','chef hat band','chef toque','waitress cap','cap trim'].includes(m.name)){m.position.y-=1.10;head.add(m);}
+  return {g,legs,arms,head};}
  const waitress=robot('DINER WAITRESS BOT','burgundy',false),chef=robot('DINER CHEF BOT','teal',true);
+ // R203: observable kitchen work, using the actual order queue.
+ const rail=new T.Group();rail.name='CHEF ORDER TICKET RAIL';rail.position.set(12.65,1.80,-14.63);root.add(rail);
+ box(rail,'stainless ticket rail',0,0,0,3.65,.075,.09,'steel');for(const x of [-1.76,1.76])box(rail,'rail wall bracket',x,0,-.52,.075,.075,1.04,'steel');
+ const tickets=new Map(),unposted=[];let ticketPosting=0,chefTask='idle',idleAt=0,idleMode='rest',idleUntil=0;
+ function makeTicket(r){const c=document.createElement('canvas');c.width=128;c.height=192;const ctx=c.getContext('2d');ctx.fillStyle='#fff0ce';ctx.fillRect(0,0,128,192);ctx.fillStyle='#342b26';ctx.textAlign='center';ctx.font='bold 22px monospace';ctx.fillText('#'+r.id,64,30);ctx.font='bold 15px monospace';for(const [i,t] of (r.kind==='burger'?['BURGER','FRIES','SODA']:['SOUP','TOAST','SODA']).entries())ctx.fillText(t,64,66+i*29);ctx.fillRect(12,44,104,2);const m=new T.Mesh(new T.PlaneGeometry(.31,.43),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));m.name='KITCHEN TICKET '+r.id;return m;}
+ function ticketSlot(){const used=new Set([...tickets.values()].map(m=>m.userData.slot));for(let i=0;i<8;i++)if(!used.has(i))return i;return -1;}
+ function ticketX(slot){return 12.65-1.47+slot*.42;}
+ function postTicket(r){const slot=ticketSlot();if(slot<0)return false;const m=makeTicket(r);m.userData.slot=slot;m.position.set(ticketX(slot)-12.65,-.205,.065);rail.add(m);tickets.set(r.id,m);r.submitted=true;return true;}
+ function removeTicket(id){const m=tickets.get(id);if(m){rail.remove(m);m.material.map.dispose();m.material.dispose();m.geometry.dispose();tickets.delete(id);}}
+ // Radio is deliberately a silent prop: the district Mixcloud remains the only music source.
+ const radio=new T.Group();radio.name='CHEF FM RADIO';radio.position.set(10.48,1.48,-14.57);root.add(radio);
+ box(root,'radio shelf',10.48,1.30,-14.57,1.28,.09,.48,'steel');for(const x of [10.08,10.88])box(root,'radio shelf support',x,1.185,-14.69,.06,.22,.20,'steel');
+ box(radio,'radio cabinet',0,0,0,1.10,.32,.32,'dark');for(const x of [-.36,.36]){const m=new T.Mesh(new T.CylinderGeometry(.123,.123,.035,16),mats.black);m.rotation.x=Math.PI/2;m.position.set(x,0,.177);radio.add(m);box(radio,'speaker grille',x,0,.20,.17,.025,.012,'steel');}
+ box(radio,'FM dial',0,.055,.18,.35,.105,.025,'cream');const needle=box(radio,'tuning needle',0,.055,.199,.018,.075,.012,'red');box(radio,'tune knob',.08,-.095,.185,.075,.06,.045,'brass');box(radio,'radio handle',0,.22,0,.54,.055,.06,'steel');for(const x of [-.24,.24])box(radio,'handle mount',x,.175,0,.055,.12,.06,'steel');const antenna=box(radio,'antenna',-.47,.40,-.08,.025,.65,.025,'steel');antenna.rotation.z=.20;
+ const grillFood=new T.Group();grillFood.name='CHEF GRILL BURGER';grillFood.position.set(12.67,1.17,-14.91);root.add(grillFood);
+ const patty=new T.Mesh(new T.CylinderGeometry(.17,.17,.065,12),mats.patty);patty.position.y=.045;grillFood.add(patty);const bun=new T.Mesh(new T.CylinderGeometry(.19,.19,.085,12),mats.bun);bun.position.set(-.42,.045,.02);grillFood.add(bun);grillFood.visible=false;
+ const pot=new T.Group();pot.name='CHEF SOUP POT';pot.position.set(13.23,1.20,-14.74);root.add(pot);const potBody=new T.Mesh(new T.CylinderGeometry(.28,.23,.27,12),mats.steel);pot.add(potBody);const liquid=new T.Mesh(new T.CylinderGeometry(.254,.254,.025,12),mats.soup);liquid.position.y=.14;pot.add(liquid);for(const x of [-.31,.31])box(pot,'pot handle',x,.04,0,.13,.06,.14,'dark');
+ const soupBowl=new T.Mesh(new T.CylinderGeometry(.16,.12,.105,12),mats.cream);soupBowl.name='SOUP PREPARATION BOWL';soupBowl.position.set(12.74,1.18,-14.59);root.add(soupBowl);soupBowl.visible=false;const bowlLiquid=new T.Mesh(new T.CylinderGeometry(.145,.145,.02,12),mats.soup);bowlLiquid.position.y=.055;soupBowl.add(bowlLiquid);bowlLiquid.scale.setScalar(.01);
+ const pour=box(root,'visible soup stream',12.74,1.40,-14.59,.035,.28,.035,'soup');pour.visible=false;
+ const tool=new T.Group();tool.name='CHEF COOKING UTENSIL';chef.arms[1].add(tool);tool.position.set(0,-.45,.07);box(tool,'utensil handle',0,-.10,0,.035,.23,.035,'steel');const spatula=box(tool,'spatula blade',0,-.24,0,.15,.13,.025,'steel');const ladle=new T.Mesh(new T.SphereGeometry(.08,10,6),mats.steel);ladle.scale.set(1,.4,1);ladle.position.y=-.24;tool.add(ladle);tool.visible=false;
+ const handPaper=new T.Group();handPaper.name='ORDER HANDOFF PAPER';waitress.arms[0].add(handPaper);handPaper.position.set(0,-.49,.08);box(handPaper,'receipt',0,0,0,.13,.21,.012,'cream');handPaper.visible=false;
+ const chefPaper=new T.Group();chefPaper.name='CHEF HELD TICKET';chef.arms[0].add(chefPaper);chefPaper.position.set(0,-.49,.08);box(chefPaper,'receipt',0,0,0,.13,.21,.012,'cream');chefPaper.visible=false;
  const broom=new T.Group();broom.name='WAITRESS BROOM';waitress.arms[1].add(broom);broom.position.set(0,-.43,.10);box(broom,'broom handle',0,-.20,0,.035,1.10,.035,'wood');box(broom,'broom bristles',0,-.80,0,.29,.16,.09,'brass');broom.visible=false;
  // R200: personal breaks use the actual staff model and the public doorway.
  const cigarette=new T.Group();cigarette.name='WAITRESS CIGARETTE';waitress.arms[1].add(cigarette);cigarette.position.set(0,-.46,.11);
@@ -156,7 +180,10 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  }
  function shooCat(){if(!catVisit||catVisit.phase!=='inside'||clock<catVisit.until)return false;const p=catVisit.cat.g.position;if(!walkTo(p.x,p.z-.65,'cat-at'))return false;job={type:'cat'};staffState('cat-walk');broom.visible=true;return true;}
 
- function pose(bot,t,walking,carry){bot.legs.forEach((m,i)=>m.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0);bot.arms.forEach((m,i)=>m.rotation.x=carry?-1.40:walking?Math.sin(t*9+i*Math.PI+Math.PI)*.22:0);}
+ function pose(bot,t,walking,carry){bot.head.rotation.set(0,0,0);bot.g.position.y=0;bot.legs.forEach((m,i)=>m.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0);bot.arms.forEach((m,i)=>{m.scale.set(1,1,1);m.rotation.set(carry?-1.40:walking?Math.sin(t*9+i*Math.PI+Math.PI)*.22:0,0,0);});}
+ // Aim the actual articulated arm at a kitchen object. Limit telescoping on this simple robot rig.
+ function reach(bot,i,x,y,z){const arm=bot.arms[i],v=bot.g.worldToLocal(new T.Vector3(x,y,z)).sub(arm.position),d=v.length();if(d<.001)return;arm.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),v.normalize());arm.scale.y=Math.max(.65,Math.min(1.70,d/.45));}
+
  // One physical tray per order, with distinguishable food models.
  const tray=new T.Group();tray.name='DINER FOOD TRAY';root.add(tray);tray.visible=false;
  box(tray,'tray-base',0,0,0,.66,.05,.43,'burgundy');for(const s of [-1,1]){box(tray,'tray-rim',s*.318,.035,0,.025,.045,.43,'brass');box(tray,'tray-rim',0,.035,s*.203,.66,.045,.025,'brass');}
@@ -254,7 +281,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  let phase='idle',order=null,route=[],after='',clock=0,consumed=0,meal=null,tableSeat=null,returnCount=[0,0],doorAngle=0;
  let staff='boot',job=null,cooking=null,elapsed=0,orderSeq=0,round=false,holdUntil=0,cleanedCounter=0,cleanedTables=0;
  let arrivalSeq=0,playerVisit=null,orderQuestions=0,lastQuestion=-Infinity,observedSeat=null;
- const PREP_SECONDS=180, CHEF_GRILL=-13.9, CHEF_PASS=-11.42, HANDOFF_BASE=5, HANDOFF_PER_MEAL=3;
+ const PREP_SECONDS=180, CHEF_GRILL=-14.08, CHEF_PASS=-11.42, HANDOFF_BASE=5, HANDOFF_PER_MEAL=3;
  let handoffCount=0;
  function insideDiner(p){return p&&p.x>4&&p.x<21.4&&p.z>-10.8&&p.z<3.30;}
  function observePlayer(active,p){if(active&&insideDiner(p)){if(!playerVisit)playerVisit={arrival:++arrivalSeq,served:playerOrders().length>0||phase!=='idle',retry:0};}else playerVisit=null;}
@@ -288,7 +315,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   }return null;
  }
  const pass=[12.7,-9.86],counter=[12.7,-3.18],kitchen=[16.2,-12.1],doorIn=[16.2,-11.35],doorOut=[16.2,-9.78];
- waitress.g.position.set(kitchen[0],0,kitchen[1]);chef.g.position.set(12.7,0,-13.9);
+ waitress.g.position.set(kitchen[0],0,kitchen[1]);chef.g.position.set(12.7,0,CHEF_GRILL);
  let staffBlocked=0,staffReplanAt=0;
  function move(points,next){route=points.map(p=>p.slice());after=next;staffBlocked=0;staffReplanAt=clock;}
  function state(p){phase=p;}
@@ -339,13 +366,20 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   const prev=new Int32Array(N).fill(-2),q=[start];prev[start]=-1;
   for(let n=0;n<q.length&&prev[end]===-2;n++){const k=q[n],i=k%W,j=Math.floor(k/W);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const a=i+di,b=j+dj,v=a+b*W;if(a<0||a>=W||b<0||b>=H||prev[v]!==-2||!valid(v)||!staffSegment(xy(k),xy(v)))continue;prev[v]=k;q.push(v);}}
   if(prev[end]===-2)return null;const out=[];for(let k=end;k!==-1;k=prev[k])out.push(xy(k));out.reverse();if(clear(...to))out.push(to);return staffSmooth(from,out);}
- function walkTo(x,z,next){const points=pathTo(x,z);if(!points)return false;move(points,next);return true;}
+ // The service pass has three approach positions. A player watching the chef
+ // from the center must not prevent the waitress from approaching the window.
+ function planPass(){const g=waitress.g.position,from=[g.x,g.z],bodies=navigationBodies(waitress.g);for(const to of [pass,[11.65,pass[1]],[13.75,pass[1]]]){if(!clear(...to)||!bodySegment(to,to,bodies))continue;
+   if(staffSegment(from,to)&&bodySegment(from,to,bodies))return [to];
+   const mid=[12.7,g.z];if(g.x>10.25&&g.x<15.15&&g.z< -3&&staffSegment(from,mid)&&staffSegment(mid,to)&&bodySegment(from,mid,bodies)&&bodySegment(mid,to,bodies))return [mid,to];
+   const points=guestPath(from,to,bodies);if(points&&Math.hypot(points.at(-1)[0]-to[0],points.at(-1)[1]-to[1])<.02)return points;
+  }return null;}
+ function walkTo(x,z,next){const isPass=next==='handoff-at'||next==='waiting-pass',points=isPass?planPass():pathTo(x,z);if(!points)return false;move(points,next);return true;}
  function goHome(){if(walkTo(...counter,'home'))staffState('homeward');else staffState('home-blocked');}
  function goOut(){move([doorIn,doorOut,pass,[12.7,-7.7],counter],'home');}goOut();
  function dirtyTables(seat){return [...parked].filter(([id,r])=>id!==seat?.seat.id&&!seating?.occupied(id)&&!r.locked&&clock-r.since>=(r.type==='ready-table'?600:8));}
  function cleanCounter(i,r){const p=slots[i];if(!walkTo(p.staffX??p.x,p.returnOnly?p.z:-3.35,'clean-at'))return false;r.locked=true;job={type:'clean-counter',id:i,rec:r};staffState('clean-walk');return true;}
  function cleanTable(id,r){const s=r.seat,g=r.group;const pt=g.id==='window-counter'?[s.x,.95]:[8.75,g.centreZ-10.8];if(!walkTo(...pt,'clean-at'))return false;r.locked=true;job={type:'clean-table',id,rec:r};staffState('clean-walk');return true;}
- function startCooking(){if(cooking||job?.type==='order'||job?.type==='handoff'||!pending.length||!pending[0].submitted||Math.abs(chef.g.position.z-CHEF_GRILL)>.005)return;const slot=freeSlot();if(slot<0)return;const req=pending.shift(),m={kind:req.kind,main:req.kind==='burger'?3:1,side:req.kind==='burger'?2:1,sips:3,orderedBy:req.guest||'player',orderId:req.id};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;cooking={type:'order',slot,id:req.id,kind:req.kind,guest:req.guest,origin:req.origin,meal:m,model,prep:0};}
+ function startCooking(){if(cooking||unposted.length||job?.type==='order'||job?.type==='handoff'||!pending.length||!pending[0].submitted||Math.abs(chef.g.position.z-CHEF_GRILL)>.005)return;const slot=freeSlot();if(slot<0)return;const req=pending.shift(),m={kind:req.kind,main:req.kind==='burger'?3:1,side:req.kind==='burger'?2:1,sips:3,orderedBy:req.guest||'player',orderId:req.id};const model=cloneMeal(m,'DINER ORDER '+req.id);model.visible=false;cooking={type:'order',slot,id:req.id,kind:req.kind,guest:req.guest,origin:req.origin,meal:m,model,prep:0};}
  function visitCandidate(seat){const list=visitors.filter(v=>v.state==='waiting-order'&&v.sitting).map(v=>({customer:v.id,arrival:v.arrival,seat:v.seat,group:v.group,visitor:v}));if(playerVisit&&!playerVisit.served&&seat&&clock>=playerVisit.retry&&orderCount()<8)list.push({customer:'player',arrival:playerVisit.arrival,seat:seat.seat,group:seat.group,session:playerVisit});const arriving=visitors.filter(v=>v.state==='to-seat'&&v.arrival!==null).reduce((a,v)=>Math.min(a,v.arrival),Infinity);return list.filter(v=>v.arrival<arriving).sort((a,b)=>a.arrival-b.arrival);}
  function visitValid(j,seat){return j.customer==='player'?playerVisit===j.session&&!j.session.served&&seat?.seat.id===j.seat.id:j.visitor.state==='waiting-order'&&j.visitor.sitting&&visitors.includes(j.visitor);}
  const breakEntry=[16,2.35];
@@ -377,7 +411,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(clock>=nextBreak&&!playerVisit&&!visitors.length&&!pending.length&&!cooking&&![...counterTrays.values()].some(r=>r.type==='ready'||r.type==='dirty')&&!dirtyTables(seat).length&&!catVisit&&beginBreak(false))return;
   for(const [i,r] of counterTrays)if(r.type==='dirty'&&!r.locked&&clock-r.since>=6&&cleanCounter(i,r))return;
   if(cooking&&cooking.prep>=PREP_SECONDS){if(walkTo(...pass,'waiting-pass')){job=cooking;cooking=null;staffState('walking-pass');return;}}
-  if(pending.some(r=>!r.submitted)&&(!cooking||cooking.prep<PREP_SECONDS)&&Math.abs(chef.g.position.z-CHEF_GRILL)<.005){if(walkTo(...pass,'handoff-at')){job={type:'handoff',ids:pending.filter(r=>!r.submitted).map(r=>r.id),talk:0};staffState('handoff-walk');return;}}
+  if(!unposted.length&&pending.some(r=>!r.submitted)&&(!cooking||cooking.prep<PREP_SECONDS)&&Math.abs(chef.g.position.z-CHEF_GRILL)<.005){if(walkTo(...pass,'handoff-at')){job={type:'handoff',ids:pending.filter(r=>!r.submitted).map(r=>r.id),talk:0};staffState('handoff-walk');return;}}
   if(orderCount()<8)for(const v of visitCandidate(seat)){if(walkTo(...seatApproach(v.seat,v.group),'visit-at')){job={...v,type:'visit'};staffState('visit-walk');return;}}
 
   if(shooCat())return;const dirty=dirtyTables(seat);if(!dirty.length){round=false;return;}
@@ -415,7 +449,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   else if(after==='visit-at'){if(!visitValid(job,seat)){job=null;goHome();return;}face(waitress,job.seat.x,job.seat.z);staffState('taking-order');if(job.customer==='player')notify('WAITRESS · HELLO! WHAT CAN I GET YOU TODAY?');}
   else if(after==='cat-at'){staffState('cat-shoo');if(catVisit)face(waitress,catVisit.cat.g.position.x,catVisit.cat.g.position.z);notify('WAITRESS · Shoo! Out you go!');}
   else if(after==='handoff-at'){staffState('handoff-call');face(waitress,12.7,CHEF_GRILL);}
-  else if(after==='waiting-pass'){staffState('waiting-pass');waitress.g.rotation.y=Math.PI;}
+  else if(after==='waiting-pass'){staffState('waiting-pass');face(waitress,12.7,-10.85);}
   else if(after==='ready-table'){staffState('serving-table');face(waitress,job.delivery.seat.x,tablePose(job.delivery.seat,job.delivery.group).z);}
   else if(after==='ready-counter'){if(job.origin&&deliverySeat(job,seat)&&!job.counterFallback){job.counterFallback=true;const dest=deliverySeat(job,seat);if(walkTo(...seatApproach(dest.seat,dest.group),'ready-table')){job.delivery=dest;return;}}const p=slots[job.slot];place(job.model,p.x,1.18,p.z);counterTrays.set(job.slot,{model:job.model,meal:job.meal,type:'ready',id:job.id,guest:job.guest});notify('WAITRESS · ORDER '+job.id+' IS UP!'+(job.guest?'':' COLLECT YOUR TRAY AT THE COUNTER.'));ding();job=null;staffState('idle');holdUntil=clock+1.5;waitress.g.rotation.y=0;}
   else if(after==='clean-at'){if(job.type==='clean-table'&&(seat?.seat.id===job.id||seating?.occupied(job.id))){job.rec.locked=false;job=null;goHome();return;}face(waitress,job.rec.model.position.x,job.rec.model.position.z);staffState('clean-pick');}
@@ -424,7 +458,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    // back behind the horseshoe after each table. New counter mess or orders interrupt it.
    if(table&&round&&!pending.length&&!cooking&&!visitCandidate(seat).length&&![...counterTrays.values()].some(r=>r.type==='dirty')){for(const [id,r] of dirtyTables(seat))if(cleanTable(id,r))return;}goHome();}}
  function frame(dt,active,camera,seat,thirdPose,realDt=dt){clock+=realDt;elapsed+=dt;observePlayer(active,thirdPose);observedSeat=active?seat:null;if(active)socialFrame(seat);let walking=false;
-  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!actorStep(waitress.g,g.x,g.z,nx,nz)){staffBlocked+=dt;if(staffBlocked>=1.2&&clock>=staffReplanAt){staffReplanAt=clock+2;const alt=guestPath([g.x,g.z],route.at(-1),navigationBodies(waitress.g));if(alt)route=alt;}break;}staffBlocked=0;if((staff==='break-cross'||staff==='break-return')&&(!guestClear(nx,nz)||((Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)&&doorOpen()<.82)))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
+  if(route.length){const g=waitress.g.position;let budget=dt*1.65,heading=null;while(route.length&&budget>0){const p=route[0],dx=p[0]-g.x,dz=p[1]-g.z,d=Math.hypot(dx,dz);if(d<1e-6){route.shift();continue;}const step=Math.min(d,budget),nx=g.x+dx/d*step,nz=g.z+dz/d*step;if(!actorStep(waitress.g,g.x,g.z,nx,nz)){staffBlocked+=dt;if(staffBlocked>=1.2&&clock>=staffReplanAt){staffReplanAt=clock+2;const alt=['handoff-at','waiting-pass'].includes(after)?planPass():guestPath([g.x,g.z],route.at(-1),navigationBodies(waitress.g));if(alt)route=alt;}break;}staffBlocked=0;if((staff==='break-cross'||staff==='break-return')&&(!guestClear(nx,nz)||((Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)&&doorOpen()<.82)))break;heading=Math.atan2(dx,dz);walking=true;g.x=nx;g.z=nz;budget-=step;if(d-step<1e-6){g.x=p[0];g.z=p[1];route.shift();}}
    if(heading!==null){const yaw=waitress.g.rotation.y,delta=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));waitress.g.rotation.y=yaw+delta*(1-Math.exp(-dt*12));}
    if(!route.length)finishRoute(seat);}
   const g=waitress.g.position,nearDoor=Math.abs(g.x-16.2)<.75&&Math.abs(g.z+10.7)<1.50;
@@ -440,29 +474,49 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
    else if(!visitValid(job,seat)){job=null;goHome();}else if(elapsed>=2){const id=request(job.visitor.kind,job.customer,{seat:job.seat,group:job.group});if(id){job.visitor.orderId=id;job.visitor.state='waiting';}job=null;goHome();}
   }
   const preparing=cooking||(job?.type==='order'&&['walking-pass','waiting-pass'].includes(staff)?job:null);
-  const chefAtGrill=Math.abs(chef.g.position.z-CHEF_GRILL)<.005;
-  function chefWalk(target){const delta=target-chef.g.position.z;chef.g.rotation.y=delta>=0?0:Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.005,false);return Math.abs(chef.g.position.z-target)<.005;}
-  if(job?.type==='handoff'&&staff==='handoff-walk'&&preparing&&preparing.prep>=PREP_SECONDS){job=null;goHome();}
-  if(job?.type==='handoff'&&staff==='handoff-call'&&preparing&&preparing.prep>=PREP_SECONDS){job=null;goHome();}
+  const chefAtGrill=Math.abs(chef.g.position.z-CHEF_GRILL)<.005&&Math.abs(chef.g.position.x-12.7)<.005;
+  function chefWalk(target,x=12.7,carry=false){const p=chef.g.position,dx=x-p.x,dz=target-p.z,d=Math.hypot(dx,dz);if(d>.005){const step=Math.min(d,dt*1.35);const nx=p.x+dx/d*step,nz=p.z+dz/d*step;if(actorStep(chef.g,p.x,p.z,nx,nz)){chef.g.rotation.y=Math.atan2(dx,dz);p.x=nx;p.z=nz;}}pose(chef,clock,d>.005,carry);return Math.hypot(x-p.x,target-p.z)<.005;}
+  function kitchenGesture(t,kind){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);const cycle=t%11;tool.visible=true;spatula.visible=kind==='burger';ladle.visible=kind==='soup';
+   if(kind==='burger'){chefTask='grilling';grillFood.visible=true;reach(chef,1,12.66+.08*Math.sin(t*2.5),1.30+.06*Math.sin(t*4),-14.65);reach(chef,0,12.27,1.26+.06*Math.sin(t*2.7),-14.60);patty.rotation.x=cycle>4&&cycle<5?Math.PI*Math.sin((cycle-4)*Math.PI):0;patty.position.y=.045+(cycle>4&&cycle<5?.16*Math.sin((cycle-4)*Math.PI):0);chef.head.rotation.x=.10+Math.sin(t*1.3)*.07;chef.head.rotation.z=Math.sin(t*2.7)*.055;}
+   else{chefTask='soup';soupBowl.visible=true;const u=cycle<5?0:Math.min(1,(cycle-5)/2);const pourU=cycle<4?0:cycle<6?(cycle-4)/2:cycle<8?1:Math.max(0,1-(cycle-8)/2);reach(chef,1,13.23-.49*pourU,1.44+.14*Math.sin(Math.PI*pourU),-14.52);reach(chef,0,12.75,1.22,-14.48);ladle.rotation.z=cycle>5&&cycle<8?.65:0;pour.visible=cycle>6&&cycle<7.5;bowlLiquid.scale.setScalar(Math.max(.01,Math.min(1,t/90+u*.14)));chef.head.rotation.x=.12;}
+  }
+  function idleChef(){if(clock>=idleUntil){idleMode=idleMode==='tune'?'dance':idleMode==='dance'?'rest':'tune';idleAt=clock;idleUntil=clock+(idleMode==='tune'?5.0:idleMode==='dance'?8+Math.random()*12:5+Math.random()*8);}
+   const t=clock-idleAt;chefTask=idleMode==='tune'?'radio':idleMode==='dance'?'dancing':'idle';
+   if(idleMode==='tune'){if(!chefWalk(CHEF_GRILL,10.74))return;face(chef,10.48,-14.57);pose(chef,clock,false,false);reach(chef,0,10.56+.025*Math.sin(t*6),1.385,-14.385);chef.head.rotation.y=.12*Math.sin(t*2);needle.position.x=.11*Math.sin(t*3);}
+   else{if(!chefAtGrill&&!chefWalk(CHEF_GRILL))return;chef.g.rotation.y=idleMode==='dance'?Math.PI+Math.sin(t*2)*.22:Math.PI;pose(chef,clock,false,false);if(idleMode==='dance'){chef.head.rotation.z=Math.sin(t*4)*.13;chef.head.rotation.x=.09*Math.sin(t*8);chef.arms.forEach((a,i)=>{a.rotation.x=-.28+Math.sin(t*4+i*Math.PI)*.34;a.rotation.z=(i?1:-1)*.12;});chef.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*4+i*Math.PI)*.12);chef.g.position.y=.026*(1+Math.sin(t*8));}}
+  }
+  tool.visible=false;pour.visible=false;grillFood.visible=!!(preparing&&preparing.prep>0&&(!preparing.finish||preparing.finish<1.95)&&preparing.kind==='burger');soupBowl.visible=!!(preparing&&preparing.prep>0&&(!preparing.finish||preparing.finish<1.95)&&preparing.kind==='soup');handPaper.visible=false;chefPaper.visible=false;chef.arms.forEach(a=>a.rotation.z=0);waitress.arms.forEach(a=>a.rotation.z=0);
+  if(job?.type==='handoff'&&['handoff-walk','handoff-call'].includes(staff)&&preparing&&preparing.prep>=PREP_SECONDS){job=null;goHome();}
   if(job?.type==='handoff'&&staff==='handoff-call'){
+   chefTask='called to pass';handPaper.visible=true;
    if(chefWalk(CHEF_PASS)){face(chef,g.x,g.z);face(waitress,chef.g.position.x,chef.g.position.z);staffState('handoff-talk');}
   }else if(job?.type==='handoff'&&staff==='handoff-talk'){
-   face(chef,g.x,g.z);pose(chef,clock,false,false);chef.arms[0].rotation.x=-.48-Math.sin(job.talk*3)*.22;
+   chefTask='talking';face(chef,g.x,g.z);pose(chef,clock,false,false);const duration=HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length;const exchange=job.talk>=duration-1.6;chef.head.rotation.x=.13*Math.sin(job.talk*3);chef.head.rotation.y=.11*Math.sin(job.talk*1.7);chef.arms[0].rotation.x=exchange?-1.35:-.48-Math.sin(job.talk*3)*.22;handPaper.visible=!exchange;chefPaper.visible=exchange;
    job.talk+=realDt;
-   if(job.talk>=HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length){for(const r of pending)if(job.ids.includes(r.id))r.submitted=true;handoffCount++;job=null;goHome();}
-  }else if(!chefAtGrill&&(!preparing||preparing.prep<PREP_SECONDS)&&!(job?.type==='order'&&staff==='pass-ready')){chefWalk(CHEF_GRILL);}
-  else if(preparing){preparing.prep+=realDt;const t=preparing.prep;
-   if(t<180){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);chef.arms[0].rotation.x=-.8+Math.sin(clock*5)*.4;chef.arms[1].rotation.x=-.9;}
-   else if(t<182){chef.g.rotation.y=0;chef.g.position.z=-13.9+(t-180)*1.24;pose(chef,clock,true,true);preparing.model.visible=true;place(preparing.model,12.7,1.02,chef.g.position.z+.37);}
-   else{chef.g.position.z=-11.42;chef.g.rotation.y=0;pose(chef,clock,false,true);preparing.model.visible=true;const u=Math.min(1,(t-182)/.6);place(preparing.model,12.7,1.02+.22*u,-11.05+.20*u);}
-   if(preparing===job&&staff==='waiting-pass'&&t>=182.6&&elapsed>.3){staffState('pass-ready');place(preparing.model,12.7,1.24,-10.85);}
-  }else if(job?.type==='order'&&staff==='pass-ready'){place(job.model,12.7,1.24-.22*Math.min(1,elapsed/.85),-10.85+.62*Math.min(1,elapsed/.85));if(elapsed>.85){routeDelivery(observedSeat);}}
-  else{const delta=-13.9-chef.g.position.z;chef.g.rotation.y=Math.PI;chef.g.position.z+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.35);pose(chef,clock,Math.abs(delta)>.03,false);chef.arms[0].rotation.x=-.65+Math.sin(clock*2)*.15;}
+   if(job.talk>=duration){for(const r of pending)if(job.ids.includes(r.id)&&!r.submitted)unposted.push(r);ticketPosting=0;handoffCount++;job=null;goHome();}
+  }else if(unposted.length){chefTask='posting ticket';chefPaper.visible=true;
+   const req=unposted[0],slot=ticketSlot(),x=ticketX(slot);if(!pending.includes(req)){unposted.shift();ticketPosting=0;}else if(slot>=0&&chefWalk(CHEF_GRILL,x)){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);reach(chef,0,x,1.60,-14.565);chef.head.rotation.x=-.12;ticketPosting+=realDt;if(ticketPosting>=1.15&&postTicket(req)){unposted.shift();ticketPosting=0;}}
+  }else if(job?.type==='order'&&staff==='pass-ready'){chefTask='returning';const u=Math.min(1,elapsed/.85);face(waitress,12.7,-10.85);const held=new T.Vector3(0,1.02,.37).applyQuaternion(waitress.g.quaternion).add(g);place(job.model,12.7+(held.x-12.7)*u,1.24+(held.y-1.24)*u,-10.85+(held.z+10.85)*u,waitress.g.rotation.y);if(elapsed>.85){routeDelivery(observedSeat);}chefWalk(CHEF_GRILL);}
+  else if(preparing&&preparing.prep>=PREP_SECONDS){
+   const p=preparing; p.finish??=0;
+   if(p.finish<1.2){chefTask='removing ticket';const ticket=tickets.get(p.id),x=ticket?ticketX(ticket.userData.slot):p.ticketX??12.7;p.ticketX=x;if(chefWalk(CHEF_GRILL,x)){chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);reach(chef,0,x,1.60,-14.565);p.finish+=realDt;chefPaper.visible=p.finish>.55;if(p.finish>.55)removeTicket(p.id);}}
+   else if(p.finish<3.5){chefTask='plating';if(!chefAtGrill)chefWalk(CHEF_GRILL);else{chef.g.rotation.y=Math.PI;pose(chef,clock,false,false);p.finish+=realDt;reach(chef,0,12.9,1.23,-14.58);reach(chef,1,12.45,1.23,-14.58);p.model.visible=true;place(p.model,12.7,1.12,-14.62,Math.PI);renderMeal(p.model,{...p.meal,main:p.finish>=1.95?p.meal.main:0,side:p.finish>=2.60?p.meal.side:0,sips:p.finish>=3.10?p.meal.sips:0});p.model.getObjectByName('meal-drink').visible=p.finish>=3.10;p.model.getObjectByName('meal-soup').visible=p.meal.kind==='soup'&&p.finish>=1.95;}}
+   else if(!p.atPass){chefTask='carrying tray';p.model.visible=true;renderMeal(p.model,p.meal);p.model.getObjectByName('meal-drink').visible=true;const arrived=chefWalk(CHEF_PASS,12.7,true);place(p.model,12.7,1.02,chef.g.position.z+.37);if(arrived){p.atPass=true;p.shelfAt=clock;}}
+   else{chefTask='meal at pass';p.model.visible=true;const u=Math.min(1,(clock-p.shelfAt)/.7);place(p.model,12.7,1.02+.22*u,-11.05+.20*u);chef.g.rotation.y=0;pose(chef,clock,false,u<1);if(u>=1){chefTask='awaiting pickup';if(preparing===job&&staff==='waiting-pass'&&elapsed>.3){staffState('pass-ready');place(p.model,12.7,1.24,-10.85);}}}
+  }else if(preparing&&preparing.prep<PREP_SECONDS&&(preparing.radioUntil||preparing.prep>=(preparing.nextTune??=48+Math.random()*25))){
+   if(!preparing.radioUntil){preparing.radioUntil=clock+6;preparing.nextTune=preparing.prep+48+Math.random()*25;}
+   chefTask='radio while cooking';grillFood.visible=preparing.kind==='burger';soupBowl.visible=preparing.kind==='soup';
+   if(clock>=preparing.radioUntil){preparing.radioUntil=0;chefWalk(CHEF_GRILL);}else if(chefWalk(CHEF_GRILL,10.74)){face(chef,10.48,-14.57);pose(chef,clock,false,false);reach(chef,0,10.56,1.385,-14.385);needle.position.x=.11*Math.sin(clock*3);chef.head.rotation.z=.10*Math.sin(clock*4);}
+  }else if(!chefAtGrill&&(preparing||pending.length||job?.type==='handoff')){chefTask='returning';chefWalk(CHEF_GRILL);}
+  else if(preparing){preparing.prep=Math.min(PREP_SECONDS,preparing.prep+realDt);kitchenGesture(preparing.prep,preparing.kind);}
+  else idleChef();
   if(staff==='cat-shoo'&&elapsed>2){if(catVisit){const p=catVisit.cat.g.position,path=guestPath([p.x,p.z],[16,6.1]);if(path){catVisit.route=path;catVisit.phase='exit';}}broom.visible=false;job=null;goHome();}
   if(staff==='clean-pick'&&elapsed>1){if(job.type==='clean-table'&&(seat?.seat.id===job.id||seating?.occupied(job.id))){job.rec.locked=false;job=null;goHome();}else{const i=0;if(walkTo(9.25,-8.8,'clean-bin')){job.bin=i;if(job.type==='clean-counter')counterTrays.delete(job.id);else parked.delete(job.id);staffState('clean-carry');}else{job.rec.locked=false;job=null;goHome();}}}
   pose(waitress,clock,walking,staff==='delivering'||staff==='serving-table'||staff==='delivery-blocked'||staff==='clean-carry');
-  if(staff==='handoff-call')waitress.arms[0].rotation.x=-.82+Math.sin(clock*4)*.26;
-  if(staff==='handoff-talk'&&job?.type==='handoff')waitress.arms[0].rotation.x=-.48-Math.sin(job.talk*3+Math.PI)*.25;
+  if(staff==='handoff-walk')handPaper.visible=true;
+  if(staff==='pass-ready'&&job?.model){face(waitress,12.7,-10.85);const p=job.model.position;reach(waitress,0,p.x+.23,p.y+.02,p.z);reach(waitress,1,p.x-.23,p.y+.02,p.z);}
+  if(staff==='handoff-call'){face(waitress,chef.g.position.x,chef.g.position.z);waitress.arms[0].rotation.x=-1.85+Math.sin(clock*4)*.32;waitress.head.rotation.x=.08*Math.sin(clock*3);}
+  if(staff==='handoff-talk'&&job?.type==='handoff'){waitress.arms[0].rotation.x=job.talk>=HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length-1.6?-1.35:-.48-Math.sin(job.talk*3+Math.PI)*.25;waitress.head.rotation.x=.13*Math.sin(job.talk*2.7+Math.PI);waitress.head.rotation.y=.10*Math.sin(job.talk*1.8);}
   if(staff==='smoking')breakPose();
   if(staff==='cat-shoo')waitress.arms[1].rotation.x=-.8+Math.sin(clock*10)*.45;
   if(staff==='clean-pick'){waitress.arms.forEach(a=>a.rotation.x=-1.05);}
@@ -619,7 +673,7 @@ let wasRain=false,nextGuest=0,admitted=0;
    }
   }
  }
- function inspect(){return {breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,blocked:v.blocked,frustrated:!!v.frustrated,eatAt:v.eatAt,gesture:v.gesture?{key:v.gesture.key,phase:v.gesture.phase,at:v.gesture.at,duration:v.gesture.duration,servings:v.gesture.servings,item:v.gesture.itemLocal?.toArray()}:null,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
+ function inspect(){return {breaks:{count:breakCount,next:nextBreak,urgent:urgentBreak,current:breakInfo?{forced:breakInfo.forced,started:breakInfo.started,ends:breakInfo.ends,gossipCount:breakInfo.gossipCount,spot:breakInfo.spot}:null},cat:catVisit?{phase:catVisit.phase,position:catVisit.cat.g.position.toArray(),broom:broom.visible}:null,visitors:visitors.map(v=>({id:v.id,state:v.state,arrival:v.arrival,seat:v.seat.id,order:v.orderId,position:v.w.g.position.toArray(),firstSit:v.firstSit,blocked:v.blocked,frustrated:!!v.frustrated,eatAt:v.eatAt,gesture:v.gesture?{key:v.gesture.key,phase:v.gesture.phase,at:v.gesture.at,duration:v.gesture.duration,servings:v.gesture.servings,item:v.gesture.itemLocal?.toArray()}:null,meal:v.food?{...v.food.meal}:null})),clock,phase,order,staff,chef:[chef.g.position.x,chef.g.position.z],handoffCount,kitchen:{task:chefTask,tickets:[...tickets.keys()],unposted:unposted.map(r=>r.id),grill:grillFood.visible,soup:soupBowl.visible,radioNeedle:needle.position.x,ticketSlots:[...tickets.values()].map(m=>m.userData.slot),pour:pour.visible,head:chef.head.rotation.toArray(),waitressHead:waitress.head.rotation.toArray(),paper:handPaper.visible||chefPaper.visible},handoff:job?.type==='handoff'?{ids:[...job.ids],talk:job.talk,duration:HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length}:null,playerOrders:playerOrders(),arrival:playerVisit?.arrival??null,visit:job?.type==='visit'?job.customer:null,cooking:cooking?{id:cooking.id,guest:cooking.guest,prep:cooking.prep}:null,pending:pending.map(r=>({...r})),counterTrays:[...counterTrays].map(([slot,r])=>({slot,type:r.type,id:r.id,meal:{...r.meal},locked:!!r.locked})),cleanedCounter,cleanedTables,round,route:route.length,doorAngle,consumed,meal:meal?{...meal}:null,tableSeat,parked:[...parked].map(([id,r])=>({id,type:r.type,orderId:r.meal.orderId,meal:{...r.meal},position:r.model.position.toArray()})),returnCount:[...returnCount],staffBarrier:lot.solids.includes(oldBarrier),waitress:[waitress.g.position.x,waitress.g.position.z],trayVisible:tray.visible};}
  return {root,jukeboxAudio,frame,targets,talkTarget,inspect,collisionActors:()=>[waitress.g,chef.g],allowsStep,carryPose,overlap,canSeat,carried,surfaceIntent,sit,leave,itemTargets,socialTargets,catFrame,visitorsFrame,doorGuests:()=>[...(breakInfo?[waitress.g.position]:[]),...visitors.map(v=>v.w.g.position),...(catVisit?[catVisit.cat.g.position]:[])]};
 }
 scope.ConveyorDinerService=Object.freeze({install});
