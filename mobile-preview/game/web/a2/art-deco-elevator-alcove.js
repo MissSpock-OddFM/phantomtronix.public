@@ -4,11 +4,12 @@
  */
 (function(scope){
 'use strict';
-const ID='art-deco-elevator-alcove',VERSION='0.5.2';
+const ID='art-deco-elevator-alcove',VERSION='0.5.3';
 const DEFAULT_POSITION=Object.freeze({x:17,y:0,z:-3.2});
 const ENVELOPE=Object.freeze({width:4.13,depth:7.40,height:4.22});
 const FLOORS=Object.freeze([-3,-2,-1,...Array.from({length:23},(_,i)=>i+1)]);
 const LOBBY=FLOORS.indexOf(1);
+const TRAVEL_FLOORS_PER_SECOND=.5, IDLE_FLOORS_PER_SECOND=.5;
 const floorLabel=n=>n<0?'B'+(-n):String(n);
 const FONT={
  '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],'3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],'6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],'9':['111','101','111','001','111'],
@@ -226,11 +227,11 @@ function create(THREE){
   for(const c of controls){
    const occupied=doorwayOccupied(c,x,z);let direction=0;
    if(c.state==='idle'){
-    c.floor+=c.dir*dt*1.35;
+    c.floor+=c.dir*dt*IDLE_FLOORS_PER_SECOND;
     if(c.floor>=FLOORS.length-1){c.floor=FLOORS.length-1;c.dir=-1;}else if(c.floor<=0){c.floor=0;c.dir=1;}
     direction=c.dir;
    }else if(c.state==='called'){
-    if(c.floor>LOBBY){c.floor=Math.max(LOBBY,c.floor-dt*2.7);direction=-1;}else if(c.floor<LOBBY){c.floor=Math.min(LOBBY,c.floor+dt*2.7);direction=1;}
+    if(c.floor>LOBBY){c.floor=Math.max(LOBBY,c.floor-dt*TRAVEL_FLOORS_PER_SECOND);direction=-1;}else if(c.floor<LOBBY){c.floor=Math.min(LOBBY,c.floor+dt*TRAVEL_FLOORS_PER_SECOND);direction=1;}
     c.wait-=dt;
     if(c.floor===LOBBY&&c.wait<=0){c.state='opening';if(onArrival)onArrival(c.bay);}
    }else if(c.state==='opening'){
@@ -242,7 +243,7 @@ function create(THREE){
     // Never transport the player: reopen if anyone is in the cabin or threshold.
     if(occupied)c.state='opening';else{setDoor(c,c.open-dt/1.1);if(c.open===0)c.state='npcTravel';}
    }else if(c.state==='npcTravel'){
-    direction=Math.sign(c.destination-c.floor);c.floor+=direction*Math.min(Math.abs(c.destination-c.floor),dt*2.7);
+    direction=Math.sign(c.destination-c.floor);c.floor+=direction*Math.min(Math.abs(c.destination-c.floor),dt*TRAVEL_FLOORS_PER_SECOND);
     if(c.floor===c.destination)c.state='npcArrived';
    }else if(c.state==='closing'){
     if(occupied)c.state='opening';else{setDoor(c,c.open-dt/1.1);if(c.open===0){c.state='idle';c.dir=1;}}

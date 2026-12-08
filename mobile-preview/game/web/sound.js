@@ -184,7 +184,31 @@
     if (!ctx) return;
     var t = now(); [523, 659, 784, 1047].forEach(function (hz, i) { var o = O('square', hz), g = out(0, 0, true); o.connect(g); env(g, t + i * 0.07, 0.004, 0.12, 0.12); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.2); });
   };
-  S.dinerPhone = function () { if (!ctx) return; var t=now(); [0,.38].forEach(function(d){[460,620].forEach(function(hz){var o=O('sine',hz),g=out(0,0,false);o.connect(g);env(g,t+d,.012,.16,.29);o.start(t+d);o.stop(t+d+.31);});}); };
+  // A mechanical telephone ringer: alternating metal bells struck by a fast clapper.
+  // Cached local synthesis; routed through the existing effects/mute bus.
+  var dinerBellBuffer=null;
+  function makeDinerBell(rate) {
+    var length=Math.ceil(rate*.46),data=new Float32Array(length),peak=0;
+    for(var i=0;i<length;i++){
+      var time=i/rate,v=0;
+      for(var j=0;j<10;j++){
+        var dt=time-j*.043;if(dt<0||dt>.19)continue;
+        var f=j%2?1080:860,attack=Math.min(1,dt/.0018);
+        v+=attack*(Math.sin(2*Math.PI*f*dt)*Math.exp(-dt*47)+.47*Math.sin(2*Math.PI*f*1.52*dt)*Math.exp(-dt*68)+.23*Math.sin(2*Math.PI*f*2.38*dt)*Math.exp(-dt*102)+.12*Math.sin(2*Math.PI*f*3.13*dt)*Math.exp(-dt*145));
+      }
+      data[i]=v*Math.min(1,Math.max(0,(.46-time)/.016));peak=Math.max(peak,Math.abs(data[i]));
+    }
+    if(peak)for(var k=0;k<length;k++)data[k]*=.78/peak;
+    return data;
+  }
+  S.dinerPhone = function (duration) {
+    if(!ctx||ctx.state!=='running')return;
+    if(!dinerBellBuffer){var pcm=makeDinerBell(ctx.sampleRate);dinerBellBuffer=ctx.createBuffer(1,pcm.length,ctx.sampleRate);dinerBellBuffer.getChannelData(0).set(pcm);}
+    var t=now(),d=Math.max(.015,Math.min(.46,Number.isFinite(duration)?duration:.46)),source=ctx.createBufferSource(),g=out(0,0,false),ended=false;
+    source.buffer=dinerBellBuffer;source.connect(g);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.54,t+.004);g.gain.setValueAtTime(.54,t+Math.max(.004,d-.012));g.gain.linearRampToValueAtTime(0,t+d);
+    source.onended=function(){ended=true;source.disconnect();g.disconnect();};source.start(t);source.stop(t+d);
+    return function(){if(ended)return;ended=true;var stop=now();g.gain.cancelScheduledValues(stop);g.gain.setValueAtTime(Math.max(.0001,g.gain.value),stop);g.gain.linearRampToValueAtTime(0,stop+.008);try{source.stop(stop+.009);}catch(e){}};
+  };
   S.dinerDing = function () {
     if (!ctx) return;
     var t=now();[1047,2094,2810].forEach(function(hz,i){var o=O('sine',hz),g=out(0,0,false);o.connect(g);env(g,t,.003,.20/(i+1),.6/(i+1));o.start(t);o.stop(t+.75);});

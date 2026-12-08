@@ -260,6 +260,60 @@ function install(api){
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
  foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,aim:[[9.6,1.4,16.25]],text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
+ // R023: a discreet security office door in the existing black partition.
+ // This is a closed, solid door; the same look-and-use transition as the
+ // Keep Out room avoids disturbing the stair prefab or its collision envelope.
+ const security=api.newLevel({name:'CONVEYOR CLUB · BOUNCER ROOM',W:4.2,D:4.6,
+   bounds:{x0:.25,x1:3.95,z0:.25,z1:4.35},fogNear:18,fogFar:40});
+ security.scene.background=new T.Color(0x101014);
+ function securityBox(name,x0,z0,x1,z1,y,h,col,solid=false){
+  const m=box(security,x0,z0,x1,z1,y,h,col,solid,true);m.name=name;return m;
+ }
+ // An unglamorous staff room, not another public lounge.
+ securityBox('security floor',0,0,4.2,4.6,-.14,.14,0x29272b);
+ securityBox('security ceiling',0,0,4.2,4.6,2.65,.14,0x16161a);
+ securityBox('security west wall',0,0,.18,4.6,0,2.65,0x252329,true);
+ securityBox('security east wall',4.02,0,4.2,4.6,0,2.65,0x252329,true);
+ securityBox('security north wall',.18,0,4.02,.18,0,2.65,0x29272d,true);
+ securityBox('security south wall',.18,4.42,4.02,4.6,0,2.65,0x242228,true);
+ securityBox('security desk',.38,.36,2.47,1.08,0,.86,0x3c302b,true);
+ securityBox('security desk top',.34,.32,2.51,1.12,.86,.07,0x665045);
+ securityBox('security desk screen',.60,.45,1.24,.75,.93,.49,0x17181c);
+ securityBox('security screen glass',.65,.754,1.19,.766,1.00,.34,0x29403c);
+ securityBox('security radio',1.72,.45,2.12,.77,.93,.20,0x24262a);
+ securityBox('security radio face',1.77,.77,2.07,.782,.96,.12,0x555152);
+ securityBox('security chair seat',1.08,1.55,1.64,2.11,.43,.12,0x40353a,true);
+ securityBox('security chair pedestal',1.30,1.77,1.42,1.89,0,.43,0x242529);
+ securityBox('security chair back',1.08,2.02,1.64,2.13,.53,.52,0x40353a);
+ for(let j=0;j<2;j++){
+  const z=.4+j*.65;
+  securityBox('staff locker',3.32,z,3.88,z+.59,0,2.13,0x373a3d,true);
+  securityBox('locker door',3.30,z+.025,3.33,z+.565,.08,1.98,0x45474a);
+  securityBox('locker latch',3.275,z+.43,3.30,z+.48,1.02,.13,0x6a6865);
+ }
+ securityBox('security bench',.30,2.62,.85,3.85,0,.45,0x443a35,true);
+ securityBox('security bench cushion',.28,2.60,.87,3.87,.45,.11,0x4b3b40);
+ securityBox('security wall lamp',2.30,.20,2.94,.28,2.21,.16,0x91806b);
+ securityBox('security inner door',1.55,4.36,2.65,4.415,.025,2.13,0x111115);
+ securityBox('security inner handle',2.43,4.32,2.57,4.36,1.01,.035,0x555358);
+ security.atlasLabels=[{x:2.1,z:4.12,text:'EXIT'},{x:1.4,z:.8,text:'DESK'}];
+ security.interacts.push({x0:1.43,x1:2.77,z0:3.30,z1:4.11,
+  aim:[[2.1,1.37,4.355]],text:'F · OPEN DOOR',once:true,
+  act:()=>api.enter(foyer,7.99,13.89,Math.PI)});
+ // The door is flush on the foyer side of [6.85..9] x [13..13.22].
+ // Nothing projects more than 5 cm into the walkway. No light, sign or
+ // atlas marker; only the ordinary contextual prompt when aimed at it.
+ const stealthDoor=wall(foyer,7.43,13.221,8.55,13.242,.025,2.13,0x0c0c0e,false);
+ stealthDoor.name='bouncer room black door';
+ for(const x of [7.417,8.55]){
+  const seam=wall(foyer,x,13.242,x+.013,13.249,.025,2.142,0x202023,false);seam.name='bouncer door seam';
+ }
+ wall(foyer,7.417,13.242,8.563,13.249,2.155,.012,0x202023,false).name='bouncer door top seam';
+ wall(foyer,8.34,13.244,8.383,13.263,.985,.12,0x1e1e21,false).name='bouncer door handle plate';
+ wall(foyer,8.245,13.258,8.383,13.275,1.035,.025,0x39383c,false).name='bouncer door handle';
+ foyer.interacts.push({x0:7.34,x1:8.64,z0:13.57,z1:14.52,
+  aim:[[7.99,1.38,13.245],[8.31,1.05,13.27]],text:'F · OPEN DOOR',once:true,
+  act:()=>api.enter(security,2.1,3.83,0)});
  // R163: Automaton Diner, two-sided Art Deco entrance. Preserve the
  // exact old leaf anchor for the A2 adapter; hide the opaque surround.
  const legacyDinerSurround=box(lot,14.25,3.23,17.75,3.39,0,3.3,0xd2b88e,false);
@@ -296,21 +350,26 @@ function install(api){
  }
  // R163G: continuous, weather-operated doors, not a scene transition.
  const weatherBarrier=[14.65,17.35,3.30,3.42];
- let doorOpen=1, barrierActive=false;
+ let doorOpen=1, barrierActive=false, latchedOpen=true, entryNear=false;
  const dinerWeather=Object.freeze({
   contains(x,z){return (x>=4&&x<=21.4&&z>=-10.8&&z<=3.2)||(x>=9&&x<=18&&z>=-15.8&&z<=-10.8);},
   sheltered(x,z){return x>=4.22&&x<=21.18&&z>=-10.58&&z<3.2;},
-  frame(dt,bad,x,z,guests=[]){
+  frame(dt,bad,x,z,guests=[],staff={}){
    const nearDoor=(a,b)=>Math.abs(a-16)<2.05&&Math.abs(b-3.36)<2.9;
    const near=nearDoor(x,z)||guests.some(g=>nearDoor(g.x,g.z));
-   const target=!bad||near?1:0;
+   entryNear=near;
+    if(staff.action==='close')latchedOpen=false;
+    else if(staff.action==='open')latchedOpen=true;
+    else if(!bad&&near)latchedOpen=true;
+    // Cat can keep an already-open passage safe, but cannot open it.
+    const target=latchedOpen||near||staff.escort||(staff.crossing&&doorOpen>=.82)?1:0;
    doorOpen=Math.max(0,Math.min(1,doorOpen+Math.sign(target-doorOpen)*Math.min(Math.abs(target-doorOpen),dt*2.5)));
    for(const {leaf,side} of dinerLeaves)leaf.rotation.y=side*Math.PI*.49*doorOpen;
    const block=doorOpen<.82;
    if(block&&!barrierActive){lot.solids.push(weatherBarrier);barrierActive=true;}
    if(!block&&barrierActive){const i=lot.solids.indexOf(weatherBarrier);if(i>=0)lot.solids.splice(i,1);barrierActive=false;}
   },
-  openness(){return doorOpen;}
+  openness(){return doorOpen;},entryOpportunity(){return entryNear;}
  });
  const dinerTheme={face:'#263d40',border:'#e4bb74',inner:'#9e7947',text:'#fff1d0',marquee:true};
  venueSign(lot.scene,'THE AUTOMATON DINER',16,3.77,3.56,5.55,.76,0,dinerTheme).name='diner-exterior-marquee';
@@ -332,7 +391,7 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R162D-doors-and-map',lobby:null,foyer,studio,lot,club,
+  version:'R162D-doors-and-map',lobby:null,foyer,studio,security,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,dinerWeather,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},
