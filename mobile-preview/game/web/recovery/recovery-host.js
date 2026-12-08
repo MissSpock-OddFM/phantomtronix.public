@@ -50,7 +50,7 @@ function makeCartoonStudio(api,foyer,box,sign){
  block(5.08,9.70,6.92,9.77,0,2.36,0x7d555e,false);
  block(5.02,9.65,5.10,9.77,0,2.44,0x3b3445,false);
  block(6.90,9.65,6.98,9.77,0,2.44,0x3b3445,false);
- sign(lv.scene,'BACK TO CLUB',6,2.62,9.61,1.72,Math.PI,'#f1d9a8');
+ sign(lv.scene,'BACK TO TEST HALL',6,2.62,9.61,1.72,Math.PI,'#f1d9a8');
  lv.interacts.push({x0:5.0,x1:7.0,z0:8.5,z1:9.5,aim:[[6,1.4,9.7]],text:'F · RETURN TO ENTRANCE',once:true,act:()=>api.enter(foyer,9.12,16.25,Math.PI/2)});
  const actor=new T.Group();actor.position.set(6,0,4.0);lv.scene.add(actor);
  function layer(w,h,draw){
@@ -259,7 +259,8 @@ function install(api){
  foyer.name='CONVEYOR CLUB · ENTRANCE & COAT CHECK';
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
- foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,aim:[[9.6,1.4,16.25]],text:'F · OPEN DOOR',once:true,act:()=>api.enter(studio,6,9.1,0)});
+ const testWing=scope.ConveyorTestWing.install(api,foyer,studio,box,sign);
+ foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,aim:[[9.6,1.4,16.25]],text:'F · ENTER TEST WING',once:true,act:()=>api.enter(testWing.hall,3,1.4,Math.PI)});
  // R023: a discreet security office door in the existing black partition.
  // This is a closed, solid door; the same look-and-use transition as the
  // Keep Out room avoids disturbing the stair prefab or its collision envelope.
@@ -391,7 +392,7 @@ function install(api){
   go:function(){api.enter(club,32.1,18.4,0);}});
  foyer.r500Height=nav.groundHeight;
  active=Object.freeze({
-  version:'R162D-doors-and-map',lobby:null,foyer,studio,security,lot,club,
+  version:'R162D-doors-and-map',lobby:null,foyer,studio,testWing,security,lot,club,
   hotel:hotelAsset,stair:stairAsset,reception:null,dinerWeather,
   heightAt:function(level,x,z){return level===foyer?nav.groundHeight(x,z):0;},
   animate:function(level,t,x,z){if(level===studio)studio.animate(t,x,z);},

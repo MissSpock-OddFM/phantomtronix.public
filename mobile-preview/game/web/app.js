@@ -1948,7 +1948,7 @@
   function dinerMenuKey(e){var k=e.key.toLowerCase();if(k==='f'||k==='escape'){e.preventDefault();if(!e.repeat&&!dinerFDown){if(k==='f')dinerFDown=true;closeDinerMenu();}}else if(k==='1'||k==='2'){e.preventDefault();if(!e.repeat)chooseDinerMeal(k==='1'?'burger':'soup');}else if(k==='3'){e.preventDefault();if(!e.repeat)askDinerStatus();}else if(k==='tab'){var b=[...dinerDialog.querySelectorAll('button')].filter(x=>!x.closest('[hidden]')),i=b.indexOf(document.activeElement);if((e.shiftKey&&i===0)||(!e.shiftKey&&i===b.length-1)){e.preventDefault();b[e.shiftKey?b.length-1:0].focus();}}else if(k!=='enter'&&k!==' ')e.preventDefault();}
   function dinerAudible(){return level===lot&&me.x>4&&me.x<21.4&&me.z>-10.8&&me.z<3.2;}
   function updateUsePrompt(){
-    curAct=(menuOpen||personalOpen||dinerMenuOpen())?null:selectUseTarget();curAim=null;
+    curAct=(menuOpen||personalOpen||dinerMenuOpen()||r006Host?.testWing?.isOpen())?null:selectUseTarget();curAim=null;
     promptEl.textContent=curAct?curAct.text:'';promptEl.classList.toggle('on',!!curAct);
     if(!useBtn)useBtn=document.getElementById('t-use');
     if(useBtn)useBtn.classList.toggle('lit',!!curAct);
@@ -2019,6 +2019,7 @@
       msg='PERSONAL TERMINAL · ARRIVED';
     }
     var previousLevel = level;
+    r006Host?.testWing?.close();
     clearDinerSeat();
     impactCore.reset(); // never carry airborne player motion across a bus/door
     level = lv; solids = lv.solids;
@@ -2044,6 +2045,7 @@
     }
   }
   addEventListener('keydown', function (e) {
+    if (r006Host?.testWing?.isOpen()) { if(e.key==='Escape'){e.preventDefault();r006Host.testWing.close();} return; }
     if (window.BOOTH && BOOTH.active) return;
     if (mapEditor && !mapEditor.hidden) return;
     if(dinerMenuOpen()){dinerMenuKey(e);return;}
@@ -2095,7 +2097,7 @@
   addEventListener('keyup', function (e) { if(e.key.toLowerCase()==='f')dinerFDown=false; sharedCore.input.release(e.key); });
   addEventListener('blur', function () { dinerFDown=false; sharedCore.input.clear(); vehicleCore.resetPointer(); drag = false; });
   var drag = false, lx = 0, ly = 0, liftPointerStart=null;
-  canvas.addEventListener('pointerdown', function (e) { if ((window.BOOTH && BOOTH.active) || menuOpen || personalOpen || dinerMenuOpen()) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', function (e) { if (r006Host?.testWing?.isOpen() || (window.BOOTH && BOOTH.active) || menuOpen || personalOpen || dinerMenuOpen()) return; drag = true; lx = e.clientX; ly = e.clientY; liftPointerStart=e.button===0?{x:e.clientX,y:e.clientY,moved:false}:null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag) return;
     if(liftPointerStart&&Math.hypot(e.clientX-liftPointerStart.x,e.clientY-liftPointerStart.y)>5)liftPointerStart.moved=true;
@@ -2293,6 +2295,7 @@
   function resetMopedMotion(){ return vehicleCore.reset(); }
   function rideStep(dt){ return vehicleCore.step(dt); }
   function step(dt) {
+    if(r006Host?.testWing?.isOpen()){moving=false;return;}
     if(level===lot&&dinerService?.forcedKitchenExit(dt,me)){moving=true;me.bob+=dt*8;return;}
     if(partsLoft?.frame(clock.elapsedTime,dt,level===lot,me,{available:!personalOpen&&!dinerMenuOpen()&&!dinerSeat&&!vehicleOn()&&!impactCore.active(),notice:toast,clear:(x,z,nx,nz)=>!inSolid(nx,nz,.32,true)&&!carAt(nx,nz,.32)&&actorStepClear(lot,x,z,nx,nz,.32,partsLoft.guard.g),walk:d=>{me.bob+=d*8;}})){moving=true;return;}
     if(personalOpen||dinerMenuOpen()){moving=false;return;}
@@ -3985,7 +3988,7 @@
     return {summon,frame,status};
   })(lot);
   // R006 model registry: retain the genuine original city/jobs/Edsel.
-  var r006Host=window.ConveyorRecovery.install({THREE:THREE,lot:lot,club:club,newLevel:newLevel,enter:enter,vehicleOn:vehicleOn});
+  var r006Host=window.ConveyorRecovery.install({THREE:THREE,lot:lot,club:club,newLevel:newLevel,enter:enter,vehicleOn:vehicleOn,clearInput:()=>{sharedCore.input.clear();endDrag();},focusGame:()=>canvas.focus({preventScroll:true})});
   // A2.007 signed-field-candidate: same original Riverfront scene, independent
   // reversible model adapters, NO second launcher or alternate game level.
   window.ConveyorA2DinerPreview.install({THREE:THREE,lot:lot,club:club,enter:enter,vehicleOn:vehicleOn});
@@ -4037,6 +4040,7 @@
   })();
 
   window.CLUB = {
+    worldBuilderLayout:()=>r006Host.testWing.snapshot(),
     neighborhoodDestinations:function(){return edselNeighborhood.destinations.map(d=>JSON.parse(JSON.stringify(d)));},
     massModelPlacements:function(){getCity();return streetModelHost().snapshot().concat(roofModelHost().snapshot()).concat(buildingModelHost().snapshot()).concat(siteModelHost().snapshot()).concat(interiorModelHost().snapshot()).concat(amusementHost.modelPlacements());},
     streetModelPlacements: function(){ getCity(); return streetModelHost().snapshot(); },
