@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "2276976acb6b8e65b72db64cfc614d5c528912cf9ade25158da173551ece6980",
+    "web/app.js": "ca7d198b65532248713b2d7e2c01241abc2279cd3f2df8743409f70d6a145c18",
     "web/bar-host.js": "cfc9a383e7af7769cc1a8f1ab4d98512e03c388c8075c368a9b55a37390a2445",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -31,13 +31,14 @@
     "web/dj-rotation-ui.js": "8ca794888337434f512ac7d43111822a55c6f4866f908e8c444ed165140cd1d5",
     "web/dj-rotation.css": "69e4bb8037cba59f0d6b34c8f192249fe6e89d61808dd654a403b4081b05a61b",
     "web/dynamic-models.js": "64a9b60ead3548e4ac598bf970aff68b86474421beab4c5e0cffde70d9261d87",
+    "web/edsel-neighborhood.js": "ba24c9c7da50230b4cd43ed57ecc5ff65f9e4cc495d575c1e4098aeef6b1f05a",
     "web/factory-compat.css": "93728f27666a303a465a00a64ddfc149efb9bb98266a6923369f8ec18da9d752",
     "web/fairground-models.js": "fa93bd44e639cb748513fe702f636e9f096c5cc83118df1615f3b15b29011017",
     "web/finance.js": "dc05a3c2b8e5d46bc605223b8360fd5f44b37e652f6bfd8fc23f33dfaab12028",
     "web/fm-radio.js": "950fd4bb53c743f81a47f1c5789bda9a508612e28e9e150bad7e98014246a128",
     "web/human-life-core.js": "aca22ec19e8cf4414c38a2737c6cda2d37c2c76b5626c39a28af47402dc28a59",
     "web/impact-core.js": "39da2cd9c0f7d21edb6b6340873362017c2ed8d6d6a4285aba3a8ce5d27d667d",
-    "web/index.html": "ac55b6c4fe18d646edfe6063e2d3a4ea0b97eb428a844d524d5b3f8b33313a08",
+    "web/index.html": "1b0cf65de95b26cf7f9adb5b44587e59545d24b4524cf23fc53b08e4d0fdcf3a",
     "web/inline-1.css": "d423b2dd24cdd1c6aaea7d7f8568618f17ed6ce9148f3699bd8c0b887fd5c794",
     "web/inline-1.js": "4befdd86597bf652236b2b25061acfce34c7793eda1a82aa95eb64841a2a9b98",
     "web/inline-2.js": "29a88ae05477190da5e1ef2ec7f0b81dd1c24432741fec9aa6d1712feddf6a4b",
@@ -87,5 +88,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.138"
+  "version": "28.3.139"
 }

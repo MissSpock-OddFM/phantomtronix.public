@@ -339,7 +339,7 @@
   var club = newLevel({ name: 'MAIN ROOM', W: W, D: D, skip: 4, bounds: { x0: 1.5, x1: W - 1.5, z0: 7.0, z1: D - 1.2 } });
   var lot = newLevel({ name: 'RIVERFRONT · CLUB PARKING LOT', W: 124, D: 76, mx0: -12, mz0: -46, fogNear: 20, fogFar: 52, bounds: { x0: 5, x1: 37, z0: 5, z1: 19.5 } });
   var yard = lot, OFFX = 0, YX = 40; // the Edsel yard sits on the same street, 40 m east of the club lot
-  lot.zoneName = function (x) { return x < YX ? 'RIVERFRONT · CLUB PARKING LOT' : x < 77 ? 'EDSEL MOTOR WORKS · YARD' : 'RIVER ROAD · EDSEL AVE'; };
+  lot.zoneName = function (x,z) { var destination=edselNeighborhood?.contains(x,z); if(destination)return 'EDSEL AVE · '+destination.name; return x < YX ? 'RIVERFRONT · CLUB PARKING LOT' : x < 77 ? 'EDSEL MOTOR WORKS · YARD' : 'RIVER ROAD · EDSEL AVE'; };
   var level = club, scene = club.scene, solids = club.solids, wanderers = club.wanderers;
   function withLevel(lv, fn) {
     var ps = solids, pc = scene, pd = buildDark, pm = buildMin;
@@ -882,7 +882,7 @@
     return {root,frame,colliders,guard,guests,state:()=>phase};
   }
 
-  var partsLoft;
+  var partsLoft, edselNeighborhood;
   // River Road keeps going east past the plant, then Edsel Ave turns north to the Big City
   withLevel(lot, function () {
     var x, z, sw = [], rd = [];
@@ -893,16 +893,8 @@
     registerActor(scene,partsLoft.guard.g,.53);
     partsLoft.guests.filter(a=>a.g.position.y<1).forEach(a=>registerActor(scene,a.g,.39));
     var pa = []; pa.push(76.2, 0.01, 4.4, 86, 0.01, -2, 76.2, 0.01, 6.4, 86, 0.01, 0); lines(pa, 0x555577);
-    block(76.6, 86, -45, 9);
-    [[-1, 7.5, 7], [-18, 13, 9], [-34, 13, 6]].forEach(function (b) { siteInstancePlace((b[0]===-1?"city1-warehouse-west-north":b[0]===-18?"city1-warehouse-west-center":"city1-warehouse-west-south"),[81.5,0,b[0]],[b],siteModelContext()); });
-    // east side: buildings right down to the river
-    [[16.5, 14.6, 8, 0x8a3b5b], [1, 15, 12, 0x6b3fd1], [-17, 18, 16, 0x4fc3f7], [-34, 14, 22, 0x4fc3f7]].forEach(function (b) {
-      solidBox(108, 0, b[0], 16, b[2], b[1], b[3]); var ew2 = [];
-      for (var yy = 1.2; yy < b[2] - 1; yy += 2.6) for (var zz = b[0] - b[1] / 2 + 0.8; zz < b[0] + b[1] / 2 - 1; zz += 2.0) rectZ(ew2, 99.97, yy, yy + 1.3, zz, zz + 1.0);
-      lines(ew2, 0x3a4a7a);
-    });
-    label('RIVER HOTEL', '#ff4fa6', 4.2, 0.7, 99.95, 6.4, 16.5, false, true).rotation.y = -PI / 2;
-    block(100, 120, -45, 30); block(76, 100, 28.2, 30); block(76, 120, -45, -30);
+    edselNeighborhood=window.ConveyorEdselNeighborhood.install({THREE,lot,block,label});
+    block(76, 100, 28.2, 30); block(76, 120, -45, -30);
     lamp(87.7, 12); lamp(87.7, -8); lamp(98.3, 4); lamp(98.3, -18);
     label('THE BIG CITY ↑', '#ffe03a', 3.4, 0.6, 93, 4.2, 12, true, false);
     cyl(0.05, 0.05, 2.6, 6, 0x8a8aa6, 87.4, 0, 19.3); block(87.3, 87.5, 19.2, 19.4);
@@ -2880,7 +2872,7 @@
     {x:9.5,width:9.5,y:3.43,z:4.23,depth:2.1},
     {x:26.8,width:3.1,y:2.82,z:4.23,depth:2.1}
   ]);}
-  function dinerRainBlocked(x,z){return level===lot&&(!!r006Host?.dinerWeather.contains(x,z)||
+  function dinerRainBlocked(x,z){return level===lot&&(!!edselNeighborhood?.contains(x,z)||!!r006Host?.dinerWeather.contains(x,z)||
     (x>=33&&x<=37&&z>=18.2&&z<=19.8)||hotelCanopies().some(a=>Math.abs(x-a.x)<=a.width/2&&Math.abs(z-a.z)<=a.depth/2));}
   function updatePrecip(isSnow, amount, dt, t) {
     var o = precip(isSnow), sc = level.scene;
@@ -3133,6 +3125,7 @@
       o.river=(o.river||0)*(.035+.12*opening*nearDoor);
       o.traffic=(o.traffic||0)*.05;
     }
+    if(level===lot&&edselNeighborhood?.contains(me.x,me.z)){o.rain*=.12;o.wind=(o.wind||0)*.12;o.traffic=(o.traffic||0)*.18;}
     if (vehicleOn()) { var rpm = Math.abs(vehicleCore.speed()); o.engine = Math.max(o.engine || 0, 0.10 + rpm * 0.018); o.engineSpeed = 1.5 + rpm * 0.9; }
     o.chirps = outside && !dinerSheltered() && dayLight > 0.5 ? 0.004 * (1 - Math.min(1, WX.rain + WX.storm)) : 0;
   }
@@ -4044,6 +4037,7 @@
   })();
 
   window.CLUB = {
+    neighborhoodDestinations:function(){return edselNeighborhood.destinations.map(d=>JSON.parse(JSON.stringify(d)));},
     massModelPlacements:function(){getCity();return streetModelHost().snapshot().concat(roofModelHost().snapshot()).concat(buildingModelHost().snapshot()).concat(siteModelHost().snapshot()).concat(interiorModelHost().snapshot()).concat(amusementHost.modelPlacements());},
     streetModelPlacements: function(){ getCity(); return streetModelHost().snapshot(); },
     streetInstanceEvidence: function(){getCity();return streetModelHost().inspect();},
