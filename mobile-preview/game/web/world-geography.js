@@ -4,7 +4,7 @@
 const G=Object.freeze({cityOffset:Object.freeze([-49,-344]),seam:-112,oldBounds:Object.freeze([-26,120,-112,30]),cityBounds:Object.freeze([0,148,0,232]),avenues:Object.freeze([6,40,74,108,142]),streets:Object.freeze([6,40,74,108,142,176,210]),cemetery:Object.freeze([-26,86,-112,-46]),gates:Object.freeze([{name:'RIVER GATE',x:10,z:-46},{name:'EDSEL GATE',x:52,z:-46},{name:'CITY ALLEY',x:-18,z:-112},{name:'AVENUE GATE',x:86,z:-48},{name:'PLANT GATE',x:78.5,z:-46}].map(Object.freeze)),road:Object.freeze([87,99,-112,-30])});
 function world(region,x,z){return region==='city'?[x+G.cityOffset[0],z+G.cityOffset[1]]:[x,z];}
 function local(region,x,z){return region==='city'?[x-G.cityOffset[0],z-G.cityOffset[1]]:[x,z];}
-function crossing(region,x,z){let p=world(region,x,z),inGate=(p[0]>-19.07&&p[0]<-16.93)||(p[0]>87.33&&p[0]<98.27);if(!inGate)return null; if(region==='old'&&p[1]<G.seam)return {region:'city',position:local('city',...p)};if(region==='city'&&p[1]>G.seam)return {region:'old',position:p};return null;}
+function crossing(region,x,z){let p=world(region,x,z),inGate=(p[0]>-19.10&&p[0]<-16.90)||(p[0]>87.30&&p[0]<98.30);if(!inGate)return null; if(region==='old'&&p[1]<G.seam)return {region:'city',position:local('city',...p)};if(region==='city'&&p[1]>G.seam)return {region:'old',position:p};return null;}
 // Route uses the existing river road, Edsel Avenue and the real city grid.
 // This is an engineering alignment for a future passenger vehicle, NOT an operating timetable.
 const cityStops=Object.freeze([{name:'DOCK',x:91,z:202.7},{name:'POST',x:91,z:108},{name:'MALL',x:57,z:40},{name:'MARKET',x:40,z:176}].map(Object.freeze));
@@ -17,6 +17,51 @@ function atlas(ctx,rect,opts={}){const [rx,ry,rw,rh]=rect, ext=[-49,120,-344,30]
  if(opts.route){ctx.setLineDash([6,5]);path(route,'#e3b65b',2.5);ctx.setLineDash([]);}
  [[35,19],[70,19],world('city',91,202.7)].forEach(v=>mark(...v)); if(opts.labels){text('BIG CITY',25,-290,'#e3edf2');text('CEMETERY',30,-88,'#c7e9be');text('OLD TOWN',33,11,'#e3edf2');}
  return {p,s,ox,oz};}
+// R246: perimeter architecture is built on the existing boundary, never on a parcel.
+function perimeter({T,lv,label},region){
+ const root=new T.Group();root.name=region==='city'?'CITY · SECURE PERIMETER':'OLD TOWN · RIVER AND MUNICIPAL BOUNDARIES';lv.scene.add(root);
+ const batches=new Map();let count=0;
+ function box(x,z,w,d,h,c,y=0){if(w<=0||d<=0)return;const list=batches.get(c)||[];list.push([x,y+h/2,z,w,h,d]);batches.set(c,list);count++;}
+ function segment(axis,k,a,b,style){
+  if(b<=a)return;const at=(u,depth,h,c,y=0,width=.22)=>axis==='x'?box(k,u,depth,width,h,c,y):box(u,k,width,depth,h,c,y);
+  const rail=(depth,h,c,y)=>at((a+b)/2,depth,h,c,y,b-a);
+  const stone=style==='stone',river=style==='river',works=style==='works';
+  const base=stone?0x77716b:river?0x65686c:works?0x6a6661:0x5c6468, metal=river?0x8c9498:works?0x9a8b68:0x7d8788;
+  rail(.28,stone?1.9:river?.42:.56,base,0);rail(.36,.12,0x99938c,stone?1.9:river?.42:.56);
+  if(!stone){const top=river?1.1:2.35;for(let u=a+.22;u<b;u+=river?1.3:2.2){at(u,.16,top,metal,0,.15);if(!river)at(u,.08,top-.52,metal,.52,.06);}
+   for(let y of river?[.62,1.04]:[.72,1.42,2.24])rail(.10,.09,metal,y);
+   if(!river){for(let u=a+.65;u<b;u+=.65)at(u,.06,1.52,metal,.65,.045);}}
+  else for(let u=a+.6;u<b;u+=4.5){at(u,.42,2.18,base,0,.54);at(u,.53,.12,0xa39a8b,2.18,.66);}
+ }
+ function board(text,x,z,ry,w=4.8){box(x,z,.12,.12,2.7,0x77777c);let m=label(text,'#f3d9a1',w,.55,x,2.25,z,false,false);m.rotation.y=ry;root.add(m);}
+ function barricade(axis,k,u){const along=axis==='x';const put=(off,depth,w,h,c,y)=>along?box(k+depth,u+off,.28,w,h,c,y):box(u+off,k+depth,w,.28,h,c,y);for(const off of [-2.4,2.4])put(off,0,.24,1.25,0x555a61,0);put(0,0,5.2,.36,0xd18c3c,.72);for(let i=-5;i<=5;i+=2)put(i*.43,0,.35,.36,0xf2e5bf,.72);}
+ if(region==='city'){
+  // Inward faces align with the existing 0.4m / 147.6m / 216m collision limits.
+  segment('x',.13,0,73,'stone');segment('x',.13,73,216,'works');
+  segment('x',147.87,0,86,'works');segment('x',147.87,86,216,'works');
+  segment('z',.13,0,74,'works');segment('z',.13,74,148,'works');
+  // South city frontage: two existing openings only, never close the Edsel or cemetery routes.
+  segment('z',216.14,0,29.6,'stone');segment('z',216.14,32.4,136,'stone');
+  // City edge north of the two portal mouths; the continuation shares Old Town's seam.
+  segment('x',147.87,216,232,'works');
+  for(const z of [40,108,176]){barricade('x',.22,z);barricade('x',147.78,z);}
+  for(const x of [6,40,74,108,142])barricade('z',.22,x);
+  for(const x of [6,74,108]){barricade('z',216.22,x);board('CITY WORKS · ROAD CLOSED',x,216.02,Math.PI,4.6);}
+  // Safety backstop is wider than any possible movement step, not a new walkable zone.
+  lv.solids.push([-1000,0.4,-1000,1000],[147.6,1000,-1000,1000],[-1000,1000,-1000,.4],[-1000,1000,233,1000]);
+ }else{
+  // Existing river promenade collision begins at 28.2; give it a continuous visible railing.
+  segment('z',28.34,-12,100,'river');segment('z',28.6,100,119.8,'river');
+  segment('x',-26.0,-112,-46,'river');segment('x',119.8,-46,28.6,'works');
+  // Retaining walls on the seam only where no road or pedestrian opening exists.
+  segment('z',-112,-26,-19.4,'stone');segment('z',-112,-16.6,87,'stone');segment('z',-112,98.6,120,'stone');
+  board('RIVERFRONT · NO ACCESS BEYOND RAIL',64,28.34,Math.PI,5.5);
+  board('MUNICIPAL LAND · NO ACCESS',119.8,8,-Math.PI/2,4.8);
+ }
+ const g=new T.BoxGeometry(1,1,1),matrix=new T.Matrix4(),p=new T.Vector3(),q=new T.Quaternion(),sc=new T.Vector3();
+ for(const [color,rows] of batches){const m=new T.InstancedMesh(g,new T.MeshPhongMaterial({color,flatShading:true,shininess:6}),rows.length);rows.forEach((v,i)=>{matrix.compose(p.set(...v.slice(0,3)),q,sc.set(...v.slice(3)));m.setMatrixAt(i,matrix);});m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;root.add(m);}
+ root.userData.perimeterInstances=count;return root;
+}
 function installOld({T,lv,label,ghost}){
  const root=new T.Group();root.name='OLD TOWN · EXPANSION CEMETERY';lv.scene.add(root);const boxes=new Map(),edges=[];let seed=421;function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}function solid(a,b,c,d){lv.solids.push([a,b,c,d]);}
  function box(x,z,w,d,h,c,y=0,collide=false){let a=boxes.get(c)||[];a.push([x,y+h/2,z,w,h,d]);boxes.set(c,a);if(collide)solid(x-w/2,x+w/2,z-d/2,z+d/2);}
@@ -34,7 +79,7 @@ function installOld({T,lv,label,ghost}){
  plane(-26,120,-112,-46,0x303a33);plane(76,120,-46,-30,0x3c393c);plane(-26,-12,-46,-45.9,0x303a33);plane(-47,-26,-112,-46,0x214657,-.15);plane(-26,-12,-46,28.4,0x214657,-.15);
  plane(87,99,-112,-30,0x242631,.032);plane(85,87,-112,-30,0x77706b,.034);plane(99,101,-112,-30,0x77706b,.034);for(let z=-111;z<-30;z+=4)line(93,z,93,Math.min(z+2,-30),.045);
  // Waterfront and perimeter. Seam openings are the only exceptions.
- fenceX(-26,-112,-46);fenceZ(-46,-26,-12);fenceX(119.8,-112,30);fenceZ(28.6,100,119.8);fenceZ(-112,-26,-19.4);fenceZ(-112,-16.6,87);fenceZ(-112,98.6,120);
+ solid(-26.15,-25.85,-112,-46);fenceZ(-46,-26,-12);fenceX(119.8,-112,-46);solid(119.65,119.95,-46,30);solid(100,119.8,28.45,28.75);solid(-26,-19.4,-112.15,-111.85);solid(-16.6,87,-112.15,-111.85);solid(98.6,120,-112.15,-111.85);
  // Rebuild outer limit at the river and close the gaps behind existing frontage.
  solid(-1000,-26,-1000,1000);solid(120,1000,-1000,1000);solid(-1000,1000,30,1000);solid(-1000,1000,-1000,-113);
  solid(-26,-19.4,-113,-112);solid(-16.6,87,-113,-112);solid(98.6,120,-113,-112);
@@ -59,14 +104,15 @@ function installOld({T,lv,label,ghost}){
  const geo=new T.BoxGeometry(1,1,1),matrix=new T.Matrix4(),pos=new T.Vector3(),q=new T.Quaternion(),sc=new T.Vector3();for(let [color,rows] of boxes){let m=new T.InstancedMesh(geo,new T.MeshPhongMaterial({color,flatShading:true,shininess:5}),rows.length);rows.forEach((r,i)=>{matrix.compose(pos.set(...r.slice(0,3)),q,sc.set(...r.slice(3)));m.setMatrixAt(i,matrix);});m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;root.add(m);}for(let e of edges){let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(e.pts,3));root.add(new T.LineSegments(g,new T.LineBasicMaterial({color:e.color})));}
  const gs=[ghost(),ghost()];gs.forEach((g,i)=>{g.visible=false;g.position.set(i?1:-12,.3,i?-101:-81);root.add(g);});let wasIn=false,roll=false,notice=0;
  function frame(dt,t,x,z,night,wet){let inside=x>-26&&x<24&&z<-46&&z>-112;if(inside&&!wasIn)roll=Math.random()<.5;wasIn=inside;let n=night?(wet?2:roll?1:0):0;notice=Math.max(0,notice-dt);gs.forEach((g,i)=>{g.visible=i<n;if(!g.visible)return;let p=g.position,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(inside&&d<14&&d>1.3){p.x+=dx/d*.95*dt;p.z+=dz/d*.95*dt;}else{p.x+=Math.cos(t*.17+i*2)*.3*dt;p.z+=Math.sin(t*.13+i*2)*.3*dt;}p.x=Math.max(-24,Math.min(22,p.x));p.z=Math.max(-110,Math.min(-48,p.z));p.y=.3+.14*Math.sin(t*2+i);g.rotation.y=Math.atan2(dx,dz);g.userData.mat.opacity=.24+.10*Math.sin(t*5+i);g.userData.emat.opacity=.44;});return inside&&gs.some(g=>g.visible&&Math.hypot(x-g.position.x,z-g.position.z)<1.5)&&notice===0?(notice=15,true):false;}
+ perimeter({T,lv,label},'old');
  return {root,frame,moon,ghosts:gs};
 }
 function installCity({T,lv,label}){
  const root=new T.Group();root.name='BIG CITY · PERIMETER RESERVES';lv.scene.add(root);const material=new Map();function box(x,z,w,d,h,c,y=0){if(!material.has(c))material.set(c,new T.MeshBasicMaterial({color:c}));let m=new T.Mesh(new T.BoxGeometry(w,h,d),material.get(c));m.position.set(x,y+h/2,z);root.add(m);return m;}
  function sign(text,x,z,ry){let m=label(text,'#ffe7ae',5.7,.45,x,2.5,z,false,false);m.rotation.y=ry;root.add(m);}
  // Existing city collision perimeter remains. These visible barriers explain it.
- for(let z=6;z<215;z+=34){box(.25,z,.35,11.7,1.6,0x777a7b);box(147.75,z,.35,11.7,1.6,0x777a7b);}for(let x of G.avenues){box(x,.25,11.7,.35,1.6,0xb18a43);sign(x<74?'MUNICIPAL AIRPORT · CLOSED':'MILITARY RESERVE · CLOSED',x,.55,0);}
- for(let z=8;z<210;z+=24){box(-.15,z,.32,23.5,1.35,0x6b7375);box(148.15,z,.32,23.5,1.35,0x6b7375);}for(let x=6;x<148;x+=12)box(x,-.1,11.8,.3,1.35,0x756a5c);
+ for(let x of G.avenues){sign(x<74?'MUNICIPAL AIRPORT · CLOSED':'MILITARY RESERVE · CLOSED',x,.55,0);}
+
  // Scenery beyond existing boundaries only; no interior map parcels are replaced.
  for(let x=5;x<70;x+=13){box(x,-20,11,12,4.2,0x777f83);box(x,-20,11.6,12.6,.3,0x9d9a8d,4.2);}for(let x=81;x<146;x+=13){box(x,-22,10,14,5.5,0x586153);box(x,-22,10.6,14.6,.3,0x717763,5.5);}
  for(let z=10;z<215;z+=18){box(165,z,12,12,4+z%7,0x514c4b);box(-17,z,9,13,3.5,0x515f59);}
@@ -83,6 +129,7 @@ function installCity({T,lv,label}){
  sign('INDUSTRIAL WASTELAND · CLOSED',147.2,142,-Math.PI/2);sign('ROAD CLOSED · CITY WORKS',.8,108,Math.PI/2);
  // Real pavement at the two portals, coincident with the Old Town region.
  box(142,224,12,16,.025,0x242631,-.01);box(31,224,2.8,16,.025,0x706b62,-.01);
+ perimeter({T,lv,label},'city');
  return root;
 }
 const api=Object.freeze({G,world,local,crossing,route,cityStops,atlas,installOld,installCity});if(typeof module==='object'&&module.exports)module.exports=api;else root.ConveyorWorldGeography=api;

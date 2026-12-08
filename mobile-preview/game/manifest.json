@@ -84,11 +84,11 @@
     "web/traffic-core.js": "7aa903e21bbe289860945a39cbe58e204468cdfb3a7b31301f1c3acfb0ec883a",
     "web/vehicle-core.js": "7edf1775e090cec3e382fbb17d29a510f1a9175204075440c1889d9b3cb2b88d",
     "web/world-content.js": "60229bacfe90f985f89aa278a260bccbdbe549de8d60b11badb01aa63784625c",
-    "web/world-geography.js": "2f6863d96112cfa5c0f9f9381b76071f4e495a88f61458f8b95df27c373932ff"
+    "web/world-geography.js": "c37fa964188fdf3235299627ab96f89d5098b5eba5d544111d05d4690ad37f1f"
   },
   "id": "conveyor-club",
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.143"
+  "version": "28.3.144"
 }
