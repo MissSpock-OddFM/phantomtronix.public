@@ -338,8 +338,9 @@
   }
   var club = newLevel({ name: 'MAIN ROOM', W: W, D: D, skip: 4, bounds: { x0: 1.5, x1: W - 1.5, z0: 7.0, z1: D - 1.2 } });
   var lot = newLevel({ name: 'RIVERFRONT · CLUB PARKING LOT', W: 124, D: 76, mx0: -12, mz0: -46, fogNear: 20, fogFar: 52, bounds: { x0: 5, x1: 37, z0: 5, z1: 19.5 } });
+  var geography=window.ConveyorWorldGeography, expandedCemetery;
   var yard = lot, OFFX = 0, YX = 40; // the Edsel yard sits on the same street, 40 m east of the club lot
-  lot.zoneName = function (x,z) { var destination=edselNeighborhood?.contains(x,z); if(destination)return 'EDSEL AVE · '+destination.name; return x < YX ? 'RIVERFRONT · CLUB PARKING LOT' : x < 77 ? 'EDSEL MOTOR WORKS · YARD' : 'RIVER ROAD · EDSEL AVE'; };
+  lot.zoneName = function (x,z) { if(z<-46&&x<86)return x<24?'OLD TOWN · RIVER BURIAL GROUNDS':'OLD TOWN · FOUNDERS CEMETERY';if(z<-30&&x>=86)return 'EDSEL AVENUE · BIG CITY CONNECTION';var destination=edselNeighborhood?.contains(x,z); if(destination)return 'EDSEL AVE · '+destination.name; return x < YX ? 'RIVERFRONT · CLUB PARKING LOT' : x < 77 ? 'EDSEL MOTOR WORKS · YARD' : 'RIVER ROAD · EDSEL AVE'; };
   var level = club, scene = club.scene, solids = club.solids, wanderers = club.wanderers;
   function withLevel(lv, fn) {
     var ps = solids, pc = scene, pd = buildDark, pm = buildMin;
@@ -427,8 +428,7 @@
   function skyline() {
     var win = [];
     function tower(x, z, w, d, h) { solidBox(x, -0.5, z, w, h, d, 0x2c2160, true); for (var k = 0; k < 6; k++) if (Math.random() < 0.55) { var wy = 1 + Math.random() * (h - 2), wx = x - w / 2 + 0.6 + Math.random() * (w - 1.2); win.push(wx, wy, z + d / 2 + 0.05, wx + 0.5, wy, z + d / 2 + 0.05); if (x < -20) win.push(x + w / 2 + 0.05, wy, z - 0.3, x + w / 2 + 0.05, wy, z + 0.2); } }
-    for (var x = -20; x < 150; x += 7 + Math.random() * 5) { if (x > 74 && x < 106) continue; tower(x, -46 - Math.random() * 14, 5 + Math.random() * 5, 5, 8 + Math.random() * (x > 60 ? 26 : 10)); }
-    for (x = 78; x < 112; x += 7 + Math.random() * 3) tower(x, -80 - Math.random() * 10, 6, 6, 30 + Math.random() * 30); // the Big City, straight up Edsel Ave
+    var x; // north horizon now uses the real adjoining city.
     for (var z = -10; z < 30; z += 8 + Math.random() * 5) tower(126 + Math.random() * 14, z, 6, 5 + Math.random() * 4, 10 + Math.random() * 24);
     for (z = -6; z < 40; z += 6 + Math.random() * 4) tower(-38 - Math.random() * 6, z, 6, 5, 4 + Math.random() * 5);
     scene.add(new THREE.LineSegments(mk(win), new THREE.LineBasicMaterial({ color: 0x8a7a3a, fog: false })));
@@ -446,11 +446,9 @@
     function station(x,y,name,dx,dy){g.fillStyle='#13242c';g.strokeStyle='#c2e6e5';g.lineWidth=3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fill();g.stroke();text(name,x+dx,y+dy,17);}
     g.fillStyle='#111c24';g.fillRect(0,0,1024,512);g.strokeStyle='#76c6c8';g.lineWidth=3;g.strokeRect(5,5,1014,502);
     g.strokeRect(22,18,65,43);text('C.L',31,47,24,'#78d6d5');text('C.LINK / CITY TRANSIT',105,45,29,'#e1f3f4');text('NETWORK / '+stop,24,84,19,'#78d6d5');
-    var r=transitRoutes();line([[90,160],[330,160],[530,230]],r[0].color);line([[530,230],[760,155],[940,155]],r[1].color);line([[530,230],[530,325],[910,325]],r[2].color);
-    station(90,160,'CLUB',-27,-18);station(330,160,'EDSEL',-30,-18);station(530,230,'BIG CITY',12,-15);station(760,155,'PIZZA',-30,-18);station(940,155,'POST',-35,-18);
-    station(530,325,'ANCHOR',-35,28);station(655,325,'FOX',-18,28);station(780,325,'BLUE HOUR',-47,28);station(910,325,'SKYLINE',-40,28);
-    r.forEach(function(v,i){var x=24+i*330;text('R'+v.id+' / EVERY '+v.interval+' MIN',x,405,20,v.color);text('00–24 H SERVICE',x,432,17);});
-    g.strokeStyle='#76c6c8';g.lineWidth=1;g.beginPath();g.moveTo(24,458);g.lineTo(1000,458);g.stroke();text(full?'SELECT DESTINATION':'F · FULL VIEW',24,487,24,'#e4b46c');text('SCHEMATIC / LOCAL TIME',650,487,18);
+    geography.atlas(g,[22,100,540,350],{route:true,labels:true,font:17});g.textAlign='left';
+    text('WORLD GEOGRAPHY',585,129,24,'#e1f3f4');text('EDSEL AVE / ONE ROAD',585,169,20);text('CEMETERY / FOOT ROUTES',585,200,20);text('● EXISTING BUS STOPS',585,250,20,'#ffe2a4');text('– – PROPOSED R09 LOOP',585,281,20,'#e3b65b');text('PHYSICAL RIDES: NOT YET ACTIVE',585,323,17);text('DESTINATION SHORTCUTS AVAILABLE',585,353,17);text(full?'SELECT DESTINATION':'F · FULL VIEW',585,414,21,'#e4b46c');text('GEOGRAPHIC ALIGNMENT / METRES',585,448,17);
+    g.strokeStyle='#76c6c8';g.lineWidth=1;g.beginPath();g.moveTo(24,458);g.lineTo(1000,458);g.stroke();text('NORTH ↑',24,487,20,'#e4b46c');text('OLD TOWN / BIG CITY',650,487,18);
   }
   // Street signs are opaque, physical plates, never camera-facing sprites.
   function streetSignFace(x,y,z,w,h,rows,back,kind) {
@@ -894,15 +892,15 @@
     partsLoft.guests.filter(a=>a.g.position.y<1).forEach(a=>registerActor(scene,a.g,.39));
     var pa = []; pa.push(76.2, 0.01, 4.4, 86, 0.01, -2, 76.2, 0.01, 6.4, 86, 0.01, 0); lines(pa, 0x555577);
     edselNeighborhood=window.ConveyorEdselNeighborhood.install({THREE,lot,block,label});
-    block(76, 100, 28.2, 30); block(76, 120, -45, -30);
+    block(76, 100, 28.2, 30); // Edsel Avenue continues north.
     lamp(87.7, 12); lamp(87.7, -8); lamp(98.3, 4); lamp(98.3, -18);
     label('THE BIG CITY ↑', '#ffe03a', 3.4, 0.6, 93, 4.2, 12, true, false);
     cyl(0.05, 0.05, 2.6, 6, 0x8a8aa6, 87.4, 0, 19.3); block(87.3, 87.5, 19.2, 19.4);
     label('EDSEL AVE', '#4fc3f7', 1.6, 0.3, 87.4, 2.75, 19.36, false, false);
   });
-  lot.triggers.push({ x0: 86, x1: 100, z0: -31, z1: -26, go: function () { var cty = getCity(); enter(cty, 142, 228, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
+  // Exterior seam crossings use registered world coordinates, not travel triggers.
   yard.triggers.push({ x0: YX + 21.675, x1: YX + 23.325, z0: -1, z1: 3.45, go: function () { var f = getFloor(1); enter(f, f.spawnUp[0], f.spawnUp[1], f.spawnUpYaw); } });
-  yard.triggers.push({ x0: YX + 35.9, x1: YX + 38, z0: 4.4, z1: 6.4, go: function () { var g = getGraveyard(); enter(g, g.spawnUp[0], g.spawnUp[1], 0, seenGY ? null : 'THE PATH WINDS UP BEHIND THE PLANT TO THE OLD CEMETERY. GHOSTS DRIFT THROUGH THE HEDGES AND LIGHT DRIVES THEM BACK. RING THE THREE BELLS TO OPEN THE NORTH GATE.'); seenGY = true; } });
+  // The plant gate now leads into the actual cemetery via the rear pedestrian alley.
   yard.interacts.push({ x0: YX + 27.6, x1: YX + 32.4, z0: 18.0, z1: 21.9, aim:busAim(YX+30,19), text: 'F · FULL VIEW', busTerminal: true,
     act: function () { busMenu('EDSEL', transitOptions('EDSEL')); } });
 
@@ -1242,11 +1240,11 @@
     // edges
     lv.solids.push([-3, 0.2, -3, FD + 3], [FW - 0.2, FW + 3, -3, FD + 3], [-3, FW + 3, -3, 1.4]);
     lv.solids.push([-3, sc[0] - 1.3, OZ + MD, FD + 3], [sc[0] + 1.3, FW + 3, OZ + MD, FD + 3]);
-    lv.triggers.push({ x0: sc[0] - 1.3, x1: sc[0] + 1.3, z0: FD - 1.5, z1: FD + 3, go: function () { enter(lot, YX + 34.6, 5.4, PI / 2); } });
+    lv.triggers.push({ x0: sc[0] - 1.3, x1: sc[0] + 1.3, z0: FD - 1.5, z1: FD + 3, go: function () { enter(lot,66,-61.1,0,'OLD TOWN CEMETERY · FOUNDERS WALK'); } });
     lv.northX = ec[0];
     lv.northSpawnZ = 4.8;
     lv.solids.push([-3, ec[0] - 1.2, -3, OZ], [ec[0] + 1.2, FW + 3, -3, OZ]);
-    lv.triggers.push({ x0: ec[0] - 1.2, x1: ec[0] + 1.2, z0: 1.4, z1: 4.1, go: function () { var cty = getCity(); enter(cty, CITY_CEMETERY.x, CITY_CEMETERY.spawnZ, 0, seenCity ? null : CITY_MSG); seenCity = true; } });
+    lv.triggers.push({ x0: ec[0] - 1.2, x1: ec[0] + 1.2, z0: 1.4, z1: 4.1, go: function () { enter(lot,66,-61.1,0,'OLD TOWN CEMETERY · FOUNDERS WALK'); } });
     lv.unlatch = { x0: ec[0] - 1.8, x1: ec[0] + 1.8, z0: 3.0, z1: 5.9, aim:[[ec[0],1.2,3.0]], text: 'PRESS F · UNLATCH THE GATE', act: function () {
       if (!lv.exitOpen) { openGate(lv, lv.exitGate); lv.exitOpen = true; snd('gate'); toast('THE GATE UNLATCHES FROM THIS SIDE. THE GRAVEYARD IS OPEN.', 4); }
       var ui = lv.interacts.indexOf(lv.unlatch); if (ui >= 0) lv.interacts.splice(ui, 1); } };
@@ -1795,10 +1793,10 @@
       }
     });
     // edges: the city ends in fog at the sides; the cemetery road leads south
-    lv.solids.push([-6, 0.4, -6, D2 + 6], [W2 - 0.4, W2 + 6, -6, D2 + 6], [-6, W2 + 6, -6, 0.4], [-6, CITY_CEMETERY.left, 216, D2 + 6], [CITY_CEMETERY.right, 136, 216, D2 + 6], [CITY_CEMETERY.left, CITY_CEMETERY.right, 231.7, D2 + 6]);
+    lv.solids.push([-6, 0.4, -6, D2 + 6], [W2 - 0.4, W2 + 6, -6, D2 + 6], [-6, W2 + 6, -6, 0.4], [-6, CITY_CEMETERY.left, 216, D2 + 6], [CITY_CEMETERY.right, 136, 216, D2 + 6], [-1000,1000,233,1000]);
     lv.spawnUp = [CITY_CEMETERY.x, CITY_CEMETERY.spawnZ];
-    lv.triggers.push({ x0: CITY_CEMETERY.left, x1: CITY_CEMETERY.right, z0: CITY_CEMETERY.triggerZ, z1: 231.7, go: function () { var g = getGraveyard(); enter(g, g.northX, g.northSpawnZ, PI); } });
-    lv.triggers.push({ x0: 136, x1: 148, z0: 231.2, z1: D2 + 6, go: function () { enter(lot, 93, -24.5, PI); } });
+    // Road and cemetery alley cross the common geographic seam.
+    withLevel(lv,()=>geography.installCity({T:THREE,lv,label}));
     lv.interacts.push({ x0: 88.6, x1: 93.4, z0: 201.8, z1: 205.2, aim:busAim(91,202.7), text: 'F · FULL VIEW', busTerminal: true,
       act: function () { busMenu('BIG CITY', transitOptions('BIG CITY')); } });
     lv.honkT = 0; lv.ticketT = 0; lv.inter = {};
@@ -2044,6 +2042,19 @@
       })}));
     }
   }
+  function crossExterior(){
+    if(level!==lot&&level!==CITY)return;const from=level===lot?'old':'city';const c=geography.crossing(from,me.x,me.z);if(!c)return;
+    if(vehicleOn()){me.z=Math.min(me.z,231.5);return;}
+    const next=c.region==='city'?getCity():lot;const [x,z]=c.position;
+    impactCore.reset();level=next;solids=next.solids;me.x=x;me.z=z;if(avatar)next.scene.add(avatar);if(camera.parent&&camera.parent!==next.scene)next.scene.add(camera);next.scene.updateMatrixWorld(true);whereEl.textContent=next.name;updInv();if(next===CITY)seenCity=true;
+  }
+  function drawExterior(){
+    // Neighbor scenes remain independent simulation regions; draw both in their
+    // common coordinates only close to the boundary, with one active sky and light rig.
+    let other=null,dx=0,dz=0;if(level===lot&&me.z<-72){other=getCity();[dx,dz]=geography.G.cityOffset;}else if(level===CITY&&me.z>192){other=lot;[dx,dz]=geography.G.cityOffset.map(x=>-x);}
+    if(!other){draw(level.scene);return;}const sc=other.scene,hidden=[];for(const o of sc.children){if(o.isLight||o===sc.userData.sky||o===sc.userData.rig?.g||o===RAIN||o===SNOW||o===camera){hidden.push([o,o.visible]);o.visible=false;}}
+    const old=sc.position.clone();sc.position.set(dx,0,dz);level.scene.add(sc);try{draw(level.scene);}finally{level.scene.remove(sc);sc.position.copy(old);for(const [o,v] of hidden)o.visible=v;}
+  }
   addEventListener('keydown', function (e) {
     if (r006Host?.testWing?.isOpen()) { if(e.key==='Escape'){e.preventDefault();r006Host.testWing.close();} return; }
     if (window.BOOTH && BOOTH.active) return;
@@ -2150,7 +2161,7 @@
   function fillPinColors(select){pinColors.forEach(function(p){var o=document.createElement('option');o.value=p[1];o.textContent=p[0];select.appendChild(o);});}
   var pinIcon='<svg viewBox="0 0 24 32" aria-hidden="true"><path fill="currentColor" stroke="#10212a" stroke-width="1.5" d="M12 30C9 24 2 17 2 11a10 10 0 1 1 20 0c0 6-7 13-10 19Z"/><circle cx="12" cy="11" r="3.5" fill="#10212a"/></svg>';
   function mapSceneKey(lv){return lv.name;}
-  function mapProjection(lv){var ms=Math.min(180/lv.W,116/lv.D);return {ms:ms,ox:5-(lv.mx0||0)*ms,oz:4-(lv.mz0||0)*ms};}
+  function mapProjection(lv){if(mapSize===4&&(lv===lot||lv===CITY)){var m=Math.min(180/169,116/374),x=5+(180-169*m)/2+49*m,z=4+344*m;return {ms:m,ox:x+(lv===CITY?-49*m:0),oz:z+(lv===CITY?-344*m:0)};}var ms=Math.min(180/lv.W,116/lv.D);return {ms:ms,ox:5-(lv.mx0||0)*ms,oz:4-(lv.mz0||0)*ms};}
   function mapPoint(lv,x,z){var p=mapProjection(lv);return {x:p.ox+x*p.ms,z:p.oz+z*p.ms};}
   function mapWorld(lv,x,z){var p=mapProjection(lv);return {x:(x-p.ox)/p.ms,z:(z-p.oz)/p.ms};}
   function pinInBounds(lv,p){var z0=lv.mz0||0;return Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=(lv.mx0||0)&&p.x<=(lv.mx0||0)+lv.W&&p.z>=z0&&p.z<=z0+lv.D;}
@@ -2254,8 +2265,8 @@
     var g = mctx, ms = Math.min(180 / level.W, 116 / level.D), ox = 5, oz = 4;
     g.setTransform(map.width / 190, 0, 0, map.height / 124, 0, 0);
     g.clearRect(0, 0, 190, 124);
-    g.strokeStyle = '#6b3fd1'; g.strokeRect(ox, oz, level.W * ms, level.D * ms);
-    ox = 5 - (level.mx0 || 0) * ms; oz = 4 - (level.mz0 || 0) * ms;
+    var proj=mapProjection(level);ms=proj.ms;ox=proj.ox;oz=proj.oz;
+    if(mapSize===4&&(level===lot||level===CITY)){geography.atlas(g,[5,4,180,116],{route:false,labels:true,font:3.3});}else{g.strokeStyle='#6b3fd1';g.strokeRect(5,4,level.W*ms,level.D*ms);}
     if(level.transitLoop){const p=level.transitLoop.path;g.strokeStyle='#e3b65b';g.lineWidth=1.15;g.beginPath();p.forEach((q,i)=>i?g.lineTo(ox+q.x*ms,oz+q.z*ms):g.moveTo(ox+q.x*ms,oz+q.z*ms));g.stroke();g.lineWidth=1;}
     if (level.maze) {
       var ex = level.explored, m = level.maze;
@@ -2268,7 +2279,7 @@
       level.items.forEach(function (it) { if (!it.got) { var ce = level.cellOf(it.x, it.z); if (ex[level.idx(ce[0], ce[1])]) { g.fillStyle = '#ffe03a'; g.fillRect(ox + it.x * ms - 2, oz + it.z * ms - 2, 4, 4); } } });
     } else {
       g.strokeStyle = '#39ff7a';
-      level.solids.slice(level.skip).forEach(function (s) { g.strokeRect(ox + s[0] * ms, oz + s[2] * ms, (s[1] - s[0]) * ms, (s[3] - s[2]) * ms); });
+      level.solids.slice(level.skip).filter(s=>Math.abs(s[1]-s[0])<400&&Math.abs(s[3]-s[2])<400).forEach(function (s) { g.strokeRect(ox + s[0] * ms, oz + s[2] * ms, (s[1] - s[0]) * ms, (s[3] - s[2]) * ms); });
       g.fillStyle = '#ff7ac0';
       level.wanderers.forEach(function (w) { g.fillRect(ox + w.g.position.x * ms - 1.5, oz + w.g.position.z * ms - 1.5, 3, 3); });
       (level.peds || []).forEach(function (w) { g.fillRect(ox + w.g.position.x * ms - 1, oz + w.g.position.z * ms - 1, 2, 2); });
@@ -2448,7 +2459,7 @@
   function updateTransitSchedule() {
     if(!menuOpen||personalOpen)return;var m=Math.floor(curTod(0)*1440);if(m===busMinute)return;busMinute=m;
     document.getElementById('bm-clock').textContent=transitTime(m)+' / LOCAL';
-    Array.from(document.getElementById('bm-list').children).forEach(function(b,i){var t=transitSchedule(menuOpts[i][0],m);b.querySelector('.bm-times').textContent='R'+t.route+'  '+t.next+' / '+t.following;});
+    Array.from(document.getElementById('bm-list').children).forEach(function(b,i){b.querySelector('.bm-times').textContent='DIRECT TRANSFER';});
   }
   function busZoom(stop) {
     var coords=stop==='CLUB'?[35,19]:stop==='EDSEL'?[YX+30,19]:[91,202.7];
@@ -2467,8 +2478,8 @@
     if(menuOpen)return;menuOpen=true;personalOpen=personal===true;busClosing=false;menuOpts=opts;busMinute=-1;drag=false;sharedCore.input.clear();snd('click');
     document.getElementById('bm-stop').textContent=personalOpen?'PERSONAL TERMINAL / TELEPORT':stop+' / SERVICE DIRECTORY';
     document.getElementById('bm-clock').textContent=personalOpen?'INSTANT TRAVEL':'';
-    document.getElementById('bm-legend').textContent=personalOpen?'DESTINATION / SELECT TO TELEPORT':'DESTINATION / NEXT TWO SCHEDULED DEPARTURES';
-    document.getElementById('bm-info').textContent=personalOpen?'PERSONAL TERMINAL · INSTANT TRAVEL':'LOCAL TIME · SCHEMATIC SCHEDULE · SELECT TO RIDE';
+    document.getElementById('bm-legend').textContent=personalOpen?'DESTINATION / SELECT TO TELEPORT':'DESTINATION / DIRECT TRANSFER';
+    document.getElementById('bm-info').textContent=personalOpen?'PERSONAL TERMINAL · INSTANT TRAVEL':'LOCAL TIME · DIRECT TRANSFER · PHYSICAL BUS ROUTE IN DEVELOPMENT';
     document.getElementById('bm-close').textContent=personalOpen?'T / ESC · RETURN TO STREET':'F / ESC · RETURN TO STREET';
     personalStatus.hidden=true;personalStatus.textContent='';
     transitBoard(document.getElementById('bm-network'),personalOpen?'PERSONAL':stop,true);
@@ -2652,6 +2663,7 @@
     if (window.ConveyorTapperUI && ConveyorTapperUI.active()) { hideFocusIndicator(); sharedCore.input.clear(); ConveyorTapperUI.frame(performance.now()); requestAnimationFrame(loop); return; }
     if (menuOpen) { sharedCore.input.clear(); updateTransitSchedule(); }
     step(dt);
+    crossExterior();
     if (riverBus) riverBus.frame(dt);
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
@@ -2763,7 +2775,8 @@
     if (level.ghosts) updateGraveyard(t, dt);
     if (r006Host) r006Host.animate(level,t,me.x,me.z);
     updateUsePrompt();
-    draw(level.scene);
+    if(expandedCemetery){if(level===lot){if(expandedCemetery.frame(dt,t,me.x,me.z,population.isNight(curTod(0)*24),['rain','storm'].includes(curWeather(0))))toast('A GHOST DRIFTS THROUGH THE OLD BURIAL GROUNDS.',4);expandedCemetery.moon.intensity=population.isNight(curTod(0)*24)?1.9:0;}else expandedCemetery.ghosts.forEach(g=>g.visible=false);}
+    drawExterior();
     if (snapReq) { snapReq = false; snapImg.getContext('2d').drawImage(canvas, 0, 0, snapImg.width, snapImg.height); showPhoto(); }
     updatePFX(t, dt);
     if (photoT > 0) { photoT -= dt; if (photoT <= 0 && photoEl) photoEl.hidden = true; }
@@ -3951,14 +3964,18 @@
     box(.14,.28,4.4,-11.0,.78,24.4,0xee8d2b);for(let i=0;i<10;i++)box(.155,.22,.21,-11.0,.78,22.4+i*.44,0xfff2d6);block(-11.1,-10.9,22.18,26.62);
     for(const z of [22.7,24.4,26.1]){box(.42,.055,.42,-10.25,.0275,z,0x39343a);const c=new THREE.Mesh(new THREE.ConeGeometry(.16,.48,12),new THREE.MeshBasicMaterial({color:0xff7c28}));c.position.set(-10.25,.265,z);end.add(c);block(-10.46,-10.04,z-.21,z+.21);}
     // Physical embankment barriers, not across the route or the crossing.
-    const rail=[];for(let z=-46;z<=28.4;z+=1.2)rail.push(-12,0,z,-12,.9,z);rail.push(-12,.9,-46,-12,.9,28.4,-12,.5,-46,-12,.5,28.4);for(let x=-12;x<=76;x+=1.2)rail.push(x,0,-46,x,.9,-46);rail.push(-12,.9,-46,76,.9,-46,-12,.5,-46,76,.5,-46);lines(rail,0x8a8aa6);
-    block(-13,-12,-47,30);block(-12,76,-47,-46);block(-12,4,28.2,30);
+    const rail=[];for(let z=-46;z<=28.4;z+=1.2)rail.push(-12,0,z,-12,.9,z);rail.push(-12,.9,-46,-12,.9,28.4,-12,.5,-46,-12,.5,28.4);for(const [a,b] of [[-12,8.4],[11.6,50.4],[53.6,76]]){for(let x=a;x<=b;x+=1.2)rail.push(x,0,-46,x,.9,-46);rail.push(a,.9,-46,b,.9,-46,a,.5,-46,b,.5,-46);block(a,b,-46.25,-45.9);}lines(rail,0x8a8aa6);
+    block(-13,-12,-46,30);block(-12,4,28.2,30);
     // A small sign is on the sidewalk, not in the vehicle envelope.
     label('CLUB LOOP · EDSEL CROSSING','#a9fff1',3.3,.40,48.7,2.2,10.4,false,false).rotation.y=-Math.PI/2;
     lot.transitLoop={path,designBus:{length:5.5,width:1.7},scheduled:false,crossing:{x0:40,x1:49,z0:7.3,z1:9.7},stops:[{name:'CLUB',x:35,z:19},{name:'EDSEL',x:70,z:19}]};
     lot.atlasLabels=(lot.atlasLabels||[]).concat([{text:'CLUB LOOP',x:22,z:-42},{text:'EDSEL CROSSING',x:45.5,z:8.5}]);
   }
   withLevel(lot,function(){buildRiverfrontLoop(THREE,scene,block,label,lines,lot,lamp);});
+  withLevel(lot,function(){expandedCemetery=geography.installOld({T:THREE,lv:lot,label,ghost:makeGhost});});
+  lot.W=146;lot.D=142;lot.mx0=-26;lot.mz0=-112;
+  lot.atlasLabels.push({text:'FOUNDERS CEMETERY',x:52,z:-84},{text:'MOON TOWER',x:-22,z:-83},{text:'CITY ALLEY',x:-18,z:-107});
+  lot.interacts.push({x0:63.8,x1:68.2,z0:-63,z1:-59,aim:[[66,2.1,-60.6]],text:'F · ENTER OLD HEDGE MAZE',act:function(){var g=getGraveyard();enter(g,g.spawnUp[0],g.spawnUp[1],0,'OLD HEDGE MAZE · RING THE THREE BELLS TO OPEN THE NORTH GATE.');}});
   // R238: on-demand physical Riverfront bus. No change to public travel menus or schedules.
   var riverBus=(function createRiverBus(lv){
     const path=lv.transitLoop.path, distances=[0];
@@ -4041,6 +4058,7 @@
 
   window.CLUB = {
     testNeighborhoodLayout:()=>r006Host.testWing.snapshot(),
+    worldGeography:function(){return {layout:geography.G,route:geography.route,oldSolids:lot.solids.map(s=>s.slice()),citySolids:getCity().solids.map(s=>s.slice()),worldPosition:geography.world(level===CITY?'city':'old',me.x,me.z)};},
     neighborhoodDestinations:function(){return edselNeighborhood.destinations.map(d=>JSON.parse(JSON.stringify(d)));},
     massModelPlacements:function(){getCity();return streetModelHost().snapshot().concat(roofModelHost().snapshot()).concat(buildingModelHost().snapshot()).concat(siteModelHost().snapshot()).concat(interiorModelHost().snapshot()).concat(amusementHost.modelPlacements());},
     streetModelPlacements: function(){ getCity(); return streetModelHost().snapshot(); },

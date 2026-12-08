@@ -128,7 +128,7 @@ function install({THREE:T,lot,block,label}){
  worldBox('east concrete sidewalk',99,.001,-1.15,1.98,.025,49.5,0x696267);
  for(let z=-25;z<=20;z+=2.4){worldBox('west sidewalk expansion joint',87,.027,z,1.95,.007,.024,0x413b44);worldBox('east sidewalk expansion joint',99,.027,z,1.95,.007,.024,0x4a4247);}
  // Continuous back boundary replaces the original broad building blockers. Close side gaps without blocking doors.
- block(76.6,80.55,-45,9);block(105.45,120,-45,30);
+ block(80.25,80.55,-45,9); // rear service alley connects the plant gate to the cemeteryblock(105.45,120,-45,30);
  for(const side of [1,-1]){const rows=parcels.filter(p=>p.side===side).sort((a,b)=>a.z-b.z),front=side===1?85.92:100.08,back=front-side*5.25,lo=-45,hi=side===1?9:30;let start=lo;
   for(const p of rows){let edge=p.z-p.w/2;if(edge>start)block(Math.min(front,back),Math.max(front,back),start,edge);start=p.z+p.w/2;}
   if(start<hi)block(Math.min(front,back),Math.max(front,back),start,hi);
