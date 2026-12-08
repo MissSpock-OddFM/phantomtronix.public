@@ -31,7 +31,7 @@
     "web/dj-rotation-ui.js": "8ca794888337434f512ac7d43111822a55c6f4866f908e8c444ed165140cd1d5",
     "web/dj-rotation.css": "69e4bb8037cba59f0d6b34c8f192249fe6e89d61808dd654a403b4081b05a61b",
     "web/dynamic-models.js": "64a9b60ead3548e4ac598bf970aff68b86474421beab4c5e0cffde70d9261d87",
-    "web/edsel-neighborhood.js": "ba24c9c7da50230b4cd43ed57ecc5ff65f9e4cc495d575c1e4098aeef6b1f05a",
+    "web/edsel-neighborhood.js": "653e8a68a995296008bbd83e6bfa0342b1d3296ba99c18f310eac093d4c80e89",
     "web/factory-compat.css": "93728f27666a303a465a00a64ddfc149efb9bb98266a6923369f8ec18da9d752",
     "web/fairground-models.js": "fa93bd44e639cb748513fe702f636e9f096c5cc83118df1615f3b15b29011017",
     "web/finance.js": "dc05a3c2b8e5d46bc605223b8360fd5f44b37e652f6bfd8fc23f33dfaab12028",
@@ -88,5 +88,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.139"
+  "version": "28.3.140"
 }
