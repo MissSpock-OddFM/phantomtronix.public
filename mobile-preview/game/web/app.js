@@ -645,7 +645,7 @@
       bx(a.width+.08,.24,.10,0xc99a50,a.x,a.y-.13,a.z+a.depth/2-.03);
       for(const dx of [-a.width/2+.15,a.width/2-.15])bx(.10,.18,a.depth,0xc99a50,a.x+dx,a.y-.17,a.z);
     }
-    [[25.5, 4.9], [33.2, 5.0]].forEach(function (b) { siteInstancePlace("city1-lot-purple-bench",[b[0],0,b[1]],[b],siteModelContext()); });
+    // R238: clear freestanding club-front seating; shelter seat stays.
     siteInstancePlace("city1-lot-orange-marker",[24.1,0,4.9],[],siteModelContext());block(23.92,24.28,4.72,5.08);
     siteInstancePlace("city1-lot-violet-marker",[20.5,0,5.7],[],siteModelContext());
     siteInstancePlace("city1-lot-green-container",[8,0,18.6],[],siteModelContext());
@@ -2483,13 +2483,14 @@
   }
   function creatorPage(page){
     creatorTab=page;var list=document.getElementById('bm-list');list.textContent='';
-    var tabs=page==='travel'?[['EVENT LAB',()=>creatorPage('events')]]:page==='events'?[['BUS STOP TELEPORT',()=>creatorPage('travel')],['GLOBAL WEATHER',()=>creatorPage('weather')],['DINER EVENTS',()=>creatorPage('diner')]]:[['BACK TO EVENT LAB',()=>creatorPage('events')]];
-    var opts=page==='travel'?transitOptions().map(o=>[o[0],o[1],'travel']):page==='weather'?[['CLEAR',()=>setWeather('clear')],['RAIN',()=>setWeather('rain')],['THUNDERSTORM',()=>setWeather('storm')],['FOG',()=>setWeather('fog')],['SNOW',()=>setWeather('snow')],['AUTO WEATHER',()=>setWeather('auto')]].map(o=>[o[0],()=>{o[1]();return {ok:true,message:'WEATHER UPDATED · '+o[0]};},'event']):page==='diner'?[['RAINING CATS AND DOGS',()=>{if(!dinerService)return {ok:false,message:'DINER UNAVAILABLE'};var r=dinerService.creatorEvent('cats-dogs');if(r.ok)setWeather('storm');return r;},'event'],['FOOD FIGHT',()=>dinerService?dinerService.creatorEvent('food-fight'):{ok:false,message:'DINER UNAVAILABLE'},'event']]:[];
+    var tabs=page==='travel'?[['BUS DISPATCH',()=>creatorPage('bus')],['EVENT LAB',()=>creatorPage('events')]]:page==='events'?[['BUS STOP TELEPORT',()=>creatorPage('travel')],['GLOBAL WEATHER',()=>creatorPage('weather')],['DINER EVENTS',()=>creatorPage('diner')]]:[['BACK',()=>creatorPage(page==='bus'?'travel':'events')]];
+    var opts=page==='travel'?transitOptions().map(o=>[o[0],o[1],'travel']):page==='bus'?[['SUMMON TO CLUB STOP',()=>riverBus.summon('CLUB'),'event'],['SUMMON TO EDSEL STOP',()=>riverBus.summon('EDSEL'),'event']]:page==='weather'?[['CLEAR',()=>setWeather('clear')],['RAIN',()=>setWeather('rain')],['THUNDERSTORM',()=>setWeather('storm')],['FOG',()=>setWeather('fog')],['SNOW',()=>setWeather('snow')],['AUTO WEATHER',()=>setWeather('auto')]].map(o=>[o[0],()=>{o[1]();return {ok:true,message:'WEATHER UPDATED · '+o[0]};},'event']):page==='diner'?[['RAINING CATS AND DOGS',()=>{if(!dinerService)return {ok:false,message:'DINER UNAVAILABLE'};var r=dinerService.creatorEvent('cats-dogs');if(r.ok)setWeather('storm');return r;},'event'],['FOOD FIGHT',()=>dinerService?dinerService.creatorEvent('food-fight'):{ok:false,message:'DINER UNAVAILABLE'},'event']]:[];
     menuOpts=tabs.map(o=>[o[0],o[1],'page']).concat(opts);
-    document.getElementById('bm-stop').textContent='CREATOR TERMINAL / '+({'travel':'TRAVEL','events':'EVENT LAB','weather':'GLOBAL WEATHER','diner':'DINER EVENTS'}[page]);
-    document.getElementById('bm-legend').textContent=page==='travel'?'SELECT DESTINATION OR EVENT LAB':page==='events'?'REGISTERED EVENT LOCATIONS':'SELECT TO TRIGGER LIVE GAME LOGIC';
-    document.getElementById('bm-info').textContent=page==='diner'?'DINER · EVENTS MAY WAIT FOR ACTORS AND DOORS':page==='events'?'GLOBAL / DINER · OTHER LOCATIONS NOT REGISTERED YET':'CREATOR TOOLS · T / ESC TO CLOSE';
+    document.getElementById('bm-stop').textContent='CREATOR TERMINAL / '+({'travel':'TRAVEL','events':'EVENT LAB','weather':'GLOBAL WEATHER','diner':'DINER EVENTS','bus':'BUS DISPATCH'}[page]);
+    document.getElementById('bm-legend').textContent=page==='travel'?'SELECT DESTINATION OR CREATOR TOOL':page==='events'?'REGISTERED EVENT LOCATIONS':'SELECT TO TRIGGER LIVE GAME LOGIC';
+    document.getElementById('bm-info').textContent=page==='bus'?'ON-DEMAND RIVERFRONT SERVICE · ONE BUS · 30 SECOND STOP':page==='diner'?'DINER · EVENTS MAY WAIT FOR ACTORS AND DOORS':page==='events'?'GLOBAL / DINER · OTHER LOCATIONS NOT REGISTERED YET':'CREATOR TOOLS · T / ESC TO CLOSE';
     personalStatus.hidden=true;personalStatus.textContent='';
+    if(page==='bus'){personalStatus.hidden=false;personalStatus.textContent=riverBus.status();}
     if(page==='diner'&&dinerService){var e=dinerService.inspect().creatorEvents;personalStatus.hidden=false;personalStatus.textContent='CATS & DOGS: '+e.catsDogs.toUpperCase()+' / FOOD FIGHT: '+e.foodFight.toUpperCase();}
     menuOpts.forEach(function(o,i){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.textContent=(i+1)+' · '+o[0];var times=document.createElement('span');times.className='bm-times';times.textContent=o[2]==='travel'?'TELEPORT':o[2]==='page'?'OPEN':'TRIGGER';b.append(name,times);b.addEventListener('click',function(){chooseBusDestination(i);});list.appendChild(b);});
     list.firstChild?.focus({preventScroll:true});
@@ -2656,6 +2657,7 @@
     if (window.ConveyorTapperUI && ConveyorTapperUI.active()) { hideFocusIndicator(); sharedCore.input.clear(); ConveyorTapperUI.frame(performance.now()); requestAnimationFrame(loop); return; }
     if (menuOpen) { sharedCore.input.clear(); updateTransitSchedule(); }
     step(dt);
+    if (riverBus) riverBus.frame(dt);
     if (level.spaceExplorer && spaceExplorerHost) spaceExplorerHost.frame(dt);
     if (invuln > 0) invuln -= dt;
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.classList.remove('on'); }
@@ -3353,7 +3355,7 @@
       p = B.p(0x2a2a3a); for (k = 0; k < 9; k++) { var ox = 8 + Math.random() * 28, oz = 8 + Math.random() * 10; circ(p, ox, 0.015, oz, 0.3 + Math.random() * 0.4, 10, 'xz'); }
       cone3(B, 23.4, 18.9); cone3(B, 24.4, 19.0);
       // riverfront benches, life rings on the railing, a ferry pier
-      for (const bx of [9,21,33,58,69,77]) { bench(B, bx, 20.6, true); }
+      for (const bx of [58,69,77]) { bench(B, bx, 20.6, true); }
       const riverStarts=new Map(),riverB={p(c){const a=B.p(c);if(!riverStarts.has(a))riverStarts.set(a,a.length);return a;}};
       globalThis.ConveyorDetailModels.create("city1-riverfront-life-rings",{circ},[riverB]);
       globalThis.ConveyorDetailModels.create("city1-ferry-pier",{rectXZ,label:(t,c,w,h,x,y,z,...rest)=>label(t,c,w,h,x,y,z+4,...rest)},[riverB]);
@@ -3961,6 +3963,34 @@
     lot.atlasLabels=(lot.atlasLabels||[]).concat([{text:'CLUB LOOP',x:22,z:-42},{text:'EDSEL CROSSING',x:45.5,z:8.5}]);
   }
   withLevel(lot,function(){buildRiverfrontLoop(THREE,scene,block,label,lines,lot,lamp);});
+  // R238: on-demand physical Riverfront bus. No change to public travel menus or schedules.
+  var riverBus=(function createRiverBus(lv){
+    const path=lv.transitLoop.path, distances=[0];
+    for(let i=1;i<path.length;i++)distances.push(distances[i-1]+Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z));
+    const total=distances[distances.length-1], stops={};
+    for(const stop of lv.transitLoop.stops){let best=Infinity;for(let i=0;i<path.length;i++){const p=path[i],d=Math.hypot(p.x-stop.x,p.z-stop.z);if(d<best){best=d;stops[stop.name]=distances[i];}}}
+    const g=new THREE.Group();g.name='CITY TRANSIT · ON DEMAND BUS';lv.scene.add(g);g.visible=false;
+    function box(w,h,d,x,y,z,color){const geo=new THREE.BoxGeometry(w,h,d),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));m.position.set(x,y,z);g.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x9ea5ae}));m.add(e);return m;}
+    box(1.7,.76,5.5,0,.79,0,0xc79942);box(1.7,1.05,5.5,0,1.69,0,0x354857);box(1.74,.22,5.54,0,2.32,0,0xe6c777);
+    for(const side of [-1,1]){for(const z of [-1.85,-.65,.55,1.75])box(.035,.65,.92,side*.864,1.81,z,0x182b39);box(.035,.95,.64,side*.868,1.09,2.16,0x28616a);for(const z of [-1.7,1.65]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.41,.41,.22,16),new THREE.MeshBasicMaterial({color:0x181821}));wheel.rotation.z=Math.PI/2;wheel.position.set(side*.75,.42,z);g.add(wheel);}}
+    box(1.48,.65,.03,0,1.81,2.765,0x182b39);box(1.46,.60,.03,0,1.8,-2.765,0x182b39);
+    for(const x of [-.57,.57]){box(.24,.18,.04,x,.79,2.785,0xffe6a1);box(.24,.18,.04,x,.79,-2.785,0xf34c47);}
+    withLevel(lv,()=>{const sign=label('CITY TRANSIT · R09','#ffe6a1',1.45,.22,0,2.20,2.79,false,false);g.add(sign);});
+    let phase='idle', target='', distance=0, hold=0, collider=null;
+    function pose(d){let lo=0,hi=distances.length-1;while(hi-lo>1){let m=(lo+hi)>>1;if(distances[m]<=d)lo=m;else hi=m;}const a=path[lo],b=path[hi],u=(d-distances[lo])/(distances[hi]-distances[lo]);return {x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u,yaw:Math.atan2(a.dx+(b.dx-a.dx)*u,a.dz+(b.dz-a.dz)*u)};}
+    function bounds(p){const sx=Math.abs(Math.sin(p.yaw)),cz=Math.abs(Math.cos(p.yaw)),ex=sx*2.75+cz*.85,ez=cz*2.75+sx*.85;return [p.x-ex,p.x+ex,p.z-ez,p.z+ez];}
+    function clear(b){const people=navigationBodies(lv);if(level===lv&&me&&vehicleOn())people.push([me.x,me.z,.7]);return !people.some(([x,z,r])=>x>b[0]-r-.12&&x<b[1]+r+.12&&z>b[2]-r-.12&&z<b[3]+r+.12);}
+    function place(p,b){g.position.set(p.x,.07,p.z);g.rotation.y=p.yaw;if(!collider){collider=b.slice();lv.solids.push(collider);}else for(let i=0;i<4;i++)collider[i]=b[i];g.visible=true;}
+    function hide(){g.visible=false;if(collider){const i=lv.solids.indexOf(collider);if(i>=0)lv.solids.splice(i,1);collider=null;}}
+    function status(){return phase==='idle'?'BUS AVAILABLE':phase==='waiting'?'BUS AT '+target+' · '+Math.ceil(hold)+' SECONDS':phase==='departing'?'BUS COMPLETING LOOP':'BUS DISPATCHED TO '+target;}
+    function summon(stop){if(!(stop in stops))return {ok:false,message:'STOP NOT REGISTERED'};if(phase==='waiting'&&target===stop){hold=30;return {ok:true,message:'BUS HOLD EXTENDED AT '+stop};}if(phase!=='idle')return {ok:false,message:status()};target=stop;distance=0;hold=0;phase='approaching';return {ok:true,message:'BUS DISPATCHED TO '+stop};}
+    function frame(dt){if(phase==='idle')return;if(phase==='waiting'){hold-=dt;if(hold<=0){phase='departing';}return;}
+      if(!g.visible){const p=pose(0),b=bounds(p);if(!clear(b))return;place(p,b);}
+      const limit=phase==='approaching'?stops[target]:total,next=Math.min(limit,distance+6*dt),p=pose(next),b=bounds(p);if(!clear(b))return;distance=next;place(p,b);
+      if(distance>=limit-1e-7){if(phase==='approaching'){phase='waiting';hold=30;if(level===lv&&Math.hypot(me.x-p.x,me.z-p.z)<15)toast('CITY TRANSIT · BUS ARRIVED AT '+target,5);}else{hide();phase='idle';target='';}}
+    }
+    return {summon,frame,status};
+  })(lot);
   // R006 model registry: retain the genuine original city/jobs/Edsel.
   var r006Host=window.ConveyorRecovery.install({THREE:THREE,lot:lot,club:club,newLevel:newLevel,enter:enter,vehicleOn:vehicleOn});
   // A2.007 signed-field-candidate: same original Riverfront scene, independent

@@ -650,7 +650,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
  const looseTrays=new Map();let looseSerial=0;
  // Existing real bench footprints; match collider before enabling a surface.
  function supportRect(x,z,a,b,c,d){return lot.solids.find(r=>Math.abs(r[0]-(x-a))<.035&&Math.abs(r[1]-(x+b))<.035&&Math.abs(r[2]-(z-c))<.035&&Math.abs(r[3]-(z+d))<.035);}
- function outsideSupports(){const out=[];for(const [x,z,y,a,b,c,d] of [[25.5,4.9,.45,.9,.9,.25,.25],[33.2,5,.45,.9,.9,.25,.25],...[9,21,33,58,69,77].map(x=>[x,20.6,.59,.925,.925,.35,.26])]){const r=supportRect(x,z,a,b,c,d);if(r)out.push({x,z,y,r,half:a-.34,depth:.03});}return out;}
+ function outsideSupports(){const out=[];for(const [x,z,y,a,b,c,d] of [...[58,69,77].map(x=>[x,20.6,.59,.925,.925,.35,.26])]){const r=supportRect(x,z,a,b,c,d);if(r)out.push({x,z,y,r,half:a-.34,depth:.03});}return out;}
  function traySight(x,z,tx,tz,skip=null){const d=Math.hypot(tx-x,tz-z),n=Math.max(1,Math.ceil(d/.08));for(let i=1;i<=n;i++){const u=i/n,px=x+(tx-x)*u,pz=z+(tz-z)*u;if(lot.solids.some(r=>r!==skip&&px>r[0]&&px<r[1]&&pz>r[2]&&pz<r[3]))return false;}return true;}
  function trayPlane(eye,y){if(eye.fy>=-.07)return null;const t=(y-eye.y)/eye.fy;if(t<=0||t>3.1)return null;return {x:eye.x+eye.fx*t,z:eye.z+eye.fz*t,y,t};}
  function looseFree(p){return looseTrays.size<80&&![...looseTrays.values()].some(r=>Math.abs(r.model.position.y-p.y)<.22&&Math.hypot(r.model.position.x-p.x,r.model.position.z-p.z)<.75);}
