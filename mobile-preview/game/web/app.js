@@ -2058,7 +2058,7 @@
       dinerFDown=true;
       // Revalidate at keypress: no stale target after a turn, movement, or scene change.
       var shown=curAct;updateUsePrompt();
-      if(shown&&curAct&&shown.key===curAct.key)curAct.act();
+      if(curAct&&((shown&&shown.key===curAct.key)||curAct.immediateUse===true))curAct.act();
       updateUsePrompt();return;
     }
     if(k==='v'&&dinerSeat){e.preventDefault();return;}
@@ -4040,7 +4040,7 @@
   })();
 
   window.CLUB = {
-    worldBuilderLayout:()=>r006Host.testWing.snapshot(),
+    testNeighborhoodLayout:()=>r006Host.testWing.snapshot(),
     neighborhoodDestinations:function(){return edselNeighborhood.destinations.map(d=>JSON.parse(JSON.stringify(d)));},
     massModelPlacements:function(){getCity();return streetModelHost().snapshot().concat(roofModelHost().snapshot()).concat(buildingModelHost().snapshot()).concat(siteModelHost().snapshot()).concat(interiorModelHost().snapshot()).concat(amusementHost.modelPlacements());},
     streetModelPlacements: function(){ getCity(); return streetModelHost().snapshot(); },

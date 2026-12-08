@@ -16,7 +16,7 @@
     "web/a2/reversible-facade-adapter.js": "74f26b107fd45ca3df2beb98ab90676b738dd382406d7bfb202f8523c7e9a605",
     "web/amusement-park-core.js": "cc47ba6cac17074ed729a7c76e93c2619cb5d5d10118ab6f23b896d16a62ec43",
     "web/amusement-park-host.js": "ff32eba438e6a533351ff1904cdb5687428bdce50b68910110bc4fb4110aaefd",
-    "web/app.js": "6628dc8f21e4a74cd4616b52f2177ce8912a558b6fd16b87161338d08197c5e7",
+    "web/app.js": "a213e02bbd46d89497bd729d9e9ce34d8277aef99af22814ca79cdd7e0f48e21",
     "web/bar-host.js": "cfc9a383e7af7769cc1a8f1ab4d98512e03c388c8075c368a9b55a37390a2445",
     "web/booth.js": "f70ae67aa29939a442710f263fcd084959984f23386d0aa1b505fca1280bc8c8",
     "web/building-models.js": "7c07200140f142fa63a56d364d475695c01f53d18b68c979bf78de67ae83c6ee",
@@ -59,7 +59,7 @@
     "web/recovery/models/city-club-stairway/model.js": "d69c3314bb40cd03c5f22afa74c50201e364cfdb52dc26bbd935200e67c13b12",
     "web/recovery/models/city-club-stairway/navigation.js": "7d202a14745d8feab9115a26396df535ab2b3fa3bb44e894367eac559e58c5ae",
     "web/recovery/models/hotel-exterior/model.js": "de0282e55dc811c99619d62ebb4b2ce5257a8a4806b96942b6c7c329da9c604b",
-    "web/recovery/recovery-host.js": "cf6706ef8ed25569de5b9666ff7ff06c0d0478d85da570defd7f83dc094dcb83",
+    "web/recovery/recovery-host.js": "f984f771dcc28c734d484ce082f75ab2bd2b2bca13d96239e504c9d3a7da75c6",
     "web/render-core.js": "51e2fbe20f79d3c13f7f0d567ae1c4b0f6409f82590f1efcf124a31956b927a7",
     "web/resident-presence-core.js": "eb4abfbfbaba6a16870b6954e866f8d4bd7f8879e702b7d1bf0b1ddf82e8c3dc",
     "web/roof-models.js": "5b23c7ada1b35d430933ce3e03c52f29f9d90e129ecdaed2daf5ea433452f12d",
@@ -79,7 +79,7 @@
     "web/street-models.js": "7cf7f259838c1022333681b1e349b7e1810ce76558110f96e6d1cfb1c8fe4fd2",
     "web/styles.css": "3b25e5029de2e8a2b125ca6d34a63c48941d38ba801475a0d9888a2484b67083",
     "web/tapper.js": "bdd94ffa01dc386651ad6719a7162359d4852e73b71889bc1e9b67202837ff74",
-    "web/test-wing.js": "0d233a73aa4418ef8f9d8f9b85e4288e1f617de6d39f55eadec9193e59f2a2b9",
+    "web/test-wing.js": "67f8ff061bcde2ed459a6812f0f1ea2f89d07b7d5eed1b4b8421728274ddbe47",
     "web/three.min.js": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
     "web/traffic-core.js": "7aa903e21bbe289860945a39cbe58e204468cdfb3a7b31301f1c3acfb0ec883a",
     "web/vehicle-core.js": "7edf1775e090cec3e382fbb17d29a510f1a9175204075440c1889d9b3cb2b88d",
@@ -89,5 +89,5 @@
   "name": "The Conveyor Club",
   "runtime": "web",
   "schema": "PANELS_PLUGIN_MANIFEST_V2",
-  "version": "28.3.141"
+  "version": "28.3.142"
 }

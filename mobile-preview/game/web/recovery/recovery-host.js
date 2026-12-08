@@ -260,7 +260,7 @@ function install(api){
  foyer.atlasLabels=[{x:5.4,z:13.9,text:'COAT'},{x:9.6,z:16.5,text:'KEEP OUT'},{x:7,z:17.3,text:'EXIT'},{x:11.35,z:11.7,text:'STAIRS'}];
  const studio=makeCartoonStudio(api,foyer,box,sign);
  const testWing=scope.ConveyorTestWing.install(api,foyer,studio,box,sign);
- foyer.interacts.push({x0:8.90,x1:9.81,z0:15.42,z1:17.08,aim:[[9.6,1.4,16.25]],text:'F · ENTER TEST WING',once:true,act:()=>api.enter(testWing.hall,3,1.4,Math.PI)});
+ foyer.interacts.push({x0:7.85,x1:10.15,z0:14.95,z1:17.40,aim:[[10.055,1.5,15.50],[10.055,1.5,15.75],[10.055,1.5,16],[10.055,1.5,16.25],[10.055,1.5,16.50],[10.055,1.5,16.75],[10.055,1.5,17],[10.055,1.75,16.25],[10.055,.95,16.25]],immediateUse:true,text:'F · ENTER TEST WING',once:true,act:()=>api.enter(testWing.hall,3,1.4,Math.PI)});
  // R023: a discreet security office door in the existing black partition.
  // This is a closed, solid door; the same look-and-use transition as the
  // Keep Out room avoids disturbing the stair prefab or its collision envelope.
