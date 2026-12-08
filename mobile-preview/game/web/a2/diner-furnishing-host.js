@@ -76,7 +76,7 @@ scope.ConveyorA2FurnishedDiner=Object.freeze({
 /* R173: same-scene staff-only diner service demonstration. */
 (function(scope){
 'use strict';
-function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},ring=()=>{},carryoutModel=null,seating=null,doorOpen=()=>1,guestCandidates:localGuests=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},elevatorNotice=()=>{},kitchenNotice=notify,playerExitClear=()=>true,playerStepClear=()=>true,actorStep=(g,x,z,nx,nz)=>playerStepClear(x,z,nx,nz),navigationBodies=()=>[],gossip=()=>{},hour=()=>21,recentClub=()=>false}){
+function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()=>{},ring=()=>{},carryoutModel=null,seating=null,doorOpen=()=>1,guestCandidates:localGuests=()=>[],conversationOpen=()=>false,social=()=>{},socialNotice=()=>{},elevatorNotice=()=>{},kitchenNotice=notify,playerExitClear=()=>true,playerStepClear=()=>true,actorStep=(g,x,z,nx,nz)=>playerStepClear(x,z,nx,nz),navigationBodies=()=>[],gossip=()=>{},breakNotice=(msg,x,z)=>gossip(msg,x,z),hour=()=>21,recentClub=()=>false}){
  const root=new T.Group();root.name='AUTOMATON DINER — KITCHEN AND COUNTER SERVICE';lot.scene.add(root);
  const shell=lot.scene.children.find(g=>g.name==='AUTOMATON DINER — A2 WINDOW SHELL PROTOTYPE');
  const floor=hotel.group.children.find(g=>g.userData.floor===1);
@@ -899,12 +899,24 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(clock<breakRetry)return false;
   const inside=pathTo(...breakEntry);if(!inside){breakRetry=clock+30;return false;}
   // Stay beside the entrance, not in the walking lane of the double doors.
-  const available=availableShelters().filter(s=>s.id.startsWith('awning-'));
-  const candidates=wasRain?[...available,...awningSlots.filter(s=>!available.includes(s)&&slotOwner(s)).sort((a,b)=>b.at[0]-a.at[0])]:[[18.35,4.55],[13.9,4.6],[18.6,5.25],[13.8,5.35]].map(at=>({at,id:null}));
+  // Her regular dry spot is the rightmost place under the diner canopy.
+  const candidates=wasRain?[...awningSlots].reverse():[[18.35,4.55],[13.9,4.6],[18.6,5.25],[13.8,5.35]].map(at=>({at,id:null}));
   for(const candidate of candidates){const spot=candidate.at,victim=slotOwner(candidate);if(!guestClear(...spot,true)||!clear(...breakEntry))continue;let bodies=navigationBodies(waitress.g);if(victim){const p=victim.w.g.position;bodies=bodies.filter(([x,z])=>Math.hypot(x-p.x,z-p.z)>.001);}
    if(!bodySegment(spot,spot,bodies))continue;const out=guestPath(breakEntry,spot,bodies),back=guestPath(spot,breakEntry);if(!out||!back)continue;
-   breakInfo={forced,frustrated,spot,reservedSlot:candidate.id,victim,out,back,started:null,ends:null,gossipAt:0,partner:null,partnerUntil:0,replyAt:0,gossipCount:0};if(victim){rainPlan(victim.w,'shoo-wait',null);breakInfo.shooed=true;}move(inside,'break-door');staffState('break-walk');return true;}
+   let approach=null;if(victim){const stages=[[spot[0]+1.30,spot[1]],[spot[0],spot[1]+1.30],[spot[0]-1.30,spot[1]]];for(const at of stages){if(!guestClear(...at,true))continue;approach=guestPath(breakEntry,at,navigationBodies(waitress.g));if(approach)break;}if(!approach)continue;}
+   breakInfo={forced,frustrated,spot,reservedSlot:candidate.id,victim,out,back,approach,started:null,ends:null,gossipAt:0,partner:null,partnerUntil:0,replyAt:0,gossipCount:0,shooAt:0,shooCount:0,shooRetry:0,shooRoute:[]};move(inside,'break-door');staffState('break-walk');return true;}
   breakRetry=clock+30;return false;
+ }
+ // Move the offender on foot, then take the spot only after real clearance.
+ function breakOccupant(b){const w=guestCandidates().find(w=>w.g.visible&&!w.g.userData.dinerVisit&&Math.hypot(w.g.position.x-b.spot[0],w.g.position.z-b.spot[1])<1.12);return w?rainPlans.get(w)||rainPlan(w,'shoo-wait',null):null;}
+ function startBreakShoo(){const b=breakInfo,occupant=breakOccupant(b);if(occupant){b.victim=rainPlan(occupant.w,'shoo-wait',null);b.shooed=true;b.shooRoute=[];b.shooRetry=0;b.shooAt=0;b.shooCount=0;staffState('break-shoo');return;}const reserved=b.victim;if(reserved?.kind==='shelter'&&reserved.slot===b.reservedSlot)shooShelter(reserved);b.victim=null;staffState('break-shoo');}
+ function breakShooFrame(dt){const b=breakInfo,g=waitress.g.position;if(!b)return;
+  const r=b.victim,actor=r?.w.g,p=actor?.position,occupied=actor?.visible&&!actor.userData.dinerVisit&&Math.hypot(p.x-b.spot[0],p.z-b.spot[1])<1.32;
+  if(occupied){face(waitress,p.x,p.z);if(clock>=b.shooAt){const lines=['THAT’S MY SPOT! MOVE!','COME ON, OUT OF THE WAY!','MY DINER, MY SMOKING SPOT! GO!','MOVE IT! I’M GETTING SOAKED!'];breakNotice(lines[Math.min(b.shooCount,lines.length-1)],g.x,g.z);b.shooCount++;b.shooAt=clock+2.6;}
+   if(!b.shooRoute.length&&clock>=b.shooRetry){b.shooRetry=clock+.55;const from=[p.x,p.z],bodies=navigationBodies(actor),points=[];for(const d of [1.65,2.1])for(let i=0;i<12;i++){const a=i*Math.PI/6,at=[b.spot[0]+Math.cos(a)*d,b.spot[1]+Math.sin(a)*d];if(at[1]<3.85||!guestClear(...at,true)||!bodySegment(at,at,bodies))continue;points.push(at);}points.sort((a,c)=>Math.hypot(c[0]-g.x,c[1]-g.z)-Math.hypot(a[0]-g.x,a[1]-g.z));for(const at of points){if(segmentClear(from,at)&&bodySegment(from,at,bodies)){b.shooRoute=[at];break;}}if(!b.shooRoute.length)for(const at of points.slice(0,4)){const path=guestPath(from,at,bodies);if(path){b.shooRoute=path;break;}}}
+   const q=b.shooRoute[0];if(q){const dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*2.15);if(d<.001)b.shooRoute.shift();else{const nx=p.x+dx/d*step,nz=p.z+dz/d*step;if(guestClear(nx,nz)&&actorStep(actor,p.x,p.z,nx,nz)){p.x=nx;p.z=nz;p.y=Math.abs(Math.sin(clock*12))*.035;actor.rotation.y=Math.atan2(dx,dz);if(d-step<.001)b.shooRoute.shift();}else{p.y=0;b.shooRoute=[];b.shooRetry=clock+.22;}}}return;}
+  if(r){if(p)p.y=0;shooShelter(r);b.victim=null;}const next=breakOccupant(b);if(next){b.victim=rainPlan(next.w,'shoo-wait',null);b.shooed=true;b.shooAt=0;b.shooRoute=[];b.shooRetry=0;return;}
+  if(clock<b.shooRetry)return;b.shooRetry=clock+.45;const path=guestPath([g.x,g.z],b.spot,navigationBodies(waitress.g));if(path){move(path,'break-outside');staffState('break-cross');}
  }
  function finishBreak(){cigarette.visible=false;smoke.forEach(m=>m.visible=false);breakInfo.partner=null;move(breakInfo.back,'break-inside');staffState('break-return');}
  function breakSocial(){const b=breakInfo,g=waitress.g.position;if(b.partner&&b.replyAt&&clock>=b.replyAt){const w=b.partner,p=w.g.position;b.replyAt=0;if(w.g.visible&&!w.g.userData.dinerVisit&&Math.hypot(p.x-g.x,p.z-g.z)<3){const replies=['Oh, you know how people talk.','I heard something about that!','We should catch up later.','Never a dull moment around here.'];gossip(replies[Math.floor(Math.random()*replies.length)],p.x,p.z,w.g.userData.residentId||'NEIGHBOR');}}
@@ -968,7 +980,8 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   if(!job.guest)notify('WAITRESS · ORDER '+job.id+' IS AT YOUR '+(dest.group.id==='window-counter'?'SEAT':'TABLE')+'. ENJOY YOUR MEAL!');
   job=null;goHome();
  }
- function finishRoute(seat){if(after==='break-door'){if(breakInfo.victim?.kind==='shoo-wait'){staffState('break-shoo');face(waitress,breakInfo.spot[0],breakInfo.spot[1]);notify('WAITRESS · MAKE ROOM, I NEED A SMOKE.');}else{move(breakInfo.out,'break-outside');staffState('break-cross');}}
+ function finishRoute(seat){if(after==='break-door'){if(breakInfo.approach){move(breakInfo.approach,'break-confront');staffState('break-cross');}else{move(breakInfo.out,'break-outside');staffState('break-cross');}}
+  else if(after==='break-confront'){startBreakShoo();}
   else if(after==='break-outside'){breakInfo.started=clock;breakInfo.ends=clock+180;breakInfo.gossipAt=clock+5;breakCount++;staffState('smoking');cigarette.visible=true;face(waitress,breakInfo.spot[0],breakInfo.spot[1]+1);}
   else if(after==='break-inside'){breakInfo=null;nextBreak=clock+360+Math.random()*240;urgentBreak=clock+900+Math.random()*420;goHome();}
   else if(after==='home'){staffState('idle');waitress.g.rotation.y=0;}
@@ -1013,7 +1026,8 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   startChefBreak();startCooking();
   if(staff==='idle'&&!counterIntrusion)schedule(seat);
   if((staff==='break-cross'||staff==='break-walk')&&elapsed>45){const p=waitress.g.position;if(insideDiner(p)){breakInfo=null;route=[];breakRetry=clock+60;goHome();}else{const back=guestPath([p.x,p.z],breakEntry,navigationBodies(waitress.g));if(back){move(back,'break-inside');staffState('break-return');}}}
-  if(staff==='break-shoo'&&elapsed>=2){shooShelter(breakInfo.victim);move(breakInfo.out,'break-outside');staffState('break-cross');}
+  if(staff==='break-cross'&&breakInfo?.reservedSlot&&after==='break-outside'&&staffBlocked>=.7&&Math.hypot(g.x-breakInfo.spot[0],g.z-breakInfo.spot[1])<2.8&&breakOccupant(breakInfo)){route=[];startBreakShoo();}
+  if(staff==='break-shoo')breakShooFrame(dt);
   if(staff==='smoking'){if(clock>=breakInfo.ends||fightActive()||(wasRain&&!breakInfo.reservedSlot))finishBreak();else breakSocial();}
   if(staff==='complaint-at'&&job?.type==='complaint')complaintFrame(job);
   if(staff==='taking-order'){
@@ -1127,7 +1141,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
   }
   if(staff==='handoff-talk'&&job?.type==='handoff'){waitress.arms[0].rotation.x=job.talk>=HANDOFF_BASE+HANDOFF_PER_MEAL*job.ids.length-1.6?-1.35:-.48-Math.sin(job.talk*3+Math.PI)*.25;waitress.head.rotation.x=.13*Math.sin(job.talk*2.7+Math.PI);waitress.head.rotation.y=.10*Math.sin(job.talk*1.8);}
   if(staff==='complaint-at'||staff==='ticket-dispute-at'){waitress.head.rotation.y=.18*Math.sin(clock*5);waitress.arms[0].rotation.x=-.8+.35*Math.sin(clock*5);waitress.arms[0].rotation.z=.22*Math.sin(clock*4);}
-  if(staff==='break-shoo'){waitress.arms[0].rotation.x=-1.25+.28*Math.sin(clock*9);waitress.arms[0].rotation.z=.62*Math.sin(clock*8);waitress.head.rotation.y=.27*Math.sin(clock*8);}
+  if(staff==='break-shoo'){scoldPose(waitress,clock*1.35);waitress.head.rotation.x=-.13+.14*Math.sin(clock*11);waitress.arms[0].rotation.x=-1.6-.66*Math.sin(clock*8);waitress.arms[1].rotation.z=.50+.32*Math.sin(clock*7.7);}
   if(staff==='smoking')breakPose();
   if(staff==='weather-door-at'||staff==='cat-door-hold'){face(waitress,16,3.36);reach(waitress,0,15.72,1.17,3.24);reach(waitress,1,16.28,1.17,3.24);}
   if(clock<catWaveUntil&&catWaveAt&&['idle','homeward','visit-walk','taking-order','clean-walk'].includes(staff)){waitress.head.rotation.y=.35*Math.sin(clock*6);waitress.arms[0].rotation.x=-1.25+.3*Math.sin(clock*9);}
@@ -1197,7 +1211,7 @@ function install({THREE:T,lot,hotel,furniture,notify,conversation=()=>{},ding=()
 let wasRain=false,nextGuest=0,admitted=0;
  // R205: real resident meshes, one destination per rain episode. The plant
  // interior is offstage; disappear only at its actual entrance, not in the lot.
- const rainPlans=new Map(),shelterSlots=[{id:'awning-1',at:[7.2,4.35]},{id:'awning-2',at:[9.45,4.55]},{id:'awning-3',at:[11.55,4.55]},{id:'bus-a',at:[34.35,19.35]}];
+ const rainPlans=new Map(),shelterSlots=[{id:'awning-1',at:[9.05,3.94]},{id:'awning-2',at:[10.0,4.94]},{id:'awning-3',at:[11.55,4.55]},{id:'bus-a',at:[34.35,19.35]}];
  const awningSlots=shelterSlots.slice(0,3);
  const cityVisitors=[0,1].map(i=>{const source=localGuests()[i]?.g;if(!source)return null;const g=source.clone(true);while(g.children.length>10)g.remove(g.children.at(-1));g.name='BIG CITY DINER ROBOT '+i;g.userData={residentId:'city-diner-'+(i+1)};g.visible=false;root.add(g);return {g,cityVisitor:true,stationary:true,wait:0};}).filter(Boolean);
  const guestCandidates=()=>[...localGuests(),...cityVisitors];
@@ -1260,7 +1274,7 @@ let wasRain=false,nextGuest=0,admitted=0;
  brandPanel(root,'HOT WIRES — Riverfront wall sign','Hot Wires',25.45,3.76,3.43,1.75,1.0);
  brandPanel(root,'MULE — Riverfront wall sign','Mule',36.35,3.76,3.43,1.55,1.0);
  brandPanel(root,'MULE — transit shelter side placard','Mule',37.015,1.58,18.9,.95,1.08,Math.PI/2);
- const smokeShopGoal=[19.35,-8.65],smokeSpots=[[18.35,6.35],[13.9,6.35],[11.55,5.95]];
+ const smokeShopGoal=[19.35,-8.65],smokeSpots=[[13.9,6.35],[12.35,6.1],[13.05,5.05],[18.35,6.35]];
  const tobacco=new Map(),smokeStats={purchases:0,requests:0,shared:0,refused:0};
  let nextSmoke=clock+18,smokeSerial=0;
  function tobaccoFor(w){const id=w.g.userData.residentId;if(!tobacco.has(id))tobacco.set(id,{brand:Math.random()<.72?'Hot Wires':'Mule',count:Math.random()<.45?0:1+Math.floor(Math.random()*4)});return tobacco.get(id);}
@@ -1301,6 +1315,10 @@ let wasRain=false,nextGuest=0,admitted=0;
   if(req.share&&other.count>0){other.count--;inv.count++;smokeStats.shared++;peer.smokeHandAt=clock;r.smokeHandAt=clock;gossip('Sure. Here you go.',pp.x,pp.z,peer.id);r.smokeNext=clock+2;r.smokeThanks=clock+1.5;}
   else{smokeStats.refused++;gossip(other.count?'Sorry, I’m down to my last few.':'I’m out myself.',pp.x,pp.z,peer.id);r.smokeUntil=Math.min(r.smokeUntil,clock+12);}
  }
+ // Small conversational groups, not a row of forward-facing mannequins.
+ function mingleSmokers(dt){const groups=[...rainPlans.values()].filter(r=>r.arrived&&r.w.g.visible&&!r.w.g.userData.dinerVisit&&(r.kind==='shelter'&&r.slot?.startsWith('awning-')||r.kind==='smoke-social'));
+  for(const r of groups){const g=r.w.g,p=g.position;if(r.smokeReply||r.smokeHandAt!=null&&clock-r.smokeHandAt<2.5)continue;const peers=groups.filter(o=>o!==r&&Math.hypot(o.w.g.position.x-p.x,o.w.g.position.z-p.z)<3.8);if(!peers.length)continue;if(!peers.includes(r.minglePeer)||clock>=(r.mingleAt||0)){r.minglePeer=peers[Math.floor(Math.random()*peers.length)];r.mingleAt=clock+rand(6,13);r.mingleOffset=rand(-.18,.18);}const q=r.minglePeer.w.g.position,target=Math.atan2(q.x-p.x,q.z-p.z)+r.mingleOffset+.06*Math.sin(clock*1.1);const delta=Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y));g.rotation.y+=delta*(1-Math.exp(-dt*3));}
+ }
  function smokeSchedule(raining){
   vendFrame();
   if(clock<nextSmoke)return;nextSmoke=clock+rand(28,48);if(raining||dinerClosed()||[...rainPlans.values()].filter(isSmokePlan).length>=3)return;
@@ -1322,10 +1340,13 @@ let wasRain=false,nextGuest=0,admitted=0;
  function animateSmokeRig(w,t,mode='smoke'){
   const r=smokeRig(w);if(!r)return false;const actor=w.g,{arm,g,fore,cig,puffs}=r;
   if(!r.active){r.base={pos:arm.position.clone(),rot:arm.quaternion.clone(),scale:arm.scale.clone()};r.active=true;}
-  const {c,u}=smokeDrawPose(t),shoulder=new T.Vector3(.32,.75,0),rest=new T.Vector3(.38,.40,.16),mouth=new T.Vector3(.07,1.10,.19),grip=rest.clone().lerp(mouth,u);
+  const {c,u}=smokeDrawPose(t),shoulder=new T.Vector3(.32,.95,0),rest=new T.Vector3(.34,.87,.29),mouth=new T.Vector3(.08,1.12,.20),grip=rest.clone().lerp(mouth,u);
+  if(mode==='smoke'){grip.y+=.012*Math.sin(t*1.9)*(1-u);grip.x+=.014*Math.sin(t*1.3)*(1-u);}
   if(mode==='vend'){const v=Math.sin(Math.PI*Math.min(1,Math.max(0,t/2.5)));grip.copy(rest).lerp(new T.Vector3(.12,.98,.62),v);}
   if(mode==='handoff'){const v=Math.sin(Math.PI*Math.min(1,Math.max(0,t/1.5)));grip.copy(rest).lerp(new T.Vector3(.15,.83,.50),v);}
-  const elbow=shoulder.clone().lerp(grip,.48);elbow.x+=.10;elbow.z+=.02;
+  // Fixed shoulder at the top of the original upper arm. Bend outward/down
+  // with two equal-length segments, rather than hanging the wrist at the hip.
+  const axis=grip.clone().sub(shoulder),distance=axis.length(),unit=axis.clone().normalize(),bend=new T.Vector3(.55,-1,0);bend.addScaledVector(unit,-bend.dot(unit)).normalize();const length=Math.max(.255,distance*.51);const elbow=shoulder.clone().lerp(grip,.5).addScaledVector(bend,Math.sqrt(Math.max(0,length*length-distance*distance*.25)));
   g.position.copy(actor.position);g.quaternion.copy(actor.quaternion);g.scale.copy(actor.scale);g.visible=true;
   limb(arm,shoulder,elbow,r.base.scale);fore.material=arm.material;limb(fore,elbow,grip,r.base.scale);cig.visible=mode!=='vend';cig.position.copy(grip);cig.rotation.set(-.14*(1-u),.15*(1-u),0);
   r.emberMat.color.setHex(u>.95?0xff7c39:0xa34124);
@@ -1377,6 +1398,7 @@ let wasRain=false,nextGuest=0,admitted=0;
  function rainFrame(dt,raining){
   for(const r of rainPlans.values()){const w=r.w,g=w.g,p=g.position;
    if(g.userData.dinerVisit)continue;
+   if(r.kind==='shoo-wait'&&breakInfo?.victim===r)continue;
    if(isSmokePlan(r)){
     if(r.kind==='smoke-buy'){if(clock>=r.smokeBuyUntil)smokeRoute(r,'smoke-out',r.smokeSpot);continue;}
     if(r.kind==='smoke-social'&&r.arrived&&raining){const slot=availableShelters().find(v=>v.id!=='bus-a');if(slot)rainPlan(w,'shelter',slot.at,slot.id);else otherShelter(w);continue;}
@@ -1675,7 +1697,7 @@ let wasRain=false,nextGuest=0,admitted=0;
   if(raining&&!wasRain){visitedRain.clear();nextGuest=clock+2;admitted=0;startRain();}wasRain=raining;
   if(raining&&!dinerClosed()&&clock>=nextRainScan){nextRainScan=clock+8;for(const w of guestCandidates()){const g=w.g,id=g.userData.residentId;if(!g.visible||!id||g.userData.dinerVisit||rainPlans.has(w)||visitedRain.has(id)||g.position.z<=3.7||g.position.x>=38)continue;const waiting=[...rainPlans.values()].filter(r=>r.kind==='diner').length;if(visitors.length+waiting<8){const r=rainPlan(w,'diner',null);r.planAt=clock+2+waiting*4;}else rainFallback(w);}}
   if(!dinerClosed()&&clock>=nextGuest){nextGuest=clock+4;const r=[...rainPlans.values()].find(r=>r.kind==='diner'&&(raining||r.w.cityVisitor)&&clock>=r.planAt);if(r){if(visitors.length>=8||!admit(r.w)){if(r.shooed){rainStats.abandoned++;otherShelter(r.w);}else if(r.w.cityVisitor&&!raining)cityExit(r.w);else rainFallback(r.w,true);}}}
-  cityTraffic();smokeSchedule(raining);rainFrame(dt,raining);shelterSmoke();incidentFrame(dt);
+  cityTraffic();smokeSchedule(raining);rainFrame(dt,raining);mingleSmokers(dt);shelterSmoke();incidentFrame(dt);
   for(const v of visitors.slice()){const g=v.w.g,p=g.position;if(courtesy.has(g))continue;if(v.arrival===null&&insideDiner(p))v.arrival=++arrivalSeq;
    if(v.route.length){const target=v.route[0],dx=target[0]-p.x,dz=target[1]-p.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.1);if(d<.001)v.route.shift();else{const nx=p.x+dx/d*step,nz=p.z+dz/d*step;
     const doorReady=!(Math.abs(nx-16)<1.4&&Math.abs(nz-3.36)<.55)||doorOpen()>=.82;
