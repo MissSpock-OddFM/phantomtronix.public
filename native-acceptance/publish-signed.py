@@ -4,7 +4,8 @@ if not __debug__: raise RuntimeError('VALIDATION_REQUIRED')
 repo='MissSpock-OddFM/phantomtronix.public'
 RECOVERY_GAP=('0.4.13','0.4.18','0.4.20','6232c8d9148123b732f0208840c153e0bb511895ae3b10c089f21f6923c63df5')
 RECOVERY_PREFIX='b9a9a15e56e65b813ab5475135b332e76e476417198d567f70b59b44727c4004'
-base=f'repos/{repo}/releases'
+destination='phantomtronix/phantomtronix.public'
+base=f'repos/{destination}/releases'
 version=sys.argv[1]
 assert re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)',version)
 here=pathlib.Path(__file__).resolve().parent/version
@@ -70,7 +71,7 @@ def asset(r,name):
 def matches(a,d):return a is not None and a['state']=='uploaded' and a['digest']=='sha256:'+d
 def readback(t,name,d):
     with tempfile.TemporaryDirectory() as tmp:
-        gh('release','download',t,'--repo',repo,'--pattern',name,'--dir',tmp)
+        gh('release','download',t,'--repo',destination,'--pattern',name,'--dir',tmp)
         assert sha(pathlib.Path(tmp)/name)==d
 def latest():
     r=get(base+'/latest')
@@ -94,7 +95,7 @@ def main():
     assert latest()==game
     r=lookup(tag)
     if r is None:
-        gh('release','create',tag,str(artifact),'--repo',repo,'--title','C.Link Terminal '+version,'--notes','Signed native release.','--draft','--latest=false')
+        gh('release','create',tag,str(artifact),'--repo',destination,'--title','C.Link Terminal '+version,'--notes','Signed native release.','--draft','--latest=false')
         r=lookup(tag)
     assert r and not r['prerelease'] and len(r['assets'])==1 and matches(asset(r,artifact.name),pin)
     readback(tag,artifact.name,pin)
@@ -114,7 +115,7 @@ def main():
     if pending is None:
         with tempfile.TemporaryDirectory() as tmp:
             p=pathlib.Path(tmp)/staged;p.write_bytes(feed.read_bytes())
-            gh('release','upload',stable,str(p),'--repo',repo)
+            gh('release','upload',stable,str(p),'--repo',destination)
         s=lookup(stable);pending=asset(s,staged)
     assert matches(pending,new)
     readback(stable,staged,new)
